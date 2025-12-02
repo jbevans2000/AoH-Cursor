@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -20,6 +19,8 @@ import { createBoon } from '@/ai/flows/manage-boons';
 import { v4 as uuidv4 } from 'uuid';
 import Image from 'next/image';
 import { Switch } from '@/components/ui/switch';
+import type { BoonEffect } from '@/lib/boons';
+import { Separator } from '@/components/ui/separator';
 
 const defaultBoonImageUrl = 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/boon-icons%2Fenvato-labs-ai-82960861-9a1e-4e31-9309-085a9b998ca6.jpg?alt=media&token=a15a8c71-faaa-4a38-bc17-b68dc83fba50';
 
@@ -39,6 +40,11 @@ export default function NewBoonPage() {
     const [requiresApproval, setRequiresApproval] = useState(false);
     const [studentMessage, setStudentMessage] = useState('');
     const [allowStudentInstructions, setAllowStudentInstructions] = useState(false);
+    
+    // New Consumable State
+    const [isConsumable, setIsConsumable] = useState(false);
+    const [effect, setEffect] = useState<Partial<BoonEffect>>({});
+
 
     // Upload State
     const [imageFile, setImageFile] = useState<File | null>(null);
@@ -73,6 +79,10 @@ export default function NewBoonPage() {
             setIsUploading(false);
         }
     };
+    
+     const handleEffectChange = (field: keyof BoonEffect, value: any) => {
+        setEffect(prev => ({...prev, [field]: value}));
+    };
 
     const handleSave = async () => {
         if (!teacher) return;
@@ -85,6 +95,11 @@ export default function NewBoonPage() {
         setIsSaving(true);
         try {
             const finalImageUrl = imageUrl || defaultBoonImageUrl;
+            
+            const finalEffect: BoonEffect = isConsumable 
+                ? { type: 'CONSUMABLE', ...effect } 
+                : { type: 'REAL_WORLD_PERK', value: description };
+
 
             const result = await createBoon(teacher.uid, {
                 name,
@@ -92,10 +107,8 @@ export default function NewBoonPage() {
                 cost: Number(cost),
                 levelRequirement: Number(levelRequirement) || 1,
                 imageUrl: finalImageUrl,
-                effect: {
-                    type: 'REAL_WORLD_PERK',
-                    value: description,
-                },
+                isConsumable,
+                effect: finalEffect,
                 requiresApproval,
                 studentMessage,
                 allowStudentInstructions,
@@ -181,6 +194,59 @@ export default function NewBoonPage() {
                                 <Label htmlFor="student-message">Student Message (Optional)</Label>
                                 <Textarea id="student-message" value={studentMessage} onChange={(e) => setStudentMessage(e.target.value)} placeholder="A message shown to the student when they use this item." />
                             </div>
+                            
+                            <Separator />
+                            
+                             <div className="space-y-4 pt-4">
+                                <div className="flex items-center space-x-2">
+                                    <Switch id="is-consumable" checked={isConsumable} onCheckedChange={setIsConsumable} />
+                                    <Label htmlFor="is-consumable" className="text-lg font-semibold">Is this a Consumable Item?</Label>
+                                </div>
+                                {isConsumable && (
+                                    <Card className="p-4 bg-secondary/50 animate-in fade-in-50">
+                                        <CardHeader><CardTitle>Consumable Effects</CardTitle></CardHeader>
+                                        <CardContent className="space-y-4">
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="hp-percent">HP to Restore (%)</Label>
+                                                    <Input id="hp-percent" type="number" placeholder="e.g., 25" value={effect.hpPercent || ''} onChange={e => handleEffectChange('hpPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="mp-percent">MP to Restore (%)</Label>
+                                                    <Input id="mp-percent" type="number" placeholder="e.g., 50" value={effect.mpPercent || ''} onChange={e => handleEffectChange('mpPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="xp-grant">XP to Grant (flat amount)</Label>
+                                                <Input id="xp-grant" type="number" placeholder="e.g., 100" value={effect.xp || ''} onChange={e => handleEffectChange('xp', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="gold-min">Min Gold Bonus (%)</Label>
+                                                    <Input id="gold-min" type="number" placeholder="e.g., 10" value={effect.goldBonusMinPercent || ''} onChange={e => handleEffectChange('goldBonusMinPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                                 <div className="space-y-2">
+                                                    <Label htmlFor="gold-max">Max Gold Bonus (%)</Label>
+                                                    <Input id="gold-max" type="number" placeholder="e.g., 300" value={effect.goldBonusMaxPercent || ''} onChange={e => handleEffectChange('goldBonusMaxPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center space-x-2 pt-2">
+                                                <Switch id="remove-shadow-mark" checked={effect.removesShadowMark} onCheckedChange={checked => handleEffectChange('removesShadowMark', checked)} />
+                                                <Label htmlFor="remove-shadow-mark">Removes one Shadow Mark</Label>
+                                            </div>
+                                             <div className="flex items-center space-x-2">
+                                                <Switch id="reset-duel-count" checked={effect.resetsDuelCount} onCheckedChange={checked => handleEffectChange('resetsDuelCount', checked)} />
+                                                <Label htmlFor="reset-duel-count">Resets Daily Duel Count</Label>
+                                            </div>
+                                             <div className="flex items-center space-x-2">
+                                                <Switch id="reset-daily-training" checked={effect.resetsDailyTraining} onCheckedChange={checked => handleEffectChange('resetsDailyTraining', checked)} />
+                                                <Label htmlFor="reset-daily-training">Resets Daily Training</Label>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                )}
+                            </div>
+
 
                              <div className="flex justify-end">
                                 <Button onClick={handleSave} disabled={isSaving}>

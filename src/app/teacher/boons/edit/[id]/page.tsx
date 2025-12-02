@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -8,7 +7,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
-import type { Boon } from '@/lib/boons';
+import type { Boon, BoonEffect } from '@/lib/boons';
 
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
@@ -23,6 +22,7 @@ import { updateBoon as saveBoonChanges } from '@/ai/flows/manage-boons';
 import { v4 as uuidv4 } from 'uuid';
 import Image from 'next/image';
 import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
 
 export default function EditBoonPage() {
     const router = useRouter();
@@ -98,6 +98,10 @@ export default function EditBoonPage() {
         setBoon(prev => prev ? { ...prev, [field]: value } : null);
     };
 
+    const handleEffectChange = (field: keyof BoonEffect, value: any) => {
+        setBoon(prev => prev ? { ...prev, effect: { ...prev.effect, [field]: value }} : null);
+    };
+
     const handleSave = async () => {
         if (!teacher || !boon?.id) return;
         if (!boon.name || boon.cost === undefined || boon.cost < 0 || !boon.imageUrl || !boon.description) {
@@ -107,13 +111,17 @@ export default function EditBoonPage() {
 
         setIsSaving(true);
         try {
+            const isConsumable = boon.isConsumable ?? false;
+            
+            const effectToSave = isConsumable
+                ? { type: 'CONSUMABLE' as const, ...(boon.effect || {}) }
+                : { type: 'REAL_WORLD_PERK' as const, value: boon.description };
+
             const boonToSave = {
                 ...boon,
                 levelRequirement: Number(boon.levelRequirement) || 1,
-                effect: {
-                    type: 'REAL_WORLD_PERK' as const,
-                    value: boon.description,
-                }
+                effect: effectToSave,
+                isConsumable: isConsumable
             };
 
             const result = await saveBoonChanges(teacher.uid, boonToSave as Boon);
@@ -210,6 +218,58 @@ export default function EditBoonPage() {
                             <div className="space-y-2">
                                 <Label htmlFor="student-message">Student Message (Optional)</Label>
                                 <Textarea id="student-message" value={boon.studentMessage || ''} onChange={(e) => handleBoonChange('studentMessage', e.target.value)} placeholder="A message shown to the student when they use this item." />
+                            </div>
+
+                            <Separator />
+                            
+                            <div className="space-y-4 pt-4">
+                                <div className="flex items-center space-x-2">
+                                    <Switch id="is-consumable" checked={boon.isConsumable} onCheckedChange={(checked) => handleBoonChange('isConsumable', checked)} />
+                                    <Label htmlFor="is-consumable" className="text-lg font-semibold">Is this a Consumable Item?</Label>
+                                </div>
+                                {boon.isConsumable && (
+                                    <Card className="p-4 bg-secondary/50 animate-in fade-in-50">
+                                        <CardHeader><CardTitle>Consumable Effects</CardTitle></CardHeader>
+                                        <CardContent className="space-y-4">
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="hp-percent">HP to Restore (%)</Label>
+                                                    <Input id="hp-percent" type="number" placeholder="e.g., 25" value={boon.effect?.hpPercent || ''} onChange={e => handleEffectChange('hpPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="mp-percent">MP to Restore (%)</Label>
+                                                    <Input id="mp-percent" type="number" placeholder="e.g., 50" value={boon.effect?.mpPercent || ''} onChange={e => handleEffectChange('mpPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="xp-grant">XP to Grant (flat amount)</Label>
+                                                <Input id="xp-grant" type="number" placeholder="e.g., 100" value={boon.effect?.xp || ''} onChange={e => handleEffectChange('xp', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                            </div>
+                                             <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="gold-min">Min Gold Bonus (%)</Label>
+                                                    <Input id="gold-min" type="number" placeholder="e.g., 10" value={boon.effect?.goldBonusMinPercent || ''} onChange={e => handleEffectChange('goldBonusMinPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                                 <div className="space-y-2">
+                                                    <Label htmlFor="gold-max">Max Gold Bonus (%)</Label>
+                                                    <Input id="gold-max" type="number" placeholder="e.g., 300" value={boon.effect?.goldBonusMaxPercent || ''} onChange={e => handleEffectChange('goldBonusMaxPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center space-x-2 pt-2">
+                                                <Switch id="remove-shadow-mark" checked={boon.effect?.removesShadowMark} onCheckedChange={checked => handleEffectChange('removesShadowMark', checked)} />
+                                                <Label htmlFor="remove-shadow-mark">Removes one Shadow Mark</Label>
+                                            </div>
+                                            <div className="flex items-center space-x-2">
+                                                <Switch id="reset-duel-count" checked={boon.effect?.resetsDuelCount} onCheckedChange={checked => handleEffectChange('resetsDuelCount', checked)} />
+                                                <Label htmlFor="reset-duel-count">Resets Daily Duel Count</Label>
+                                            </div>
+                                            <div className="flex items-center space-x-2">
+                                                <Switch id="reset-daily-training" checked={boon.effect?.resetsDailyTraining} onCheckedChange={checked => handleEffectChange('resetsDailyTraining', checked)} />
+                                                <Label htmlFor="reset-daily-training">Resets Daily Training</Label>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                )}
                             </div>
 
                              <div className="flex justify-end">
