@@ -164,40 +164,8 @@ export default function NewBoonPage() {
                                     <Input id="levelRequirement" type="number" value={levelRequirement} onChange={(e) => setLevelRequirement(e.target.value === '' ? '' : Number(e.target.value))} placeholder="e.g., 1" />
                                 </div>
                             </div>
-
-                             <div className="space-y-2">
-                                <Label>Reward Image (Optional)</Label>
-                                <div className="p-4 border rounded-md space-y-2">
-                                    <Input type="file" accept="image/*" onChange={e => setImageFile(e.target.files ? e.target.files[0] : null)} disabled={isUploading} />
-                                    <Button onClick={async () => {
-                                        const url = await handleFileUpload(imageFile, 'boon-icons');
-                                        if (url) setImageUrl(url);
-                                    }} disabled={isUploading || !imageFile}>
-                                        {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
-                                        Upload Image
-                                    </Button>
-                                    <p className="text-xs text-muted-foreground">If no image is uploaded, a default icon will be used.</p>
-                                    {(imageUrl || defaultBoonImageUrl) && <Image src={imageUrl || defaultBoonImageUrl} alt="Boon preview" width={100} height={100} className="rounded-md border"/>}
-                                </div>
-                            </div>
                             
-                            <div className="flex items-center space-x-2 p-4 border rounded-md">
-                                <Switch id="requires-approval" checked={requiresApproval} onCheckedChange={setRequiresApproval} />
-                                <Label htmlFor="requires-approval">Require Approval?</Label>
-                            </div>
-                             <div className="flex items-center space-x-2 p-4 border rounded-md">
-                                <Switch id="allow-student-instructions" checked={allowStudentInstructions} onCheckedChange={setAllowStudentInstructions} />
-                                <Label htmlFor="allow-student-instructions">Allow Student Instructions?</Label>
-                            </div>
-                            
-                            <div className="space-y-2">
-                                <Label htmlFor="student-message">Student Message (Optional)</Label>
-                                <Textarea id="student-message" value={studentMessage} onChange={(e) => setStudentMessage(e.target.value)} placeholder="A message shown to the student when they use this item." />
-                            </div>
-                            
-                            <Separator />
-                            
-                             <div className="space-y-4 pt-4">
+                            <div className="space-y-4 pt-4">
                                 <div className="flex items-center space-x-2">
                                     <Switch id="is-consumable" checked={isConsumable} onCheckedChange={setIsConsumable} />
                                     <Label htmlFor="is-consumable" className="text-lg font-semibold">Is this a Consumable Item?</Label>
@@ -247,6 +215,37 @@ export default function NewBoonPage() {
                                 )}
                             </div>
 
+                            <Separator />
+
+                            <div className="space-y-2">
+                                <Label>Reward Image (Optional)</Label>
+                                <div className="p-4 border rounded-md space-y-2">
+                                    <Input type="file" accept="image/*" onChange={e => setImageFile(e.target.files ? e.target.files[0] : null)} disabled={isUploading} />
+                                    <Button onClick={async () => {
+                                        const url = await handleFileUpload(imageFile, 'boon-icons');
+                                        if (url) setImageUrl(url);
+                                    }} disabled={isUploading || !imageFile}>
+                                        {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
+                                        Upload Image
+                                    </Button>
+                                    <p className="text-xs text-muted-foreground">If no image is uploaded, a default icon will be used.</p>
+                                    {(imageUrl || defaultBoonImageUrl) && <Image src={imageUrl || defaultBoonImageUrl} alt="Boon preview" width={100} height={100} className="rounded-md border"/>}
+                                </div>
+                            </div>
+                            
+                            <div className="flex items-center space-x-2 p-4 border rounded-md">
+                                <Switch id="requires-approval" checked={requiresApproval} onCheckedChange={setRequiresApproval} />
+                                <Label htmlFor="requires-approval">Require Approval?</Label>
+                            </div>
+                             <div className="flex items-center space-x-2 p-4 border rounded-md">
+                                <Switch id="allow-student-instructions" checked={allowStudentInstructions} onCheckedChange={setAllowStudentInstructions} />
+                                <Label htmlFor="allow-student-instructions">Allow Student Instructions?</Label>
+                            </div>
+                            
+                            <div className="space-y-2">
+                                <Label htmlFor="student-message">Student Message (Optional)</Label>
+                                <Textarea id="student-message" value={studentMessage} onChange={(e) => setStudentMessage(e.target.value)} placeholder="A message shown to the student when they use this item." />
+                            </div>
 
                              <div className="flex justify-end">
                                 <Button onClick={handleSave} disabled={isSaving}>

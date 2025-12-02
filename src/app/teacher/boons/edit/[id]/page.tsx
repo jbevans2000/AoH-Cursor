@@ -192,36 +192,8 @@ export default function EditBoonPage() {
                                 </div>
                             </div>
 
-                            <div className="space-y-2">
-                                <Label>Reward Image</Label>
-                                <div className="p-4 border rounded-md space-y-2">
-                                    <Input type="file" accept="image/*" onChange={async e => {
-                                        const file = e.target.files?.[0];
-                                        const url = await handleFileUpload(file || null, 'boon-icons');
-                                        if (url) handleBoonChange('imageUrl', url);
-                                    }} disabled={isUploading} />
-                                    {isUploading && <Loader2 className="h-4 w-4 animate-spin"/>}
-                                    {boon.imageUrl && <Image src={boon.imageUrl} alt="Boon preview" width={100} height={100} className="rounded-md border"/>}
-                                </div>
-                            </div>
-                            
-                            <div className="flex items-center space-x-2 p-4 border rounded-md">
-                                <Switch id="requires-approval" checked={boon.requiresApproval} onCheckedChange={(checked) => handleBoonChange('requiresApproval', checked)} />
-                                <Label htmlFor="requires-approval">Require Approval?</Label>
-                            </div>
-
-                             <div className="flex items-center space-x-2 p-4 border rounded-md">
-                                <Switch id="allow-student-instructions" checked={boon.allowStudentInstructions} onCheckedChange={(checked) => handleBoonChange('allowStudentInstructions', checked)} />
-                                <Label htmlFor="allow-student-instructions">Allow Student Instructions?</Label>
-                            </div>
-                            
-                            <div className="space-y-2">
-                                <Label htmlFor="student-message">Student Message (Optional)</Label>
-                                <Textarea id="student-message" value={boon.studentMessage || ''} onChange={(e) => handleBoonChange('studentMessage', e.target.value)} placeholder="A message shown to the student when they use this item." />
-                            </div>
-
                             <Separator />
-                            
+
                             <div className="space-y-4 pt-4">
                                 <div className="flex items-center space-x-2">
                                     <Switch id="is-consumable" checked={boon.isConsumable} onCheckedChange={(checked) => handleBoonChange('isConsumable', checked)} />
@@ -270,6 +242,36 @@ export default function EditBoonPage() {
                                         </CardContent>
                                     </Card>
                                 )}
+                            </div>
+                            
+                            <Separator />
+                            
+                            <div className="space-y-2">
+                                <Label>Reward Image</Label>
+                                <div className="p-4 border rounded-md space-y-2">
+                                    <Input type="file" accept="image/*" onChange={async e => {
+                                        const file = e.target.files?.[0];
+                                        const url = await handleFileUpload(file || null, 'boon-icons');
+                                        if (url) handleBoonChange('imageUrl', url);
+                                    }} disabled={isUploading} />
+                                    {isUploading && <Loader2 className="h-4 w-4 animate-spin"/>}
+                                    {boon.imageUrl && <Image src={boon.imageUrl} alt="Boon preview" width={100} height={100} className="rounded-md border"/>}
+                                </div>
+                            </div>
+                            
+                            <div className="flex items-center space-x-2 p-4 border rounded-md">
+                                <Switch id="requires-approval" checked={boon.requiresApproval} onCheckedChange={(checked) => handleBoonChange('requiresApproval', checked)} />
+                                <Label htmlFor="requires-approval">Require Approval?</Label>
+                            </div>
+
+                             <div className="flex items-center space-x-2 p-4 border rounded-md">
+                                <Switch id="allow-student-instructions" checked={boon.allowStudentInstructions} onCheckedChange={(checked) => handleBoonChange('allowStudentInstructions', checked)} />
+                                <Label htmlFor="allow-student-instructions">Allow Student Instructions?</Label>
+                            </div>
+                            
+                            <div className="space-y-2">
+                                <Label htmlFor="student-message">Student Message (Optional)</Label>
+                                <Textarea id="student-message" value={boon.studentMessage || ''} onChange={(e) => handleBoonChange('studentMessage', e.target.value)} placeholder="A message shown to the student when they use this item." />
                             </div>
 
                              <div className="flex justify-end">
