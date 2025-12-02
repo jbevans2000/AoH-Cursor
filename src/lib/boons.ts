@@ -1,8 +1,17 @@
 
-
 export type BoonEffect = {
-  type: 'REAL_WORLD_PERK' | 'BACKGROUND_CHANGE';
-  value: string; // e.g., URL for background or description of perk
+  type: 'REAL_WORLD_PERK' | 'CONSUMABLE'; // New type for consumables
+  // For Consumables
+  hpPercent?: number; // e.g., 50 for 50%
+  mpPercent?: number;
+  xp?: number;
+  removesShadowMark?: boolean;
+  resetsDuelCount?: boolean;
+  resetsDailyTraining?: boolean;
+  goldBonusMinPercent?: number;
+  goldBonusMaxPercent?: number;
+  // For Real World Perks
+  value?: string; 
 };
 
 export type Boon = {
@@ -11,13 +20,14 @@ export type Boon = {
   description: string;
   cost: number;
   imageUrl: string;
+  isConsumable: boolean; // Main flag
   effect: BoonEffect;
   createdAt: any; // Firestore ServerTimestamp
   isVisibleToStudents: boolean;
-  requiresApproval?: boolean; // Does this boon purchase need teacher approval?
-  studentMessage?: string; // A message shown to the student on use.
-  levelRequirement?: number; // Minimum level to purchase.
-  allowStudentInstructions?: boolean; // New: Does this boon require student input on use?
+  requiresApproval?: boolean;
+  studentMessage?: string;
+  levelRequirement?: number;
+  allowStudentInstructions?: boolean;
 };
 
 export interface PendingBoonRequest {

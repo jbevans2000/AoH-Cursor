@@ -8,6 +8,7 @@ import type { Student } from '@/lib/data';
 import type { Boon } from '@/lib/boons';
 import { logGameEvent } from '@/lib/gamelog';
 import { logBoonTransaction } from '@/lib/transactions';
+import { handleLevelChange } from '@/lib/game-mechanics';
 
 
 interface ActionResponse {
@@ -88,7 +89,7 @@ interface UseBoonInput {
     teacherUid: string;
     studentUid: string;
     boonId: string;
-    instructions?: string; // New field for student instructions
+    instructions?: string;
 }
 
 export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
@@ -97,42 +98,100 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
     
     const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
     const boonRef = doc(db, 'teachers', teacherUid, 'boons', boonId);
+    const teacherRef = doc(db, 'teachers', teacherUid);
 
     try {
         return await runTransaction(db, async (transaction) => {
             const studentSnap = await transaction.get(studentRef);
             const boonSnap = await transaction.get(boonRef);
+            const teacherSnap = await transaction.get(teacherRef);
 
             if (!studentSnap.exists()) throw new Error("Student not found.");
             if (!boonSnap.exists()) throw new Error("Reward not found.");
             
             const student = studentSnap.data() as Student;
             const boon = { id: boonSnap.id, ...boonSnap.data() } as Boon;
+            const levelingTable = teacherSnap.exists() ? teacherSnap.data()?.levelingTable : null;
 
             const currentQuantity = student.inventory?.[boonId] || 0;
-
             if (currentQuantity <= 0) {
                 return { success: false, error: "You do not own this reward." };
             }
 
-            // Decrement the quantity
-            const newQuantity = currentQuantity - 1;
-            
-            const updateData: any = {
-                [`inventory.${boonId}`]: newQuantity
-            };
-            
-            // If the quantity is zero, remove the boon from the inventory to keep it clean
-            if (newQuantity === 0) {
-                 updateData[`inventory.${boonId}`] = deleteField();
-            }
+            let message = `You have used ${boon.name}.`;
+            const updates: Partial<Student> = {};
+            let itemConsumed = true; // Assume item is consumed unless an effect check fails
 
-            transaction.update(studentRef, updateData);
+            if (boon.isConsumable) {
+                const effect = boon.effect;
+                let effectsApplied = false;
+                
+                // Shadow Mark Removal
+                if (effect.removesShadowMark) {
+                    if ((student.shadowMarks || 0) > 0) {
+                        updates.shadowMarks = increment(-1);
+                        message += ` A Shadow Mark has been removed!`;
+                        effectsApplied = true;
+                    } else {
+                        itemConsumed = false;
+                        message = `${boon.name} had no effect, as you have no Shadow Marks. The item was not consumed.`;
+                    }
+                }
+                
+                // Only apply other effects if the item is meant to be consumed
+                if (itemConsumed) {
+                    if (effect.hpPercent && effect.hpPercent > 0) {
+                        const hpToRestore = Math.ceil(student.maxHp * (effect.hpPercent / 100));
+                        updates.hp = Math.min(student.maxHp, student.hp + hpToRestore);
+                        message += ` Restored ${hpToRestore} HP.`;
+                        effectsApplied = true;
+                    }
+                    if (effect.mpPercent && effect.mpPercent > 0) {
+                        const mpToRestore = Math.ceil(student.maxMp * (effect.mpPercent / 100));
+                        updates.mp = Math.min(student.maxMp, student.mp + mpToRestore);
+                        message += ` Restored ${mpToRestore} MP.`;
+                        effectsApplied = true;
+                    }
+                    if (effect.xp && effect.xp > 0) {
+                        const newXp = (student.xp || 0) + effect.xp;
+                        const levelUpdates = handleLevelChange(student, newXp, levelingTable);
+                        Object.assign(updates, levelUpdates);
+                        message += ` Gained ${effect.xp} XP.`;
+                        effectsApplied = true;
+                    }
+                    if (effect.resetsDuelCount) {
+                        updates.dailyDuelCount = 0;
+                        message += ` Your daily duel limit has been reset!`;
+                        effectsApplied = true;
+                    }
+                    if (effect.resetsDailyTraining) {
+                        updates.lastDailyTraining = deleteField();
+                        message += ` You can now complete Daily Training again!`;
+                        effectsApplied = true;
+                    }
+                     if (effect.goldBonusMinPercent !== undefined && effect.goldBonusMaxPercent !== undefined) {
+                        const min = effect.goldBonusMinPercent;
+                        const max = effect.goldBonusMaxPercent;
+                        const randomPercent = Math.random() * (max - min) + min;
+                        const goldGained = Math.ceil(boon.cost * (randomPercent / 100));
+                        updates.gold = increment(goldGained);
+                        message += ` You found ${goldGained} Gold!`;
+                        effectsApplied = true;
+                    }
+                }
+            }
+            
+            // If any effect was applied or if it's a non-consumable being used
+            if (itemConsumed) {
+                const newQuantity = currentQuantity - 1;
+                updates[`inventory.${boonId}`] = newQuantity > 0 ? newQuantity : deleteField();
+                transaction.update(studentRef, updates);
+            }
             
             await logGameEvent(teacherUid, 'GAMEMASTER', `${student.characterName} used the reward: ${boon.name}.`);
             await logBoonTransaction(teacherUid, studentUid, student.characterName, boon.name, 'use', undefined, instructions);
 
-            return { success: true, message: `You have used ${boon.name}.` };
+            return { success: true, message: message };
         });
     } catch (error: any) {
         console.error("Error using boon:", error);
