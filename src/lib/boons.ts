@@ -28,6 +28,7 @@ export type Boon = {
   studentMessage?: string;
   levelRequirement?: number;
   allowStudentInstructions?: boolean;
+  order?: number; // New field for manual sorting
 };
 
 export interface PendingBoonRequest {

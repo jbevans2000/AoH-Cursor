@@ -123,6 +123,7 @@ export default function NewBoonPage() {
                 requiresApproval,
                 studentMessage,
                 allowStudentInstructions,
+                order: Date.now(), // Set initial order for new items
             });
 
             if (result.success) {
@@ -227,7 +228,7 @@ export default function NewBoonPage() {
                             </div>
 
                             <Separator />
-
+                            
                             <div className="space-y-2">
                                 <Label>Reward Image (Optional)</Label>
                                 <div className="p-4 border rounded-md space-y-2">
