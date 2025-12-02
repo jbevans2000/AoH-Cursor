@@ -109,6 +109,17 @@ export default function EditBoonPage() {
             return;
         }
 
+        const minGoldBonus = boon.effect?.goldBonusMinPercent;
+        const maxGoldBonus = boon.effect?.goldBonusMaxPercent;
+        if ((minGoldBonus !== undefined && maxGoldBonus === undefined) || (minGoldBonus === undefined && maxGoldBonus !== undefined)) {
+            toast({
+                variant: 'destructive',
+                title: 'Incomplete Gold Bonus',
+                description: 'To set a random gold bonus, you must provide both a minimum and maximum percentage.',
+            });
+            return;
+        }
+
         setIsSaving(true);
         try {
             const isConsumable = boon.isConsumable ?? false;

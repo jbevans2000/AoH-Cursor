@@ -91,6 +91,17 @@ export default function NewBoonPage() {
             toast({ variant: 'destructive', title: 'Missing Fields', description: 'Please fill out all required fields: Name, Description, and Cost.' });
             return;
         }
+        
+        const minGoldBonus = effect?.goldBonusMinPercent;
+        const maxGoldBonus = effect?.goldBonusMaxPercent;
+        if ((minGoldBonus !== undefined && maxGoldBonus === undefined) || (minGoldBonus === undefined && maxGoldBonus !== undefined)) {
+            toast({
+                variant: 'destructive',
+                title: 'Incomplete Gold Bonus',
+                description: 'To set a random gold bonus, you must provide both a minimum and maximum percentage.',
+            });
+            return;
+        }
 
         setIsSaving(true);
         try {
