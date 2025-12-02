@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot, query, orderBy, doc, getDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, doc, getDoc, writeBatch } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Boon, PendingBoonRequest, BoonTransaction } from '@/lib/boons';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
@@ -25,22 +25,95 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, PlusCircle, Edit, Trash2, Loader2, Star, Coins, EyeOff, Eye, Bell, Check, X, History, ChevronDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Edit, Trash2, Loader2, Star, Coins, EyeOff, Eye, Bell, Check, X, History, GripVertical } from 'lucide-react';
 import Image from 'next/image';
 import { deleteBoon, updateBoonVisibility, populateDefaultBoons, approveBoonRequest, denyBoonRequest, clearBoonTransactions } from '@/ai/flows/manage-boons';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
-type SortOption = 'visibility' | 'name' | 'cost' | 'level';
+
+const SortableBoonCard = ({ boon, isToggling, isDeleting, onVisibilityToggle, onDeleteClick, onEditClick }: {
+    boon: Boon;
+    isToggling: boolean;
+    isDeleting: boolean;
+    onVisibilityToggle: (boon: Boon) => void;
+    onDeleteClick: (boon: Boon) => void;
+    onEditClick: (boon: Boon) => void;
+}) => {
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: boon.id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 1 : 'auto',
+        opacity: isDragging ? 0.5 : 1,
+    };
+
+    return (
+        <div ref={setNodeRef} style={style}>
+            <Card className={cn("flex flex-col transition-all relative", !boon.isVisibleToStudents && 'bg-gray-300 border-dashed')}>
+                 <div {...attributes} {...listeners} className="absolute top-2 left-2 p-1 cursor-grab touch-none z-10">
+                    <GripVertical className="h-5 w-5 text-muted-foreground" />
+                </div>
+                <CardHeader>
+                    <div className="aspect-square relative w-full bg-secondary rounded-md overflow-hidden">
+                        <Image src={boon.imageUrl || 'https://placehold.co/400x400.png'} alt={boon.name} fill className="object-cover" data-ai-hint="fantasy item" />
+                    </div>
+                </CardHeader>
+                <CardContent className="flex-grow space-y-2">
+                    <CardTitle>{boon.name}</CardTitle>
+                    <div className="flex items-center gap-2 text-lg font-bold text-amber-600">
+                        <Coins className="h-5 w-5" />
+                        <span>{boon.cost}</span>
+                    </div>
+                    <CardDescription className="text-black">{boon.description}</CardDescription>
+                </CardContent>
+                <CardFooter className="flex-col gap-4">
+                    <div className="flex items-center space-x-2 w-full border p-2 rounded-md justify-center">
+                        {isToggling ? <Loader2 className="h-4 w-4 animate-spin"/> : <Switch
+                            id={`visibility-${boon.id}`}
+                            checked={boon.isVisibleToStudents ?? false}
+                            onCheckedChange={() => onVisibilityToggle(boon)}
+                        />}
+                        <Label htmlFor={`visibility-${boon.id}`} className={cn("flex items-center gap-1 cursor-pointer font-bold", boon.isVisibleToStudents ? 'text-green-600' : 'text-destructive')}>
+                            {boon.isVisibleToStudents ? <Eye className="w-4 h-4"/> : <EyeOff className="w-4 h-4"/>}
+                            {boon.isVisibleToStudents ? 'Visible' : 'Hidden'}
+                        </Label>
+                    </div>
+                    <div className="flex w-full gap-2">
+                        <Button variant="outline" className="w-full" onClick={() => onEditClick(boon)}>
+                            <Edit className="h-4 w-4" />
+                        </Button>
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" className="w-full" disabled={isDeleting}>
+                                    {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Delete "{boon.name}"?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will permanently remove the Reward from your workshop. This action cannot be undone.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => onDeleteClick(boon)}>
+                                        Yes, Delete
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </div>
+                </CardFooter>
+            </Card>
+        </div>
+    );
+};
 
 
 export default function BoonsPage() {
@@ -59,17 +132,6 @@ export default function BoonsPage() {
     const [isProcessingRequest, setIsProcessingRequest] = useState<string | null>(null);
     const [isClearingLog, setIsClearingLog] = useState(false);
     
-    // Initialize sortOrder from localStorage or default to 'visibility'
-    const [sortOrder, setSortOrder] = useState<SortOption>(() => {
-        if (typeof window !== 'undefined') {
-            const savedSortOrder = localStorage.getItem('boonsSortOrder');
-            if (savedSortOrder === 'visibility' || savedSortOrder === 'name' || savedSortOrder === 'cost' || savedSortOrder === 'level') {
-                return savedSortOrder as SortOption;
-            }
-        }
-        return 'visibility';
-    });
-
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -89,14 +151,6 @@ export default function BoonsPage() {
         return () => unsubscribe();
     }, [router]);
     
-    // Effect to save sortOrder to localStorage whenever it changes
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            localStorage.setItem('boonsSortOrder', sortOrder);
-        }
-    }, [sortOrder]);
-
-
     useEffect(() => {
         if (!teacherUidToUse) return;
         
@@ -105,7 +159,10 @@ export default function BoonsPage() {
         const transactionsQuery = query(collection(db, 'teachers', teacherUidToUse, 'boonTransactions'), orderBy('timestamp', 'desc'));
         
         const unsubBoons = onSnapshot(boonsQuery, (snapshot) => {
-            setBoons(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Boon)));
+            const fetchedBoons = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Boon));
+            // Sort by order, falling back to name
+            fetchedBoons.sort((a,b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name));
+            setBoons(fetchedBoons);
             setIsLoading(false);
         }, (error) => {
             console.error("Error fetching boons: ", error);
@@ -128,26 +185,33 @@ export default function BoonsPage() {
         };
     }, [teacherUidToUse, toast]);
     
-    const sortedBoons = useMemo(() => {
-        return [...boons].sort((a, b) => {
-            if (sortOrder === 'visibility') {
-                const aVisible = a.isVisibleToStudents ?? false;
-                const bVisible = b.isVisibleToStudents ?? false;
-                if (aVisible === bVisible) return 0;
-                return aVisible ? -1 : 1;
-            }
-            if (sortOrder === 'name') {
-                return a.name.localeCompare(b.name);
-            }
-            if (sortOrder === 'cost') {
-                return a.cost - b.cost;
-            }
-            if (sortOrder === 'level') {
-                return (a.levelRequirement || 1) - (b.levelRequirement || 1);
-            }
-            return 0;
+    const handleDragEnd = async (event: DragEndEvent) => {
+        const { active, over } = event;
+        if (!over || active.id === over.id) return;
+        
+        const oldIndex = boons.findIndex(boon => boon.id === active.id);
+        const newIndex = boons.findIndex(boon => boon.id === over.id);
+        
+        const newOrderedBoons = arrayMove(boons, oldIndex, newIndex);
+        setBoons(newOrderedBoons);
+        
+        // Update Firestore with new order
+        if (!teacherUidToUse) return;
+        const batch = writeBatch(db);
+        newOrderedBoons.forEach((boon, index) => {
+            const docRef = doc(db, 'teachers', teacherUidToUse, 'boons', boon.id);
+            batch.update(docRef, { order: index });
         });
-    }, [boons, sortOrder]);
+        try {
+            await batch.commit();
+            toast({ title: 'Order Saved', description: 'Your reward order has been updated.' });
+        } catch (error) {
+            console.error('Failed to save order:', error);
+            toast({ variant: 'destructive', title: 'Save Failed', description: 'Could not save the new order.' });
+            // Revert UI on failure
+            setBoons(boons);
+        }
+    };
 
     const handlePopulateBoons = async () => {
         if (!teacherUidToUse) return;
@@ -166,11 +230,11 @@ export default function BoonsPage() {
         }
     }
 
-    const handleDelete = async (boonId: string) => {
+    const handleDelete = async (boon: Boon) => {
         if (!teacherUidToUse) return;
-        setIsDeleting(boonId);
+        setIsDeleting(boon.id);
         try {
-            const result = await deleteBoon(teacherUidToUse, boonId);
+            const result = await deleteBoon(teacherUidToUse, boon.id);
             if (result.success) {
                 toast({ title: "Reward Deleted", description: "The Reward has been removed from your store." });
             } else {
@@ -253,22 +317,6 @@ export default function BoonsPage() {
                             <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
                                 <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
                             </Button>
-                             <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline">
-                                        Sort By
-                                        <ChevronDown className="ml-2 h-4 w-4" />
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent>
-                                    <DropdownMenuRadioGroup value={sortOrder} onValueChange={(value) => setSortOrder(value as SortOption)}>
-                                        <DropdownMenuRadioItem value="visibility">Visibility</DropdownMenuRadioItem>
-                                        <DropdownMenuRadioItem value="name">Title</DropdownMenuRadioItem>
-                                        <DropdownMenuRadioItem value="cost">Cost</DropdownMenuRadioItem>
-                                        <DropdownMenuRadioItem value="level">Required Level</DropdownMenuRadioItem>
-                                    </DropdownMenuRadioGroup>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
                             <Button onClick={() => router.push('/teacher/boons/new')}>
                                 <PlusCircle className="mr-2 h-4 w-4" /> Create New Reward
                             </Button>
@@ -296,64 +344,23 @@ export default function BoonsPage() {
                                 </CardContent>
                             </Card>
                         ) : (
-                            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                                {sortedBoons.map(boon => (
-                                    <Card key={boon.id} className={cn("flex flex-col transition-all", !boon.isVisibleToStudents && 'bg-gray-300 border-dashed')}>
-                                        <CardHeader>
-                                            <div className="aspect-square relative w-full bg-secondary rounded-md overflow-hidden">
-                                                <Image src={boon.imageUrl || 'https://placehold.co/400x400.png'} alt={boon.name} fill className="object-cover" data-ai-hint="fantasy item" />
-                                            </div>
-                                        </CardHeader>
-                                        <CardContent className="flex-grow space-y-2">
-                                            <CardTitle>{boon.name}</CardTitle>
-                                            <div className="flex items-center gap-2 text-lg font-bold text-amber-600">
-                                                <Coins className="h-5 w-5" />
-                                                <span>{boon.cost}</span>
-                                            </div>
-                                            <CardDescription className="text-black">{boon.description}</CardDescription>
-                                        </CardContent>
-                                        <CardFooter className="flex-col gap-4">
-                                            <div className="flex items-center space-x-2 w-full border p-2 rounded-md justify-center">
-                                                {isToggling === boon.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <Switch
-                                                    id={`visibility-${boon.id}`}
-                                                    checked={boon.isVisibleToStudents ?? false}
-                                                    onCheckedChange={() => handleVisibilityToggle(boon)}
-                                                />}
-                                                <Label htmlFor={`visibility-${boon.id}`} className={cn("flex items-center gap-1 cursor-pointer font-bold", boon.isVisibleToStudents ? 'text-green-600' : 'text-destructive')}>
-                                                    {boon.isVisibleToStudents ? <Eye className="w-4 h-4"/> : <EyeOff className="w-4 h-4"/>}
-                                                    {boon.isVisibleToStudents ? 'Visible' : 'Hidden'}
-                                                </Label>
-                                            </div>
-                                            <div className="flex w-full gap-2">
-                                                <Button variant="outline" className="w-full" onClick={() => router.push(`/teacher/boons/edit/${boon.id}`)}>
-                                                    <Edit className="h-4 w-4" />
-                                                </Button>
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild>
-                                                        <Button variant="destructive" className="w-full" disabled={isDeleting === boon.id}>
-                                                            {isDeleting === boon.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                                                        </Button>
-                                                    </AlertDialogTrigger>
-                                                    <AlertDialogContent>
-                                                        <AlertDialogHeader>
-                                                            <AlertDialogTitle>Delete "{boon.name}"?</AlertDialogTitle>
-                                                            <AlertDialogDescription>
-                                                                This will permanently remove the Reward from your workshop. This action cannot be undone.
-                                                            </AlertDialogDescription>
-                                                        </AlertDialogHeader>
-                                                        <AlertDialogFooter>
-                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                            <AlertDialogAction onClick={() => handleDelete(boon.id)}>
-                                                                Yes, Delete
-                                                            </AlertDialogAction>
-                                                        </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
-                                            </div>
-                                        </CardFooter>
-                                    </Card>
-                                ))}
-                            </div>
+                            <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                                <SortableContext items={boons.map(b => b.id)} strategy={verticalListSortingStrategy}>
+                                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                                        {boons.map(boon => (
+                                            <SortableBoonCard
+                                                key={boon.id}
+                                                boon={boon}
+                                                isToggling={isToggling === boon.id}
+                                                isDeleting={isDeleting === boon.id}
+                                                onVisibilityToggle={handleVisibilityToggle}
+                                                onDeleteClick={handleDelete}
+                                                onEditClick={(b) => router.push(`/teacher/boons/edit/${b.id}`)}
+                                            />
+                                        ))}
+                                    </div>
+                                </SortableContext>
+                            </DndContext>
                         )}
                     </div>
                      <Card>
