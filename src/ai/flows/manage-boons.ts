@@ -2,7 +2,7 @@
 
 'use server';
 
-import { doc, addDoc, updateDoc, deleteDoc, collection, serverTimestamp, writeBatch, setDoc, runTransaction } from 'firebase/firestore';
+import { doc, addDoc, updateDoc, deleteDoc, collection, serverTimestamp, writeBatch, setDoc, runTransaction, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Boon, BoonEffect } from '@/lib/boons';
 import { logGameEvent } from '@/lib/gamelog';
@@ -232,5 +232,31 @@ export async function denyBoonRequest(teacherUid: string, requestId: string): Pr
     } catch (error: any) {
         console.error("Error denying boon request:", error);
         return { success: false, error: "Failed to deny the request." };
+    }
+}
+
+export async function clearBoonTransactions(teacherUid: string): Promise<ActionResponse> {
+    if (!teacherUid) {
+        return { success: false, error: 'Teacher UID is required.' };
+    }
+
+    try {
+        const transactionsRef = collection(db, 'teachers', teacherUid, 'boonTransactions');
+        const snapshot = await getDocs(transactionsRef);
+
+        if (snapshot.empty) {
+            return { success: true, message: 'Transaction log is already empty.' };
+        }
+
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        await batch.commit();
+        return { success: true, message: 'Boon transaction log has been cleared.' };
+    } catch (error: any) {
+        console.error("Error clearing boon transactions:", error);
+        return { success: false, error: 'An unexpected error occurred while clearing the transaction log.' };
     }
 }

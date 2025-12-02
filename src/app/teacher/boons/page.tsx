@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Boon, PendingBoonRequest, BoonTransaction } from '@/lib/boons';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
@@ -27,7 +27,7 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { ArrowLeft, PlusCircle, Edit, Trash2, Loader2, Star, Coins, EyeOff, Eye, Bell, Check, X, History, ChevronDown } from 'lucide-react';
 import Image from 'next/image';
-import { deleteBoon, updateBoonVisibility, populateDefaultBoons, approveBoonRequest, denyBoonRequest } from '@/ai/flows/manage-boons';
+import { deleteBoon, updateBoonVisibility, populateDefaultBoons, approveBoonRequest, denyBoonRequest, clearBoonTransactions } from '@/ai/flows/manage-boons';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import {
@@ -57,6 +57,7 @@ export default function BoonsPage() {
     const [isToggling, setIsToggling] = useState<string | null>(null);
     const [isPopulating, setIsPopulating] = useState(false);
     const [isProcessingRequest, setIsProcessingRequest] = useState<string | null>(null);
+    const [isClearingLog, setIsClearingLog] = useState(false);
     
     // Initialize sortOrder from localStorage or default to 'visibility'
     const [sortOrder, setSortOrder] = useState<SortOption>(() => {
@@ -101,7 +102,7 @@ export default function BoonsPage() {
         
         const boonsQuery = query(collection(db, 'teachers', teacherUidToUse, 'boons'));
         const pendingQuery = query(collection(db, 'teachers', teacherUidToUse, 'pendingBoonRequests'), orderBy('requestedAt', 'desc'));
-        const transactionsQuery = query(collection(db, 'teachers', teacherUidToUse, 'boonTransactions'), orderBy('timestamp', 'desc'), limit(15));
+        const transactionsQuery = query(collection(db, 'teachers', teacherUidToUse, 'boonTransactions'), orderBy('timestamp', 'desc'));
         
         const unsubBoons = onSnapshot(boonsQuery, (snapshot) => {
             setBoons(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Boon)));
@@ -217,6 +218,23 @@ export default function BoonsPage() {
             toast({ variant: 'destructive', title: 'Error', description: 'An unexpected error occurred.' });
         } finally {
             setIsProcessingRequest(null);
+        }
+    };
+
+    const handleClearLog = async () => {
+        if (!teacherUidToUse) return;
+        setIsClearingLog(true);
+        try {
+            const result = await clearBoonTransactions(teacherUidToUse);
+            if(result.success) {
+                toast({ title: 'Transaction Log Cleared' });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+             toast({ variant: 'destructive', title: 'Error', description: 'Could not clear the transaction log.' });
+        } finally {
+            setIsClearingLog(false);
         }
     };
 
@@ -374,12 +392,35 @@ export default function BoonsPage() {
                         </CardContent>
                     </Card>
                     <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                <History className="h-6 w-6" />
-                                Transaction Log
-                            </CardTitle>
-                            <CardDescription>The most recent Reward purchases and uses.</CardDescription>
+                        <CardHeader className="flex flex-row justify-between items-center">
+                            <div>
+                                <CardTitle className="flex items-center gap-2">
+                                    <History className="h-6 w-6" />
+                                    Transaction Log
+                                </CardTitle>
+                                <CardDescription>The most recent Reward purchases and uses.</CardDescription>
+                            </div>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="destructive" disabled={isClearingLog || transactions.length === 0}>
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        Clear Log
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Clear Transaction Log?</AlertDialogTitle>
+                                        <AlertDialogDescription>This will permanently delete all reward transaction history. This action cannot be undone.</AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={handleClearLog} disabled={isClearingLog}>
+                                            {isClearingLog && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                            Yes, Clear Log
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
                         </CardHeader>
                         <CardContent className="space-y-3 max-h-96 overflow-y-auto">
                             {transactions.length === 0 && <p className="text-muted-foreground text-sm text-center">No transactions yet.</p>}
