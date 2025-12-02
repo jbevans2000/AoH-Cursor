@@ -119,26 +119,26 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
             }
 
             let message = `You have used ${boon.name}.`;
-            const updates: Partial<Student> = {};
-            let itemConsumed = true; // Assume item is consumed unless an effect check fails
+            const updates: { [key: string]: any } = {};
+            let itemConsumed = boon.isConsumable; // Default to consuming if it's a consumable
+            let effectsApplied = false;
 
             if (boon.isConsumable) {
                 const effect = boon.effect;
-                let effectsApplied = false;
                 
-                // Shadow Mark Removal
+                // Shadow Mark Removal has special logic
                 if (effect.removesShadowMark) {
                     if ((student.shadowMarks || 0) > 0) {
                         updates.shadowMarks = increment(-1);
                         message += ` A Shadow Mark has been removed!`;
                         effectsApplied = true;
                     } else {
-                        itemConsumed = false;
+                        itemConsumed = false; // Do not consume the item
                         message = `${boon.name} had no effect, as you have no Shadow Marks. The item was not consumed.`;
                     }
                 }
                 
-                // Only apply other effects if the item is meant to be consumed
+                // Only apply other effects if the item was meant to be consumed
                 if (itemConsumed) {
                     if (effect.hpPercent && effect.hpPercent > 0) {
                         const hpToRestore = Math.ceil(student.maxHp * (effect.hpPercent / 100));
@@ -179,18 +179,25 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                         effectsApplied = true;
                     }
                 }
+            } else { // Not a consumable, just a real-world perk
+                effectsApplied = true; // Mark as "used" for logging purposes
             }
             
             // If any effect was applied or if it's a non-consumable being used
-            if (itemConsumed) {
-                const newQuantity = currentQuantity - 1;
-                updates[`inventory.${boonId}`] = newQuantity > 0 ? newQuantity : deleteField();
-                transaction.update(studentRef, updates);
+            if (effectsApplied) {
+                if (itemConsumed) {
+                    const newQuantity = currentQuantity - 1;
+                    updates[`inventory.${boonId}`] = newQuantity > 0 ? newQuantity : deleteField();
+                }
+                
+                if (Object.keys(updates).length > 0) {
+                    transaction.update(studentRef, updates);
+                }
+            
+                await logGameEvent(teacherUid, 'GAMEMASTER', `${student.characterName} used the reward: ${boon.name}.`);
+                await logBoonTransaction(teacherUid, studentUid, student.characterName, boon.name, 'use', undefined, instructions);
             }
             
-            await logGameEvent(teacherUid, 'GAMEMASTER', `${student.characterName} used the reward: ${boon.name}.`);
-            await logBoonTransaction(teacherUid, studentUid, student.characterName, boon.name, 'use', undefined, instructions);
-
             return { success: true, message: message };
         });
     } catch (error: any) {
