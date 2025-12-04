@@ -32,6 +32,7 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
 
     const batch = writeBatch(db);
     let studentsAtMaxLevel = 0;
+    const logPromises: Promise<void>[] = [];
 
     try {
         const teacherRef = doc(db, 'teachers', teacherUid);
@@ -84,8 +85,8 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                     batch.update(studentRef, updates);
                 }
                 
-                // Always log the event
-                await logAvatarEvent(teacherUid, uid, {
+                // Always log the event and collect the promise
+                const logPromise = logAvatarEvent(teacherUid, uid, {
                     source: 'Teacher Award',
                     xp: (xp && studentData.level < MAX_LEVEL) ? xp : undefined,
                     gold: gold || undefined,
@@ -93,10 +94,13 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                     mp: mp || undefined,
                     reason: reason,
                 });
+                logPromises.push(logPromise);
             }
         }
 
         await batch.commit();
+        // Wait for all logging operations to complete
+        await Promise.all(logPromises);
 
         return {
             success: true,
@@ -144,6 +148,10 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
     if (stat === 'xp') {
       const levelUpdates = handleLevelChange(studentData, value, levelingTable);
       updates = { ...updates, ...levelUpdates };
+    } else if (stat === 'hp') {
+        updates.hp = Math.min(studentData.maxHp, value); // Cap at maxHp
+    } else if (stat === 'mp') {
+        updates.mp = Math.min(studentData.maxMp, value); // Cap at maxMp
     }
     
     await updateDoc(studentRef, updates);
