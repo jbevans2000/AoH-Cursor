@@ -86,18 +86,18 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
 
                 if (Object.keys(updates).length > 0) {
                     batch.update(studentRef, updates);
+                    
+                    // Log the event only if there was a change to be made
+                    const logPromise = logAvatarEvent(teacherUid, uid, {
+                        source: 'Teacher Award',
+                        xp: xpChange !== 0 ? xpChange : undefined,
+                        gold: goldChange !== 0 ? goldChange : undefined,
+                        hp: hpChange !== 0 ? hpChange : undefined,
+                        mp: mpChange !== 0 ? mpChange : undefined,
+                        reason: reason,
+                    });
+                    logPromises.push(logPromise);
                 }
-                
-                // Always log the event and collect the promise
-                const logPromise = logAvatarEvent(teacherUid, uid, {
-                    source: 'Teacher Award',
-                    xp: xpChange !== 0 ? xpChange : undefined,
-                    gold: goldChange !== 0 ? goldChange : undefined,
-                    hp: hpChange !== 0 ? hpChange : undefined,
-                    mp: mpChange !== 0 ? mpChange : undefined,
-                    reason: reason,
-                });
-                logPromises.push(logPromise);
             }
         }
 
@@ -151,9 +151,9 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
       const levelUpdates = handleLevelChange(studentData, value, levelingTable);
       updates = { ...updates, ...levelUpdates };
     } else if (stat === 'hp') {
-        updates.hp = Math.min(studentData.maxHp, value);
+        updates.hp = Math.max(0, Math.min(studentData.maxHp, value));
     } else if (stat === 'mp') {
-        updates.mp = Math.min(studentData.maxMp, value);
+        updates.mp = Math.max(0, Math.min(studentData.maxMp, value));
     }
     
     await updateDoc(studentRef, updates);
