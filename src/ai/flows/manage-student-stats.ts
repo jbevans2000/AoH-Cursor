@@ -45,9 +45,9 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
 
             if (studentSnap.exists()) {
                 const studentData = studentSnap.data() as Student;
-                let updates: Partial<Student> = {};
+                const updates: Partial<Student> = {};
 
-                // Handle XP and Leveling
+                let xpChange = 0;
                 if (xp) {
                     const currentLevel = studentData.level || 1;
                     if (currentLevel >= MAX_LEVEL && xp > 0) {
@@ -58,28 +58,31 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                         if (newXp > XP_FOR_MAX_LEVEL) newXp = XP_FOR_MAX_LEVEL;
                         
                         const levelUpdates = handleLevelChange(studentData, newXp, levelingTable);
-                        updates = { ...updates, ...levelUpdates };
+                        Object.assign(updates, levelUpdates);
+                        xpChange = xp;
                     }
                 }
 
-                // Handle Gold
+                let goldChange = 0;
                 if (gold) {
                     const currentGold = studentData.gold || 0;
                     updates.gold = Math.max(0, currentGold + gold);
+                    goldChange = gold;
                 }
                 
-                // Handle HP
+                let hpChange = 0;
                 if (hp) {
                     const currentHp = studentData.hp || 0;
                     updates.hp = Math.max(0, Math.min(studentData.maxHp, currentHp + hp));
+                    hpChange = hp;
                 }
 
-                // Handle MP
+                let mpChange = 0;
                 if (mp) {
                     const currentMp = studentData.mp || 0;
                     updates.mp = Math.max(0, Math.min(studentData.maxMp, currentMp + mp));
+                    mpChange = mp;
                 }
-
 
                 if (Object.keys(updates).length > 0) {
                     batch.update(studentRef, updates);
@@ -88,10 +91,10 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                 // Always log the event and collect the promise
                 const logPromise = logAvatarEvent(teacherUid, uid, {
                     source: 'Teacher Award',
-                    xp: (xp && studentData.level < MAX_LEVEL) ? xp : undefined,
-                    gold: gold || undefined,
-                    hp: hp || undefined,
-                    mp: mp || undefined,
+                    xp: xpChange !== 0 ? xpChange : undefined,
+                    gold: goldChange !== 0 ? goldChange : undefined,
+                    hp: hpChange !== 0 ? hpChange : undefined,
+                    mp: mpChange !== 0 ? mpChange : undefined,
                     reason: reason,
                 });
                 logPromises.push(logPromise);
@@ -99,7 +102,6 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
         }
 
         await batch.commit();
-        // Wait for all logging operations to complete
         await Promise.all(logPromises);
 
         return {
@@ -143,27 +145,41 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
     const oldValue = studentData[stat] || 0;
     const change = value - oldValue;
     
-    let updates: Partial<Student> = { [stat]: Math.max(0, value) }; // Ensure value is not negative
+    let updates: Partial<Student> = { [stat]: Math.max(0, value) };
 
     if (stat === 'xp') {
       const levelUpdates = handleLevelChange(studentData, value, levelingTable);
       updates = { ...updates, ...levelUpdates };
     } else if (stat === 'hp') {
-        updates.hp = Math.min(studentData.maxHp, value); // Cap at maxHp
+        updates.hp = Math.min(studentData.maxHp, value);
     } else if (stat === 'mp') {
-        updates.mp = Math.min(studentData.maxMp, value); // Cap at maxMp
+        updates.mp = Math.min(studentData.maxMp, value);
     }
     
     await updateDoc(studentRef, updates);
     
-    // Log the change if it's XP or Gold
-    if (stat === 'xp' || stat === 'gold') {
-        const logSource: LogEventSource = 'Manual Edit';
-        await logAvatarEvent(teacherUid, studentUid, {
-            source: logSource,
-            [stat]: change,
+    // Log the change if it's not a max stat change
+    if (stat === 'xp' || stat === 'gold' || stat === 'hp' || stat === 'mp') {
+        const logData: {
+            source: LogEventSource;
+            xp?: number;
+            gold?: number;
+            hp?: number;
+            mp?: number;
+            reason: string;
+        } = {
+            source: 'Manual Edit',
             reason: `Stat manually set to ${value}.`,
-        });
+        };
+
+        if (stat === 'xp') logData.xp = change;
+        if (stat === 'gold') logData.gold = change;
+        if (stat === 'hp') logData.hp = change;
+        if (stat === 'mp') logData.mp = change;
+
+        if (change !== 0) {
+            await logAvatarEvent(teacherUid, studentUid, logData);
+        }
     }
 
     return { success: true };
