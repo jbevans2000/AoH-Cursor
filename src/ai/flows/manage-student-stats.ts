@@ -89,7 +89,7 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                 if (Object.keys(updates).length > 0) {
                     batch.update(studentRef, updates);
                     
-                    // Old logging logic (as requested)
+                    // Always log the event and collect the promise
                     if (xpChange !== 0 || goldChange !== 0 || hpChange !== 0 || mpChange !== 0) {
                         const logPromise = logAvatarEvent(teacherUid, uid, {
                             source: 'Teacher Award',
@@ -227,4 +227,3 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
     return { success: false, error: error.message || 'Failed to update stat.' };
   }
 }
-
