@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -60,7 +61,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { getGlobalSettings } from '@/ai/flows/manage-settings';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { updateStudentStats } from '@/ai/flows/manage-student-stats';
+import { updateStudentStats, logBestowRewards } from '@/ai/flows/manage-student-stats';
 import { TeacherNotesDialog } from '@/components/teacher/teacher-notes-dialog';
 import { HpMpDialog } from '@/components/teacher/hp-mp-dialog';
 import { ImpersonationBanner } from '@/components/dashboard/impersonation-banner';
@@ -444,7 +445,8 @@ export default function Dashboard() {
       setIsAwarding(true);
       
       try {
-          const result = await updateStudentStats({
+          // First, update the stats
+          const updateResult = await updateStudentStats({
               teacherUid: teacherUidToUse,
               studentUids: selectedStudents,
               xp: xpValue,
@@ -452,20 +454,35 @@ export default function Dashboard() {
               reason: awardReason || 'Rewards bestowed by the Guild Leader.',
           });
 
-          if (result.success) {
-                toast({
-                    title: 'Rewards Bestowed!',
-                    description: `Successfully awarded rewards to ${result.studentCount} student(s).`,
-                });
-                 if (result.maxLevelCount && result.maxLevelCount > 0) {
-                    toast({
-                        variant: 'default',
-                        title: 'Note',
-                        description: `${result.maxLevelCount} student(s) are at the max level and did not receive XP.`,
-                    });
-                }
-          } else {
-              throw new Error(result.error);
+          if (!updateResult.success) {
+              throw new Error(updateResult.error || "Failed to update stats.");
+          }
+
+          // Then, log the rewards separately
+          const logResult = await logBestowRewards({
+              teacherUid: teacherUidToUse,
+              studentUids: selectedStudents,
+              xp: xpValue,
+              gold: goldValue,
+              reason: awardReason || 'Rewards bestowed by the Guild Leader.',
+          });
+
+          if (!logResult.success) {
+              // Log a warning, but don't fail the whole operation since stats were updated.
+              console.warn("Logging failed after stat update:", logResult.error);
+          }
+          
+          toast({
+              title: 'Rewards Bestowed!',
+              description: `Successfully awarded rewards to ${updateResult.studentCount} student(s).`,
+          });
+          
+          if (updateResult.maxLevelCount && updateResult.maxLevelCount > 0) {
+              toast({
+                  variant: 'default',
+                  title: 'Note',
+                  description: `${updateResult.maxLevelCount} student(s) are at the max level and did not receive XP.`,
+              });
           }
 
           setSelectedStudents([]);

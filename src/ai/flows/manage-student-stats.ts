@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { doc, writeBatch, getDoc, updateDoc } from 'firebase/firestore';
@@ -48,6 +49,10 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                 const updates: Partial<Student> = {};
 
                 let xpChange = 0;
+                let goldChange = 0;
+                let hpChange = 0;
+                let mpChange = 0;
+
                 if (xp) {
                     const currentLevel = studentData.level || 1;
                     if (currentLevel >= MAX_LEVEL && xp > 0) {
@@ -63,21 +68,18 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                     }
                 }
 
-                let goldChange = 0;
                 if (gold) {
                     const currentGold = studentData.gold || 0;
                     updates.gold = Math.max(0, currentGold + gold);
                     goldChange = gold;
                 }
                 
-                let hpChange = 0;
                 if (hp) {
                     const currentHp = studentData.hp || 0;
                     updates.hp = Math.max(0, Math.min(studentData.maxHp, currentHp + hp));
                     hpChange = hp;
                 }
 
-                let mpChange = 0;
                 if (mp) {
                     const currentMp = studentData.mp || 0;
                     updates.mp = Math.max(0, Math.min(studentData.maxMp, currentMp + mp));
@@ -87,16 +89,18 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                 if (Object.keys(updates).length > 0) {
                     batch.update(studentRef, updates);
                     
-                    // Log the event only if there was a change to be made
-                    const logPromise = logAvatarEvent(teacherUid, uid, {
-                        source: 'Teacher Award',
-                        xp: xpChange !== 0 ? xpChange : undefined,
-                        gold: goldChange !== 0 ? goldChange : undefined,
-                        hp: hpChange !== 0 ? hpChange : undefined,
-                        mp: mpChange !== 0 ? mpChange : undefined,
-                        reason: reason,
-                    });
-                    logPromises.push(logPromise);
+                    // Old logging logic (as requested)
+                    if (xpChange !== 0 || goldChange !== 0 || hpChange !== 0 || mpChange !== 0) {
+                        const logPromise = logAvatarEvent(teacherUid, uid, {
+                            source: 'Teacher Award',
+                            xp: xpChange !== 0 ? xpChange : undefined,
+                            gold: goldChange !== 0 ? goldChange : undefined,
+                            hp: hpChange !== 0 ? hpChange : undefined,
+                            mp: mpChange !== 0 ? mpChange : undefined,
+                            reason: reason,
+                        });
+                        logPromises.push(logPromise);
+                    }
                 }
             }
         }
@@ -113,6 +117,40 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
     } catch (error: any) {
         console.error("Error in updateStudentStats flow:", error);
         return { success: false, error: error.message || "Failed to update stats." };
+    }
+}
+
+
+interface LogAwardsInput {
+    teacherUid: string;
+    studentUids: string[];
+    xp?: number;
+    gold?: number;
+    reason: string;
+}
+
+// New dedicated logging function
+export async function logBestowRewards(input: LogAwardsInput): Promise<{ success: boolean; error?: string }> {
+    const { teacherUid, studentUids, xp, gold, reason } = input;
+    if (!teacherUid || studentUids.length === 0) {
+        return { success: false, error: "Invalid input for logging." };
+    }
+
+    try {
+        const logPromises = studentUids.map(uid => {
+            return logAvatarEvent(teacherUid, uid, {
+                source: 'Teacher Award',
+                xp: xp || undefined,
+                gold: gold || undefined,
+                reason: reason,
+            });
+        });
+
+        await Promise.all(logPromises);
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error in logBestowRewards:", error);
+        return { success: false, error: error.message || "Failed to log rewards." };
     }
 }
 
@@ -189,3 +227,4 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
     return { success: false, error: error.message || 'Failed to update stat.' };
   }
 }
+
