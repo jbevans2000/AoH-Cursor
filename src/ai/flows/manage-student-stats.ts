@@ -139,7 +139,7 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
     const oldValue = studentData[stat] || 0;
     const change = value - oldValue;
     
-    let updates: Partial<Student> = { [stat]: value };
+    let updates: Partial<Student> = { [stat]: Math.max(0, value) }; // Ensure value is not negative
 
     if (stat === 'xp') {
       const levelUpdates = handleLevelChange(studentData, value, levelingTable);
@@ -165,5 +165,3 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
     return { success: false, error: error.message || 'Failed to update stat.' };
   }
 }
-
-    

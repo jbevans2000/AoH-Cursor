@@ -124,7 +124,7 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                 const targetSnaps = await Promise.all(targets.map(uid => transaction.get(doc(db, 'teachers', teacherUid, 'students', uid))));
 
                 // --- NOW PERFORM WRITES ---
-                transaction.update(casterRef, { mp: increment(-power.mpCost) });
+                transaction.update(casterRef, { mp: Math.max(0, caster.mp - power.mpCost) });
                 
                 let totalHealed = 0;
                 let targetNames: string[] = [];
@@ -156,7 +156,7 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                  const targetSnaps = await Promise.all(targets.map(uid => transaction.get(doc(db, 'teachers', teacherUid, 'students', uid))));
 
                  // --- NOW PERFORM WRITES ---
-                 transaction.update(casterRef, { mp: increment(-power.mpCost) });
+                 transaction.update(casterRef, { mp: Math.max(0, caster.mp - power.mpCost) });
 
                  const totalRestore = rollDie(6) + caster.level;
                  const restorePerTarget = Math.ceil(totalRestore / targets.length);
@@ -194,7 +194,7 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                  }
                  
                  // --- NOW PERFORM WRITES ---
-                 transaction.update(casterRef, { mp: increment(-actualCost) });
+                 transaction.update(casterRef, { mp: Math.max(0, caster.mp - actualCost) });
                  transaction.update(targetRef, { mp: targetData.maxMp });
 
                  await logAvatarEvent(teacherUid, casterUid, { source: 'Spell', reason: `Cast ${powerName} on ${targetData.characterName}` });
@@ -264,7 +264,7 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
 
                 // 3. Apply cost and cooldown to caster and execute all target updates
                 transaction.update(casterRef, { 
-                    mp: increment(-dynamicCost),
+                    mp: Math.max(0, caster.mp - dynamicCost),
                     lastUsedVeteransInsight: serverTimestamp(),
                 });
 

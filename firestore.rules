@@ -15,6 +15,12 @@ service cloud.firestore {
       ];
       return request.auth.uid in adminUids;
     }
+    
+    // Function to validate student data on write
+    function isValidStudentData() {
+      return request.resource.data.hp >= 0 &&
+             request.resource.data.mp >= 0;
+    }
   
     match /teachers/{teacherId} {
       allow read, write: if request.auth.uid == teacherId || isAdmin();
@@ -27,7 +33,7 @@ service cloud.firestore {
       
       match /students/{studentId} {
         allow read: if isStudentInClass(teacherId) || isAdmin();
-        allow write: if request.auth.uid == studentId || isAdmin(); // Students can only write to their own document
+        allow write: if (request.auth.uid == studentId || isAdmin()) && isValidStudentData(); // Students can only write to their own document
       }
       
       // Lock down all other subcollections by default for students
