@@ -1,3 +1,1 @@
-Student Name,Class,Login ID,Password
-John Doe,Guardian,johndoe123,password123
-Jane Smith,Mage,janesmith456,password456
+studentName,characterName,studentId,password,class
