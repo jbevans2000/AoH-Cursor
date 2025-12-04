@@ -11,8 +11,13 @@ import { db } from '@/lib/firebase';
 import { useEffect, useState, useMemo } from 'react';
 import type { Hairstyle, ArmorPiece, BaseBody, ArmorSlot } from '@/lib/forge';
 import { Skeleton } from '@/components/ui/skeleton';
+import dynamic from 'next/dynamic';
 
-const CharacterCanvas = lazy(() => import('@/components/dashboard/character-canvas'));
+const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
+    ssr: false,
+    loading: () => <CharacterViewerFallback />,
+});
+
 
 interface AvatarDisplayProps {
   student: Student;
@@ -152,7 +157,7 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
                                 transform: `translateX(${petTransform.x}%) translateY(${petTransform.y}%) translate(-50%, -50%) scale(${petTransform.scale / 100}) rotate(${petTransform.rotation || 0}deg)`,
                             }}
                         >
-                            <Image src={equippedPet.modularImageUrl} alt={equippedPet.name} layout="fill" className="object-contain"/>
+                            <Image src={equippedPet.modularImageUrl} alt={equippedPet.name} layout="fill" className="object-contain pointer-events-none"/>
                         </div>
                     )}
                 </>

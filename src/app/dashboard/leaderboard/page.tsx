@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo, Suspense, lazy } from 'react';
@@ -17,8 +18,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import dynamic from 'next/dynamic';
 
-const CharacterCanvas = lazy(() => import('@/components/dashboard/character-canvas'));
+const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
+    ssr: false,
+    loading: () => <div className="w-full h-full bg-muted animate-pulse" />,
+});
+
 
 const ChampionCard = ({ student, rank, assets, type }: { student: Student | null; rank: 'Guardian' | 'Healer' | 'Mage'; assets: any, type: 'Guild' | 'Company' }) => {
     if (!student) {

@@ -12,9 +12,14 @@ import {
 import { Button } from '@/components/ui/button';
 import type { Student } from '@/lib/data';
 import type { Hairstyle, ArmorPiece, BaseBody, ClassType } from '@/lib/forge';
-import CharacterCanvas from './character-canvas';
 import { Star, Coins, Trophy, Heart, Zap, Shield, Wand2 } from 'lucide-react';
 import React from 'react';
+import dynamic from 'next/dynamic';
+
+const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
+    ssr: false,
+    loading: () => <div className="w-full h-full bg-muted animate-pulse" />,
+});
 
 
 interface StudentProfileDialogProps {

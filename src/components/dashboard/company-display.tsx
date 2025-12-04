@@ -14,12 +14,18 @@ import {
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import CharacterCanvas from './character-canvas';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Hairstyle, ArmorPiece, BaseBody, ClassType } from '@/lib/forge';
 import { StudentProfileDialog } from './student-profile-dialog';
 import { cn } from '@/lib/utils';
+import dynamic from 'next/dynamic';
+
+const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
+    ssr: false,
+    loading: () => <div className="w-full h-full bg-muted animate-pulse" />,
+});
+
 
 interface CompanyDisplayProps {
   isOpen: boolean;

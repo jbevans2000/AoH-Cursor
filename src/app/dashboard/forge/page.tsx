@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, where, doc, getDoc, updateDoc, getDocs, documentId, orderBy } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db, auth, app } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import { type ArmorPiece, type Hairstyle, type BaseBody, type ArmorSlot } from '@/lib/forge';
 import { DashboardHeader } from '@/components/dashboard/header';
@@ -35,8 +35,13 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { avatarData } from '@/lib/avatars';
+import dynamic from 'next/dynamic';
 
-const CharacterCanvas = lazy(() => import('@/components/dashboard/character-canvas'));
+const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
+    ssr: false,
+    loading: () => <div className="w-full h-full bg-gray-200 animate-pulse" />,
+});
+
 
 const backgroundImages = [
     { 
@@ -268,7 +273,7 @@ export default function ForgePage() {
         } else {
             setSelectedStaticAvatarUrl(null); 
             if ('slot' in item) { // ArmorPiece
-                const slotKey = `${'${item.slot}'}Id` as keyof typeof equipment;
+                const slotKey = `${item.slot}Id` as keyof typeof equipment;
                 setEquipment(prev => ({
                     ...prev,
                     [slotKey]: prev[slotKey] === item.id ? null : item.id
@@ -665,7 +670,7 @@ export default function ForgePage() {
                                                                         <p className="text-muted-foreground text-sm col-span-3 text-center py-2">No items owned.</p>
                                                                     ) : (
                                                                         armorBySlot[slot].map(item => {
-                                                                            const slotKey = `${'${item.slot}'}Id` as keyof typeof equipment;
+                                                                            const slotKey = `${item.slot}Id` as keyof typeof equipment;
                                                                             const isEquipped = equipment[slotKey] === item.id;
                                                                             return (
                                                                                 <Card 
@@ -718,25 +723,23 @@ export default function ForgePage() {
                                 className="relative w-full aspect-square bg-gray-700 rounded-lg p-2"
                                 onMouseMove={handleMouseMove}
                             >
-                                <Suspense fallback={<div className="w-full h-full bg-gray-200 animate-pulse" />}>
-                                     <CharacterCanvas 
-                                        student={student}
-                                        allBodies={allBodies}
-                                        equipment={equipment}
-                                        allHairstyles={allHairstyles}
-                                        allArmor={allArmor}
-                                        equippedPet={equippedPet}
-                                        onMouseDown={handleMouseDown}
-                                        activePieceId={activePiece?.id || null}
-                                        editingLayer={editingLayer}
-                                        isPreviewMode={isPreviewMode}
-                                        localHairstyleTransforms={localHairstyleTransforms}
-                                        localArmorTransforms={localArmorTransforms}
-                                        localArmorTransforms2={localArmorTransforms2}
-                                        localPetTransforms={localPetTransforms}
-                                        selectedStaticAvatarUrl={selectedStaticAvatarUrl}
-                                    />
-                                </Suspense>
+                                <CharacterCanvas 
+                                    student={student}
+                                    allBodies={allBodies}
+                                    equipment={equipment}
+                                    allHairstyles={allHairstyles}
+                                    allArmor={allArmor}
+                                    equippedPet={equippedPet}
+                                    onMouseDown={handleMouseDown}
+                                    activePieceId={activePiece?.id || null}
+                                    editingLayer={editingLayer}
+                                    isPreviewMode={isPreviewMode}
+                                    localHairstyleTransforms={localHairstyleTransforms}
+                                    localArmorTransforms={localArmorTransforms}
+                                    localArmorTransforms2={localArmorTransforms2}
+                                    localPetTransforms={localPetTransforms}
+                                    selectedStaticAvatarUrl={selectedStaticAvatarUrl}
+                                />
 
                                 <div className="absolute top-0 right-0 h-full p-2 z-20">
                                     <Collapsible
