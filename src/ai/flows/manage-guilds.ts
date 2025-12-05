@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, writeBatch, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 export interface Guild {
@@ -58,7 +58,7 @@ export async function deleteGuild(teacherUid: string, guildId: string): Promise<
         
         const batch = writeBatch(db);
         studentsSnapshot.forEach(studentDoc => {
-            batch.update(studentDoc.ref, { companyId: '' });
+            batch.update(studentDoc.ref, { guildId: '' });
         });
         
         batch.delete(guildRef);
@@ -70,4 +70,3 @@ export async function deleteGuild(teacherUid: string, guildId: string): Promise<
          return { success: false, error: error.message || 'Failed to delete guild.' };
     }
 }
-
