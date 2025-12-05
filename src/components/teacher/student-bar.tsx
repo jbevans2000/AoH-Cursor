@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { Student, Company, QuestHub, Chapter } from '@/lib/data';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,9 +12,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { signInWithCustomToken } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
-import { Star, Coins, Sword, Trophy, Heart, Zap, Loader2, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, FileText, Eye, EyeOff } from 'lucide-react';
+import { Star, Coins, Sword, Trophy, Heart, Zap, Loader2, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, FileText, Eye, EyeOff, User } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { TeacherNotesDialog } from './teacher-notes-dialog';
 import { SetQuestProgressDialog } from './set-quest-progress-dialog';
@@ -24,6 +25,11 @@ import { EditableStat } from './editable-stat';
 import { EditablePairedStat } from './editable-paired-stat';
 import { EditableText } from './editable-text';
 import Image from 'next/image';
+import { Label } from '../ui/label';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import { Switch } from '../ui/switch';
+
 
 interface StudentBarProps {
   student: Student;
@@ -49,16 +55,21 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
   const [isMarking, setIsMarking] = useState<'add' | 'remove' | null>(null);
 
   const company = companies.find(c => c.id === student.companyId);
-  const hpPercentage = (student.hp / student.maxHp) * 100;
-  const mpPercentage = (student.mp / student.maxMp) * 100;
 
   const handleToggleVisibility = async (e: React.MouseEvent) => {
-    e.stopPropagation();
+    e.stopPropagation(); // Prevent the card from being selected
     try {
-      await toggleStudentVisibility({
+      const result = await toggleStudentVisibility({
         teacherUid,
         studentUid: student.uid,
         isHidden: !student.isHidden,
+      });
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to update visibility');
+      }
+      toast({
+        title: `Hero ${student.isHidden ? 'Revealed' : 'Hidden'}`,
+        description: `${student.characterName} is now ${student.isHidden ? 'visible' : 'hidden'}.`,
       });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Error', description: error.message });
