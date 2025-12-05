@@ -6,8 +6,8 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import type { Student, Company, QuestHub, Chapter } from '@/lib/data';
-import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, FileText, Eye, EyeOff, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound } from 'lucide-react';
+import type { Student, Company, QuestHub, Chapter, Guild } from '@/lib/data';
+import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, FileText, Eye, EyeOff, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, UserPlus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -44,6 +44,7 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useGuild } from '@/context/GuildContext';
 
 interface StudentCardProps {
   student: Student;
@@ -55,9 +56,10 @@ interface StudentCardProps {
   chapters: Chapter[];
   companies: Company[];
   isOnline: boolean;
+  onAssignGuild: (student: Student) => void;
 }
 
-export function StudentCard({ student, isSelected, onSelect, teacherUid, onSendMessage, hubs, chapters, companies, isOnline }: StudentCardProps) {
+export function StudentCard({ student, isSelected, onSelect, teacherUid, onSendMessage, hubs, chapters, companies, isOnline, onAssignGuild }: StudentCardProps) {
   const avatarUrl = student.avatarUrl || 'https://placehold.co/100x100.png';
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const [isQuestProgressOpen, setIsQuestProgressOpen] = useState(false);
@@ -306,6 +308,7 @@ export function StudentCard({ student, isSelected, onSelect, teacherUid, onSendM
                         <Button className="w-full" variant="outline"><Settings className="h-4 w-4" /></Button>
                     </DropdownMenuTrigger>
                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => onAssignGuild(student)}><Briefcase className="mr-2 h-4 w-4"/> Move to Guild</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setIsNotesOpen(true)}><FileText className="mr-2 h-4 w-4"/> View/Edit Notes</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setIsQuestProgressOpen(true)}><BookOpen className="mr-2 h-4 w-4" /> Set Quest Progress</DropdownMenuItem>
                          <DropdownMenuItem onSelect={() => setIsPasswordDialogOpen(true)}><KeyRound className="mr-2 h-4 w-4" /> Reset Password</DropdownMenuItem>

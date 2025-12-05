@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -162,7 +161,13 @@ export default function Dashboard() {
   const [isReleasingAll, setIsReleasingAll] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
-  
+
+  // State for the new guild assignment dialog
+  const [isAssignGuildOpen, setIsAssignGuildOpen] = useState(false);
+  const [studentToAssign, setStudentToAssign] = useState<Student | null>(null);
+  const [destinationGuildId, setDestinationGuildId] = useState<string | null>(null);
+  const [isAssigning, setIsAssigning] = useState(false);
+
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const savedViewMode = localStorage.getItem('teacherDashboardViewMode') as ViewMode;
@@ -323,17 +328,16 @@ export default function Dashboard() {
 
   const sortedStudents = useMemo(() => {
     let filteredStudents = students.filter(s => !s.isArchived && (showHidden ? s.isHidden : !s.isHidden));
-  
+    
     if (activeGuild) {
-      const secondaryGuildIds = guilds.filter(g => !g.isPrimary).map(g => g.id);
-      filteredStudents = filteredStudents.filter(s => {
-        if (activeGuild.isPrimary) {
-          // A student belongs to the primary guild if their guildId is not set to any of the secondary guild IDs
-          return !s.guildId || !secondaryGuildIds.includes(s.guildId);
-        }
-        // A student belongs to a secondary guild if their guildId matches
-        return s.guildId === activeGuild.id;
-      });
+      if (activeGuild.isPrimary) {
+        // Students in the primary guild are those not assigned to any secondary guild.
+        const secondaryGuildIds = guilds.filter(g => !g.isPrimary).map(g => g.id);
+        filteredStudents = filteredStudents.filter(s => !s.guildId || !secondaryGuildIds.includes(s.guildId));
+      } else {
+        // Students in a secondary guild must have the matching guildId.
+        filteredStudents = filteredStudents.filter(s => s.guildId === activeGuild.id);
+      }
     }
 
     if (searchTerm.trim() !== '') {
@@ -549,6 +553,7 @@ export default function Dashboard() {
         isNewlyRegistered: true,
         inBattle: false,
         inDuel: false,
+        guildId: 'primary',
       };
       
       const newStudentRef = doc(db, 'teachers', teacherUidToUse, 'students', uid);
@@ -743,6 +748,23 @@ export default function Dashboard() {
              toast({ variant: 'destructive', title: 'Error', description: error.message });
         } finally {
             setIsReleasingAll(false);
+        }
+    };
+
+    const handleAssignGuild = async () => {
+        if (!teacherUidToUse || !studentToAssign || !destinationGuildId) return;
+        setIsAssigning(true);
+        try {
+            const studentRef = doc(db, 'teachers', teacherUidToUse, 'students', studentToAssign.uid);
+            await updateDoc(studentRef, { guildId: destinationGuildId });
+            toast({ title: "Student Moved", description: `${studentToAssign.characterName} has been assigned to the new guild.`});
+            setIsAssignGuildOpen(false);
+            setStudentToAssign(null);
+            setDestinationGuildId(null);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not update student guild.' });
+        } finally {
+            setIsAssigning(false);
         }
     };
     
@@ -1286,6 +1308,37 @@ export default function Dashboard() {
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
+                         <Dialog open={isAssignGuildOpen} onOpenChange={setIsAssignGuildOpen}>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Move {studentToAssign?.characterName} to a New Guild</DialogTitle>
+                                    <DialogDescription>
+                                        Select the destination guild for this student. They will no longer appear in their current guild.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="py-4">
+                                     <Select value={destinationGuildId || ''} onValueChange={setDestinationGuildId}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a guild..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {guilds.map(guild => (
+                                                <SelectItem key={guild.id} value={guild.id}>
+                                                    {guild.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <DialogFooter>
+                                    <Button variant="outline" onClick={() => setIsAssignGuildOpen(false)}>Cancel</Button>
+                                    <Button onClick={handleAssignGuild} disabled={isAssigning || !destinationGuildId}>
+                                        {isAssigning && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                        Confirm Move
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
                     </div>
                     {sortOrder === 'company' && sortedStudents.type === 'grouped' ? (
                         <div className="space-y-6">
@@ -1323,7 +1376,7 @@ export default function Dashboard() {
                     ) : sortedStudents.type === 'flat' ? (
                          viewMode === 'list' ? (
                              <div className="grid md:grid-cols-2 gap-2">
-                                 <StudentListAsRows students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                                 <StudentListAsRows students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
                             </div>
                          ) : (
                              <StudentList students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
