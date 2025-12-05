@@ -3,9 +3,9 @@
 
 import React, { createContext, useState, useContext, useEffect, useMemo } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot, query, orderBy, doc, getDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, doc, getDoc, where } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
-import type { Guild } from '@/lib/data';
+import type { Guild, Teacher } from '@/lib/data';
 
 interface GuildContextType {
   guilds: Guild[];
@@ -31,6 +31,7 @@ export function GuildProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
+  const [coTeacherData, setCoTeacherData] = useState<Partial<Teacher> | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -39,7 +40,8 @@ export function GuildProvider({ children }: { children: React.ReactNode }) {
         const teacherDocRef = doc(db, 'teachers', currentUser.uid);
         const teacherDocSnap = await getDoc(teacherDocRef);
         if (teacherDocSnap.exists()) {
-            const data = teacherDocSnap.data();
+            const data = teacherDocSnap.data() as Teacher;
+            setCoTeacherData(data); // Store the full co-teacher doc
             if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
                 setMainTeacherUid(data.mainTeacherUid);
             } else {
@@ -48,6 +50,7 @@ export function GuildProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         setMainTeacherUid(null);
+        setCoTeacherData(null);
       }
     });
     return () => unsubscribe();
@@ -72,10 +75,18 @@ export function GuildProvider({ children }: { children: React.ReactNode }) {
         id: 'primary',
         name: mainTeacherData.className || 'Primary Guild',
         isPrimary: true,
+        worldMapUrl: mainTeacherData.worldMapUrl,
       };
 
       const fetchedGuilds = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Guild));
-      const allGuilds = [primaryGuild, ...fetchedGuilds];
+      
+      let allGuilds = [primaryGuild, ...fetchedGuilds];
+      
+      // If the user is a co-teacher, filter guilds based on their assignments
+      if (coTeacherData?.accountType === 'co-teacher' && coTeacherData.assignedGuildIds) {
+          allGuilds = allGuilds.filter(g => coTeacherData.assignedGuildIds?.includes(g.id));
+      }
+
       setGuilds(allGuilds);
 
       // Set active guild
@@ -83,13 +94,14 @@ export function GuildProvider({ children }: { children: React.ReactNode }) {
       if (storedGuildId && allGuilds.some(g => g.id === storedGuildId)) {
         setActiveGuildId(storedGuildId);
       } else {
-        setActiveGuildId('primary'); // Default to primary
+        // Default to the first available guild for the co-teacher, or primary for main teacher
+        setActiveGuildId(allGuilds.length > 0 ? allGuilds[0].id : 'primary');
       }
       setIsLoading(false);
     });
 
     return () => unsubscribe();
-  }, [mainTeacherUid]);
+  }, [mainTeacherUid, coTeacherData]);
 
   const activeGuild = useMemo(() => guilds.find(g => g.id === activeGuildId) || null, [guilds, activeGuildId]);
 

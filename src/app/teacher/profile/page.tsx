@@ -44,6 +44,9 @@ import { createCoTeacherAccount, updateCoTeacherPermissions } from '@/ai/flows/c
 import { deleteTeacher } from '@/ai/flows/admin-actions';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useGuild } from '@/context/GuildContext';
+import type { Guild } from '@/lib/data';
+
 
 interface TeacherProfile {
     name: string;
@@ -59,6 +62,7 @@ interface TeacherProfile {
     accountType?: 'main' | 'co-teacher';
     mainTeacherUid?: string;
     permissions?: Permissions;
+    assignedGuildIds?: string[];
 }
 
 const allPermissions = {
@@ -78,7 +82,7 @@ const allPermissions = {
     canDeleteStudents: { label: "Retire Heroes (Delete Students)", default: false },
 };
 
-type Permissions = Record<keyof typeof allPermissions, boolean>;
+export type Permissions = Record<keyof typeof allPermissions, boolean>;
 
 interface CoTeacher extends TeacherProfile {
     id: string;
@@ -86,7 +90,7 @@ interface CoTeacher extends TeacherProfile {
 }
 
 
-function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName }: { isOpen: boolean, onOpenChange: (open: boolean) => void, teacher: User | null, teacherName: string }) {
+function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName, guilds }: { isOpen: boolean, onOpenChange: (open: boolean) => void, teacher: User | null, teacherName: string, guilds: Guild[] }) {
     const { toast } = useToast();
     const [step, setStep] = useState(1);
     const [inviteeName, setInviteeName] = useState('');
@@ -99,6 +103,7 @@ function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName }: {
             return acc;
         }, {} as Permissions)
     );
+    const [assignedGuildIds, setAssignedGuildIds] = useState<string[]>(['primary']);
 
     const [isInviting, setIsInviting] = useState(false);
     const [createdCredentials, setCreatedCredentials] = useState<{ email: string, pass: string } | null>(null);
@@ -110,6 +115,7 @@ function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName }: {
         setPassword('');
         setConfirmPassword('');
         setCreatedCredentials(null);
+        setAssignedGuildIds(['primary']);
         setPermissions(
             Object.entries(allPermissions).reduce((acc, [key, { default: defaultValue }]) => {
             (acc as any)[key] = defaultValue;
@@ -118,15 +124,22 @@ function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName }: {
     };
 
     const handleNext = () => {
-        if (!inviteeName || !inviteeEmail || !password || password !== confirmPassword) {
-            toast({ variant: 'destructive', title: 'Invalid Information', description: 'Please fill all fields and ensure passwords match.' });
+        if (step === 1) {
+            if (!inviteeName || !inviteeEmail || !password || password !== confirmPassword) {
+                toast({ variant: 'destructive', title: 'Invalid Information', description: 'Please fill all fields and ensure passwords match.' });
+                return;
+            }
+            if (password.length < 6) {
+                toast({ variant: 'destructive', title: 'Password Too Short', description: 'Password must be at least 6 characters.' });
+                return;
+            }
+        }
+        if (step === 2 && assignedGuildIds.length === 0) {
+            toast({ variant: 'destructive', title: 'No Guilds Assigned', description: 'You must assign at least one guild to the co-teacher.' });
             return;
         }
-        if (password.length < 6) {
-             toast({ variant: 'destructive', title: 'Password Too Short', description: 'Password must be at least 6 characters.' });
-            return;
-        }
-        setStep(2);
+
+        setStep(s => s + 1);
     }
 
     const handleInvite = async () => {
@@ -140,11 +153,12 @@ function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName }: {
                 mainTeacherUid: teacher.uid,
                 mainTeacherName: teacherName,
                 permissions,
+                assignedGuildIds,
             });
 
             if (result.success) {
                 setCreatedCredentials({ email: inviteeEmail, pass: password });
-                setStep(3); // Go to success step
+                setStep(4); // Go to success step
                 toast({ title: 'Co-Teacher Account Created!', description: 'Share the login details with your colleague.' });
             } else {
                 throw new Error(result.error);
@@ -159,16 +173,23 @@ function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName }: {
     const handlePermissionChange = (key: keyof Permissions, checked: boolean) => {
         setPermissions(prev => ({ ...prev, [key]: checked }));
     }
+    
+    const handleGuildAssignmentChange = (guildId: string, checked: boolean) => {
+        setAssignedGuildIds(prev => 
+            checked ? [...prev, guildId] : prev.filter(id => id !== guildId)
+        );
+    }
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => { if (!open) resetState(); onOpenChange(open); }}>
             <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>{createdCredentials ? 'Account Created!' : `Invite Co-Teacher (Step ${step}/2)`}</DialogTitle>
+                    <DialogTitle>{createdCredentials ? 'Account Created!' : `Invite Co-Teacher (Step ${step}/3)`}</DialogTitle>
                      <DialogDescription>
                         {step === 1 && "Create an account for your co-teacher. They will be able to help manage your classroom."}
                         {step === 2 && "Set the permissions for this co-teacher. They can be edited later."}
-                        {step === 3 && "Share these temporary login credentials with your co-teacher. They can change their password after logging in."}
+                        {step === 3 && "Assign which guilds this co-teacher can access. They will only see content and students from these guilds."}
+                        {step === 4 && "Share these temporary login credentials with your co-teacher. They can change their password after logging in."}
                     </DialogDescription>
                 </DialogHeader>
                 {step === 1 && (
@@ -192,20 +213,38 @@ function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName }: {
                     </div>
                 )}
                  {step === 2 && (
-                    <div className="space-y-4">
-                        {Object.entries(allPermissions).map(([key, { label }]) => (
-                            <div key={key} className="flex items-center space-x-2">
-                                <Checkbox
-                                    id={`perm-${key}`}
-                                    checked={permissions[key as keyof Permissions]}
-                                    onCheckedChange={(checked) => handlePermissionChange(key as keyof Permissions, !!checked)}
-                                />
-                                <Label htmlFor={`perm-${key}`}>{label}</Label>
-                            </div>
-                        ))}
-                    </div>
+                    <ScrollArea className="h-96">
+                        <div className="space-y-4 p-1">
+                            {Object.entries(allPermissions).map(([key, { label }]) => (
+                                <div key={key} className="flex items-center space-x-2">
+                                    <Checkbox
+                                        id={`perm-${key}`}
+                                        checked={permissions[key as keyof Permissions]}
+                                        onCheckedChange={(checked) => handlePermissionChange(key as keyof Permissions, !!checked)}
+                                    />
+                                    <Label htmlFor={`perm-${key}`}>{label}</Label>
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
                 )}
-                 {step === 3 && createdCredentials && (
+                {step === 3 && (
+                     <ScrollArea className="h-96">
+                        <div className="space-y-4 p-1">
+                            {guilds.map(guild => (
+                                <div key={guild.id} className="flex items-center space-x-2">
+                                    <Checkbox
+                                        id={`guild-assign-${guild.id}`}
+                                        checked={assignedGuildIds.includes(guild.id)}
+                                        onCheckedChange={(checked) => handleGuildAssignmentChange(guild.id, !!checked)}
+                                    />
+                                    <Label htmlFor={`guild-assign-${guild.id}`}>{guild.name} {guild.isPrimary && '(Primary)'}</Label>
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
+                )}
+                 {step === 4 && createdCredentials && (
                     <div className="py-4 space-y-4">
                         <div className="p-4 rounded-md bg-secondary border">
                             <p><strong>Email:</strong> {createdCredentials.email}</p>
@@ -215,43 +254,48 @@ function InviteCoTeacherDialog({ isOpen, onOpenChange, teacher, teacherName }: {
                 )}
                 <DialogFooter>
                     {step === 1 && <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>}
-                    {step === 1 && <Button onClick={handleNext}>Next: Set Permissions</Button>}
-                    {step === 2 && <Button variant="outline" onClick={() => setStep(1)}>Back</Button>}
-                    {step === 2 && <Button onClick={handleInvite} disabled={isInviting}>{isInviting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create Account</Button>}
-                    {step === 3 && <Button onClick={() => { onOpenChange(false); resetState(); }}>Close</Button>}
+                    {step > 1 && step < 4 && <Button variant="outline" onClick={() => setStep(s => s - 1)}>Back</Button>}
+                    {step < 3 && <Button onClick={handleNext}>Next</Button>}
+                    {step === 3 && <Button onClick={handleInvite} disabled={isInviting}>{isInviting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create Account</Button>}
+                    {step === 4 && <Button onClick={() => { onOpenChange(false); resetState(); }}>Close</Button>}
                 </DialogFooter>
             </DialogContent>
         </Dialog>
     );
 }
 
-function EditPermissionsDialog({ isOpen, onOpenChange, coTeacher }: { isOpen: boolean, onOpenChange: (open: boolean) => void, coTeacher: CoTeacher | null }) {
+function EditPermissionsDialog({ isOpen, onOpenChange, coTeacher, guilds }: { isOpen: boolean, onOpenChange: (open: boolean) => void, coTeacher: CoTeacher | null, guilds: Guild[] }) {
     const { toast } = useToast();
     const [permissions, setPermissions] = useState<Permissions | null>(null);
+    const [assignedGuildIds, setAssignedGuildIds] = useState<string[]>([]);
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
-        if (coTeacher?.permissions) {
-            setPermissions(coTeacher.permissions);
-        } else if (coTeacher) {
-            // If permissions object is missing, initialize with defaults
-            const defaultPermissions = Object.entries(allPermissions).reduce((acc, [key, { default: defaultValue }]) => {
-                (acc as any)[key] = defaultValue;
-                return acc;
-            }, {} as Permissions);
-            setPermissions(defaultPermissions);
+        if (coTeacher) {
+            setPermissions(coTeacher.permissions || Object.entries(allPermissions).reduce((acc, [key, { default: defaultValue }]) => ({ ...acc, [key]: defaultValue }), {} as Permissions));
+            setAssignedGuildIds(coTeacher.assignedGuildIds || []);
         }
     }, [coTeacher]);
 
     const handlePermissionChange = (key: keyof Permissions, checked: boolean) => {
         setPermissions(prev => prev ? { ...prev, [key]: checked } : null);
     };
+    
+     const handleGuildAssignmentChange = (guildId: string, checked: boolean) => {
+        setAssignedGuildIds(prev => 
+            checked ? [...prev, guildId] : prev.filter(id => id !== guildId)
+        );
+    };
 
     const handleSave = async () => {
         if (!coTeacher || !permissions) return;
+         if (assignedGuildIds.length === 0) {
+            toast({ variant: 'destructive', title: 'No Guilds Assigned', description: 'You must assign at least one guild to the co-teacher.' });
+            return;
+        }
         setIsSaving(true);
         try {
-            const result = await updateCoTeacherPermissions({ coTeacherUid: coTeacher.id, permissions });
+            const result = await updateCoTeacherPermissions({ coTeacherUid: coTeacher.id, permissions, assignedGuildIds });
             if (result.success) {
                 toast({ title: 'Permissions Updated', description: `Permissions for ${coTeacher.name} have been saved.` });
                 onOpenChange(false);
@@ -269,30 +313,51 @@ function EditPermissionsDialog({ isOpen, onOpenChange, coTeacher }: { isOpen: bo
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-xl">
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
-                    <DialogTitle>Edit Permissions for {coTeacher.name}</DialogTitle>
-                    <DialogDescription>
-                        Grant or revoke access to specific features for this co-teacher.
-                    </DialogDescription>
+                    <DialogTitle>Edit Access for {coTeacher.name}</DialogTitle>
                 </DialogHeader>
-                <div className="space-y-4">
-                    {Object.entries(allPermissions).map(([key, { label }]) => (
-                        <div key={key} className="flex items-center space-x-2">
-                            <Checkbox
-                                id={`edit-perm-${key}`}
-                                checked={permissions[key as keyof Permissions]}
-                                onCheckedChange={(checked) => handlePermissionChange(key as keyof Permissions, !!checked)}
-                            />
-                            <Label htmlFor={`edit-perm-${key}`}>{label}</Label>
-                        </div>
-                    ))}
+                <div className="grid grid-cols-2 gap-8">
+                     <div>
+                        <h3 className="font-semibold mb-2">Permissions</h3>
+                        <ScrollArea className="h-96 pr-4">
+                            <div className="space-y-4">
+                                {Object.entries(allPermissions).map(([key, { label }]) => (
+                                    <div key={key} className="flex items-center space-x-2">
+                                        <Checkbox
+                                            id={`edit-perm-${key}`}
+                                            checked={permissions[key as keyof Permissions]}
+                                            onCheckedChange={(checked) => handlePermissionChange(key as keyof Permissions, !!checked)}
+                                        />
+                                        <Label htmlFor={`edit-perm-${key}`}>{label}</Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </div>
+                     <div>
+                        <h3 className="font-semibold mb-2">Guild Access</h3>
+                        <ScrollArea className="h-96 pr-4">
+                           <div className="space-y-4">
+                                {guilds.map(guild => (
+                                    <div key={guild.id} className="flex items-center space-x-2">
+                                        <Checkbox
+                                            id={`edit-guild-${guild.id}`}
+                                            checked={assignedGuildIds.includes(guild.id)}
+                                            onCheckedChange={(checked) => handleGuildAssignmentChange(guild.id, !!checked)}
+                                        />
+                                        <Label htmlFor={`edit-guild-${guild.id}`}>{guild.name} {guild.isPrimary && '(Primary)'}</Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </div>
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
                     <Button onClick={handleSave} disabled={isSaving}>
                         {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Save Permissions
+                        Save Changes
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -326,6 +391,7 @@ export default function TeacherProfilePage() {
     // State for editing co-teacher permissions
     const [editingCoTeacher, setEditingCoTeacher] = useState<CoTeacher | null>(null);
     const [isEditPermsDialogOpen, setIsEditPermsDialogOpen] = useState(false);
+    const { guilds } = useGuild();
 
 
     useEffect(() => {
@@ -489,8 +555,8 @@ export default function TeacherProfilePage() {
 
     return (
         <>
-            <InviteCoTeacherDialog isOpen={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen} teacher={teacher} teacherName={profile.name} />
-            <EditPermissionsDialog isOpen={isEditPermsDialogOpen} onOpenChange={setIsEditPermsDialogOpen} coTeacher={editingCoTeacher} />
+            <InviteCoTeacherDialog isOpen={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen} teacher={teacher} teacherName={profile.name} guilds={guilds} />
+            <EditPermissionsDialog isOpen={isEditPermsDialogOpen} onOpenChange={setIsEditPermsDialogOpen} coTeacher={editingCoTeacher} guilds={guilds} />
              <AlertDialog open={!!coTeacherToDelete} onOpenChange={() => setCoTeacherToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -514,7 +580,7 @@ export default function TeacherProfilePage() {
                   backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2Fenvato-labs-ai-76d263d1-64d5-4a17-bda2-a3dc4f20d94f.jpg?alt=media&token=c42c3ef2-243c-4458-9cd5-10bc3bf7fadd')`,
                 }}
             >
-                <TeacherHeader />
+                <TeacherHeader permissions={profile.permissions} />
                 <main className="flex-1 p-4 md:p-6 lg:p-8">
                     <div className="max-w-2xl mx-auto space-y-6">
                         <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
@@ -567,7 +633,7 @@ export default function TeacherProfilePage() {
                                     <Input id="address" name="address" value={profile.address || ''} onChange={handleInputChange} />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="className">Guild Name (Class Name)</Label>
+                                    <Label htmlFor="className">Primary Guild Name (Class Name)</Label>
                                     <Input id="className" name="className" value={profile.className} onChange={handleInputChange} />
                                 </div>
                                  <div className="space-y-2">

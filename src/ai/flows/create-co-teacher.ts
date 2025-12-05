@@ -14,6 +14,7 @@ interface CreateCoTeacherInput {
   inviteeEmail: string;
   password: string;
   permissions: any; // Permissions object
+  assignedGuildIds: string[]; // New: list of guild IDs
 }
 
 interface ActionResponse {
@@ -23,7 +24,7 @@ interface ActionResponse {
 }
 
 export async function createCoTeacherAccount(input: CreateCoTeacherInput): Promise<ActionResponse> {
-  const { mainTeacherUid, mainTeacherName, inviteeName, inviteeEmail, password, permissions } = input;
+  const { mainTeacherUid, mainTeacherName, inviteeName, inviteeEmail, password, permissions, assignedGuildIds } = input;
 
   if (!mainTeacherUid || !mainTeacherName || !inviteeName || !inviteeEmail || !password || !permissions) {
     return { success: false, error: 'Missing required information.' };
@@ -61,6 +62,7 @@ export async function createCoTeacherAccount(input: CreateCoTeacherInput): Promi
         schoolName: mainTeacherData.schoolName || '',
         className: mainTeacherData.className || '',
         permissions: permissions, // Save the permissions object
+        assignedGuildIds: assignedGuildIds, // Save the assigned guild IDs
         createdAt: serverTimestamp(),
     });
     
@@ -79,19 +81,22 @@ export async function createCoTeacherAccount(input: CreateCoTeacherInput): Promi
 interface UpdatePermissionsInput {
     coTeacherUid: string;
     permissions: any;
+    assignedGuildIds?: string[];
 }
 
 export async function updateCoTeacherPermissions(input: UpdatePermissionsInput): Promise<ActionResponse> {
-    const { coTeacherUid, permissions } = input;
+    const { coTeacherUid, permissions, assignedGuildIds } = input;
     if (!coTeacherUid || !permissions) {
         return { success: false, error: 'Missing required information.' };
     }
     
     try {
         const coTeacherRef = doc(db, 'teachers', coTeacherUid);
-        await updateDoc(coTeacherRef, {
-            permissions: permissions
-        });
+        const updates: any = { permissions };
+        if (assignedGuildIds) {
+            updates.assignedGuildIds = assignedGuildIds;
+        }
+        await updateDoc(coTeacherRef, updates);
         return { success: true };
     } catch (error: any) {
         console.error("Error updating co-teacher permissions:", error);
