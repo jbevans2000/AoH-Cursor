@@ -150,7 +150,7 @@ export default function Dashboard() {
   const [isRegenDialogOpen, setIsRegenDialogOpen] = useState(false);
   const [regenPercentage, setRegenPercentage] = useState<number | string>(0);
   const [isSavingRegen, setIsSavingRegen] = useState(false);
-
+  
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [isBroadcastDialogOpen, setIsBroadcastDialogOpen] = useState(false);
   
@@ -406,7 +406,7 @@ export default function Dashboard() {
       default:
         return { type: 'flat', data: filteredStudents };
     }
-  }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm, activeGuild]);
+  }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm, activeGuild, guilds]);
   
   const handleCompanyFilterChange = (filterId: string) => {
     if (filterId === 'all') {
@@ -1390,4 +1390,3 @@ export default function Dashboard() {
         </div>
       );
 }
-

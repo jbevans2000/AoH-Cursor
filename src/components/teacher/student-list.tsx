@@ -2,7 +2,7 @@
 'use client';
 
 import { StudentCard } from './student-card';
-import type { Student, QuestHub, Chapter, Company } from '@/lib/data';
+import type { Student, QuestHub, Chapter, Company, Guild } from '@/lib/data';
 
 interface StudentListProps {
   students: Student[];
@@ -14,9 +14,10 @@ interface StudentListProps {
   chapters: Chapter[];
   companies: Company[];
   onlineUids: string[];
+  onAssignGuild: (student: Student) => void;
 }
 
-export function StudentList({ students, selectedStudents, onSelectStudent, teacherUid, onSendMessage, hubs, chapters, companies, onlineUids }: StudentListProps) {
+export function StudentList({ students, selectedStudents, onSelectStudent, teacherUid, onSendMessage, hubs, chapters, companies, onlineUids, onAssignGuild }: StudentListProps) {
   if (students.length === 0) {
     return (
       <div className="flex items-center justify-center h-64 border-2 border-dashed rounded-lg">
@@ -39,6 +40,7 @@ export function StudentList({ students, selectedStudents, onSelectStudent, teach
                 chapters={chapters}
                 companies={companies}
                 isOnline={onlineUids.includes(student.uid)}
+                onAssignGuild={onAssignGuild}
             />
       ))}
     </div>
