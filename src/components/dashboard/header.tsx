@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Sword, LogOut, LifeBuoy, Bug, Lightbulb, Mail } from "lucide-react";
+import { Sword, LogOut, LifeBuoy, Bug, Lightbulb, Mail, Briefcase } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { auth, db } from "@/lib/firebase";
@@ -154,6 +154,12 @@ export function DashboardHeader({ characterName = 'Account' }: DashboardHeaderPr
             Contact Guild Leader
             {hasUnreadMessages && <span className="ml-2 flex h-3 w-3 translate-y-[-5px] translate-x-[-5px] rounded-full bg-red-600" />}
         </Button>
+        <Link href="/dashboard/guild-hall" passHref>
+          <Button variant="outline">
+            <Briefcase className="mr-2 h-5 w-5" />
+            The Hall of Whispers
+          </Button>
+        </Link>
           <Link href="/dashboard/help" passHref>
             <Button variant="outline">
                 <LifeBuoy className="mr-2 h-5 w-5" />
