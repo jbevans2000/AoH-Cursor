@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -9,7 +8,7 @@ import { db, auth } from '@/lib/firebase';
 import type { Student, PendingStudent, ClassType, Company, QuestHub, Chapter, Teacher } from '@/lib/data';
 import { TeacherHeader } from "@/components/teacher/teacher-header";
 import { StudentList } from "@/components/teacher/student-list";
-import { StudentListAsRows } from '@/components/teacher/student-list-as-rows'; // New Import
+import { StudentListAsRows } from '@/components/teacher/student-list-as-rows';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import {
@@ -67,7 +66,7 @@ import { TeacherNotesDialog } from '@/components/teacher/teacher-notes-dialog';
 import { HpMpDialog } from '@/components/teacher/hp-mp-dialog';
 import { ImpersonationBanner } from '@/components/dashboard/impersonation-banner';
 import type { Permissions } from '@/app/teacher/profile/page';
-
+import { useGuild } from '@/context/GuildContext';
 
 interface TeacherData extends Teacher {
     classCode: string;
@@ -94,7 +93,6 @@ const isValidSortOrder = (value: any): value is SortOrder => {
 export default function Dashboard() {
   const [students, setStudents] = useState<Student[]>([]);
   const [pendingStudents, setPendingStudents] = useState<PendingStudent[]>([]);
-  const [companies, setCompanies] = useState<Company[]>([]);
   const [hubs, setHubs] = useState<QuestHub[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -106,7 +104,7 @@ export default function Dashboard() {
   const [isRewardsDialogOpen, setIsRewardsDialogOpen] = useState(false);
   const [isApprovalDialogOpen, setIsApprovalDialogOpen] = useState(false);
   const [isQuestProgressOpen, setIsQuestProgressOpen] = useState(false);
-  const [isBulkQuestProgressOpen, setIsBulkQuestProgressOpen] = useState(false); // New state for bulk dialog
+  const [isBulkQuestProgressOpen, setIsBulkQuestProgressOpen] = useState(false); 
   const [isHpMpDialogOpen, setIsHpMpDialogOpen] = useState(false);
   const [hpMpDialogMode, setHpMpDialogMode] = useState<'restore' | 'remove'>('restore');
   const [teacher, setTeacher] = useState<User | null>(null);
@@ -118,10 +116,12 @@ export default function Dashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const { guilds, activeGuild, setActiveGuild } = useGuild();
+
   const [showWelcomeDialog, setShowWelcomeDialog] = useState(false);
   const [showBetaWelcomeDialog, setShowBetaWelcomeDialog] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>('card'); // New view mode state
+  const [viewMode, setViewMode] = useState<ViewMode>('card'); 
   
   const [sortOrder, setSortOrder] = useState<SortOrder>(() => {
     if (typeof window !== 'undefined') {
@@ -133,15 +133,7 @@ export default function Dashboard() {
     return 'studentName';
   });
   
-  const [companyFilters, setCompanyFilters] = useState<string[]>(() => {
-    if (typeof window !== 'undefined') {
-      const savedFilters = localStorage.getItem('teacherDashboardCompanyFilters');
-      if (savedFilters) {
-        return JSON.parse(savedFilters);
-      }
-    }
-    return ['all'];
-  });
+  const [companyFilters, setCompanyFilters] = useState<string[]>([]);
 
   const { toast } = useToast();
   
@@ -167,20 +159,23 @@ export default function Dashboard() {
 
   const [isReleasingAll, setIsReleasingAll] = useState(false);
 
-  // New state for search
   const [searchTerm, setSearchTerm] = useState('');
   
-  // New useEffect to load view mode from localStorage
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const savedViewMode = localStorage.getItem('teacherDashboardViewMode') as ViewMode;
             if (savedViewMode === 'list' || savedViewMode === 'card') {
                 setViewMode(savedViewMode);
             }
+            const savedFilters = localStorage.getItem('teacherDashboardCompanyFilters');
+            if (savedFilters) {
+              setCompanyFilters(JSON.parse(savedFilters));
+            } else {
+              setCompanyFilters(['all']);
+            }
         }
     }, []);
 
-    // New useEffect to save view mode to localStorage
     useEffect(() => {
         if (typeof window !== 'undefined') {
             localStorage.setItem('teacherDashboardViewMode', viewMode);
@@ -228,11 +223,11 @@ export default function Dashboard() {
                 if (userData.accountType === 'co-teacher') {
                     teacherIdToUseForData = userData.mainTeacherUid;
                     setIsCoTeacher(true);
-                    docRefForPerms = userDocSnap.ref; // Co-teacher gets permissions from their own doc
+                    docRefForPerms = userDocSnap.ref;
                 } else {
                     teacherIdToUseForData = user.uid;
                     setIsCoTeacher(false);
-                    docRefForPerms = userDocSnap.ref; // Main teacher gets perms from their doc
+                    docRefForPerms = userDocSnap.ref;
                 }
             }
         }
@@ -278,17 +273,14 @@ export default function Dashboard() {
         const mainTeacherRef = doc(db, 'teachers', teacherUidToUse);
         unsubscribers.push(onSnapshot(mainTeacherRef, (teacherSnap) => {
             if (teacherSnap.exists() && isCoTeacher) {
-                // If it's a co-teacher, we merge the main teacher's general settings
-                // with their own specific permissions which are already in teacherData state.
                 const mainData = teacherSnap.data() as TeacherData;
                 setTeacherData(prev => prev ? ({
-                    ...mainData, // Main teacher data
-                    ...prev, // Keep co-teacher's own data like name, email, and permissions
+                    ...mainData, 
+                    ...prev, 
                 }) : mainData);
             }
         }));
 
-        // These listeners point to the MAIN teacher's data for classroom content
         unsubscribers.push(onSnapshot(collection(db, "teachers", teacherUidToUse, "students"), (snapshot) => {
             const studentData = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as Student));
             setStudents(studentData);
@@ -329,6 +321,15 @@ export default function Dashboard() {
 
   const sortedStudents = useMemo(() => {
     let filteredStudents = students.filter(s => !s.isArchived && (showHidden ? s.isHidden : !s.isHidden));
+
+    if (activeGuild) {
+      filteredStudents = filteredStudents.filter(s => {
+        if(activeGuild.isPrimary) {
+          return !s.guildId;
+        }
+        return s.guildId === activeGuild.id;
+      });
+    }
 
     if (searchTerm.trim() !== '') {
         const lowercasedQuery = searchTerm.toLowerCase();
@@ -398,7 +399,7 @@ export default function Dashboard() {
       default:
         return { type: 'flat', data: filteredStudents };
     }
-  }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm]);
+  }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm, activeGuild]);
   
   const handleCompanyFilterChange = (filterId: string) => {
     if (filterId === 'all') {
@@ -488,7 +489,6 @@ export default function Dashboard() {
           });
 
           if (!logResult.success) {
-              // Log a warning, but don't fail the whole operation since stats were updated.
               console.warn("Logging failed after stat update:", logResult.error);
           }
           
@@ -1337,7 +1337,3 @@ export default function Dashboard() {
         </div>
       );
 }
-
-  
-
-

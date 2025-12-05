@@ -1,8 +1,10 @@
+
 import type { Metadata } from "next";
 import { Lora, Cinzel, MedievalSharp, Uncial_Antiqua } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
+import { GuildProvider } from "@/context/GuildContext";
 
 const lora = Lora({
   subsets: ["latin"],
@@ -49,7 +51,9 @@ export default function RootLayout({
       uncialAntiqua.variable
     )}>
       <body className="antialiased h-full bg-background font-body">
-        {children}
+        <GuildProvider>
+          {children}
+        </GuildProvider>
         <Toaster />
       </body>
     </html>

@@ -2,13 +2,13 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { School, LogOut, LifeBuoy, Shield, User as UserIcon, MessageSquare, Rss, CheckCheck, BookOpen, Briefcase, ChevronDown, LayoutDashboard, Gamepad2, PlusCircle, Edit, Trash2, Loader2 } from "lucide-react";
+import { School, LogOut, LifeBuoy, Shield, User as UserIcon, MessageSquare, Rss, CheckCheck, BookOpen, Briefcase, ChevronDown, LayoutDashboard, Gamepad2, PlusCircle, Edit, Trash2, Loader2, Check } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { auth, db } from "@/lib/firebase";
 import { signOut, onAuthStateChanged, type User } from "firebase/auth";
-import { doc, getDoc, onSnapshot, collection, query, orderBy, limit, getDocs, updateDoc, serverTimestamp, addDoc, deleteDoc, writeBatch } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, collection, query, orderBy, limit, getDocs, updateDoc, serverTimestamp, addDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { useToast } from "@/hooks/use-toast";
 import { Bug, Lightbulb } from "lucide-react";
 import { TeacherAdminMessageDialog } from './teacher-admin-message-dialog';
@@ -19,6 +19,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu"
 import {
   Dialog,
@@ -29,7 +31,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import type { Permissions } from '@/app/teacher/profile/page';
-import { createGuild, updateGuild, deleteGuild, type Guild } from '@/ai/flows/manage-guilds';
+import { createGuild, updateGuild, deleteGuild } from '@/ai/flows/manage-guilds';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import {
@@ -42,6 +44,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useGuild } from '@/context/GuildContext';
+import type { Guild } from '@/lib/data';
 
 
 function ManageGuildsDialog({ isOpen, onOpenChange, guilds, teacher }: { isOpen: boolean, onOpenChange: (open: boolean) => void, guilds: Guild[], teacher: User | null }) {
@@ -85,8 +89,6 @@ function ManageGuildsDialog({ isOpen, onOpenChange, guilds, teacher }: { isOpen:
             setGuildToDelete(null);
         }
     }
-
-    const primaryGuild = guilds.find(g => g.isPrimary);
 
     return (
         <>
@@ -154,24 +156,23 @@ export function TeacherHeader({ isAdminPreview = false, permissions }: TeacherHe
   const router = useRouter();
   const { toast } = useToast();
   const [isFeedbackPanelVisible, setIsFeedbackPanelVisible] = useState(false);
-  const [teacher, setTeacher] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isMessageDialogOpen, setIsMessageDialogOpen] = useState(false);
   const [hasUnreadAdminMessages, setHasUnreadAdminMessages] = useState(false);
   const [hasNewBroadcasts, setHasNewBroadcasts] = useState(false);
   const [isCoTeacher, setIsCoTeacher] = useState(false);
   const [isManageGuildsOpen, setIsManageGuildsOpen] = useState(false);
-  const [guilds, setGuilds] = useState<Guild[]>([]);
-  const [mainTeacherName, setMainTeacherName] = useState('');
+  const { guilds, activeGuild, setActiveGuild } = useGuild();
+
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
         if(currentUser) {
-            setTeacher(currentUser);
+            setUser(currentUser);
              const teacherDocRef = doc(db, 'teachers', currentUser.uid);
             const teacherDocSnap = await getDoc(teacherDocRef);
             if (teacherDocSnap.exists()) {
                 const data = teacherDocSnap.data();
-                setMainTeacherName(data.name || 'Your Guild');
                 if (data.accountType === 'co-teacher') {
                     setIsCoTeacher(true);
                 }
@@ -193,9 +194,9 @@ export function TeacherHeader({ isAdminPreview = false, permissions }: TeacherHe
   }, []);
   
   useEffect(() => {
-    if (!teacher) return;
+    if (!user) return;
     
-    const teacherRef = doc(db, 'teachers', teacher.uid);
+    const teacherRef = doc(db, 'teachers', user.uid);
     const unsubscribeTeacher = onSnapshot(teacherRef, (docSnap) => {
         if (docSnap.exists()) {
             const teacherData = docSnap.data();
@@ -220,25 +221,9 @@ export function TeacherHeader({ isAdminPreview = false, permissions }: TeacherHe
             });
         }
     });
-    
-     // Fetch guilds
-    const guildsRef = collection(db, 'teachers', teacher.uid, 'guilds');
-    const qGuilds = query(guildsRef, orderBy('createdAt', 'asc'));
-    const unsubscribeGuilds = onSnapshot(qGuilds, snapshot => {
-        const guildsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Guild));
-        if (guildsData.length === 0) {
-            guildsData.push({ id: 'primary', name: mainTeacherName, isPrimary: true, createdAt: serverTimestamp() });
-        } else {
-            guildsData[0].isPrimary = true;
-        }
-        setGuilds(guildsData);
-    });
 
-    return () => {
-        unsubscribeTeacher();
-        unsubscribeGuilds();
-    }
-  }, [teacher, mainTeacherName]);
+    return () => unsubscribeTeacher();
+  }, [user]);
 
 
   const handleLogout = async () => {
@@ -259,30 +244,29 @@ export function TeacherHeader({ isAdminPreview = false, permissions }: TeacherHe
     }
   };
   
-    const primaryGuild = guilds.find(g => g.isPrimary);
-
   return (
     <>
       <TeacherAdminMessageDialog isOpen={isMessageDialogOpen} onOpenChange={setIsMessageDialogOpen} />
-      <ManageGuildsDialog isOpen={isManageGuildsOpen} onOpenChange={setIsManageGuildsOpen} guilds={guilds} teacher={teacher} />
+      <ManageGuildsDialog isOpen={isManageGuildsOpen} onOpenChange={setIsManageGuildsOpen} guilds={guilds} teacher={user} />
       <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center gap-2 font-semibold text-xl">
                     <Briefcase className="h-6 w-6 text-primary" />
-                    {primaryGuild?.name || 'My Guild'}
+                    {activeGuild?.name || 'My Guild'}
                     <ChevronDown className="h-5 w-5" />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
                 <DropdownMenuLabel>Switch Guild</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {guilds.map(guild => (
-                     <DropdownMenuItem key={guild.id} disabled>
-                        {guild.name}
-                        {guild.isPrimary && <span className="ml-2 text-xs text-muted-foreground">(Primary)</span>}
-                    </DropdownMenuItem>
-                ))}
+                <DropdownMenuRadioGroup value={activeGuild?.id} onValueChange={(id) => setActiveGuild(id)}>
+                  {guilds.map(guild => (
+                      <DropdownMenuRadioItem key={guild.id} value={guild.id}>
+                          {guild.name}
+                          {guild.isPrimary && <span className="ml-2 text-xs text-muted-foreground">(Primary)</span>}
+                      </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setIsManageGuildsOpen(true)}>
                     <Edit className="mr-2 h-4 w-4" />
