@@ -1,9 +1,8 @@
 
-
 'use client';
 
 import { StudentBar } from './student-bar';
-import type { Student, QuestHub, Chapter, Company } from '@/lib/data';
+import type { Student, QuestHub, Chapter, Company, Guild } from '@/lib/data';
 
 interface StudentListAsRowsProps {
   students: Student[];
@@ -15,9 +14,10 @@ interface StudentListAsRowsProps {
   chapters: Chapter[];
   companies: Company[];
   onlineUids: string[];
+  onAssignGuild: (student: Student) => void;
 }
 
-export function StudentListAsRows({ students, selectedStudents, onSelectStudent, teacherUid, onSendMessage, hubs, chapters, companies, onlineUids }: StudentListAsRowsProps) {
+export function StudentListAsRows({ students, selectedStudents, onSelectStudent, teacherUid, onSendMessage, hubs, chapters, companies, onlineUids, onAssignGuild }: StudentListAsRowsProps) {
   if (students.length === 0) {
     return null; // Return null to allow parent grid to handle empty space gracefully
   }
@@ -36,6 +36,7 @@ export function StudentListAsRows({ students, selectedStudents, onSelectStudent,
           chapters={chapters}
           companies={companies}
           isOnline={onlineUids.includes(student.uid)}
+          onAssignGuild={onAssignGuild}
         />
       ))}
     </>

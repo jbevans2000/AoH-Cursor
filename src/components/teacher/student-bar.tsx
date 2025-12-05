@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import type { Student, Company, QuestHub, Chapter } from '@/lib/data';
+import type { Student, Company, QuestHub, Chapter, Guild } from '@/lib/data';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,7 +15,7 @@ import { signInWithCustomToken } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
-import { Star, Coins, Sword, Trophy, Heart, Zap, Loader2, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, FileText, Eye, EyeOff, User } from 'lucide-react';
+import { Star, Coins, Sword, Trophy, Heart, Zap, Loader2, Settings, Briefcase, FileText, Eye, EyeOff, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, User } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import { TeacherNotesDialog } from './teacher-notes-dialog';
 import { SetQuestProgressDialog } from './set-quest-progress-dialog';
@@ -28,7 +28,7 @@ import Image from 'next/image';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
-import { Switch } from '../ui/switch';
+import { Switch } from '@/components/ui/switch';
 
 
 interface StudentBarProps {
@@ -41,9 +41,10 @@ interface StudentBarProps {
   chapters: Chapter[];
   companies: Company[];
   isOnline: boolean;
+  onAssignGuild: (student: Student) => void;
 }
 
-export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMessage, hubs, chapters, companies, isOnline }: StudentBarProps) {
+export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMessage, hubs, chapters, companies, isOnline, onAssignGuild }: StudentBarProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isNotesOpen, setIsNotesOpen] = useState(false);
@@ -75,72 +76,77 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
       toast({ variant: 'destructive', title: 'Error', description: error.message });
     }
   };
+  
+    const handleReleaseFromMeditation = async () => {
+        try {
+            const result = await setMeditationStatus({
+                teacherUid,
+                studentUid: student.uid,
+                isInMeditation: false,
+            });
+            if (result.success) {
+                toast({ title: 'Released', description: `${student.characterName} has been released from the Meditation Chamber.` });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        }
+    };
+    
+    const handleForceLogout = async () => {
+        try {
+            const result = await forceStudentLogout({
+                teacherUid,
+                studentUid: student.uid,
+            });
+            if (result.success) {
+                toast({ title: 'Logout Signal Sent', description: `${student.characterName} will be logged out on their next action.` });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        }
+    };
 
-  const handleReleaseFromMeditation = async () => {
-    try {
-      const result = await setMeditationStatus({
-        teacherUid,
-        studentUid: student.uid,
-        isInMeditation: false,
-      });
-      if (result.success) {
-        toast({ title: 'Released', description: `${student.characterName} has been released from the Meditation Chamber.` });
-      } else {
-        throw new Error(result.error);
-      }
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    const handleMark = async (type: 'add' | 'remove') => {
+        setIsMarking(type);
+        try {
+            const result = type === 'add'
+                ? await addShadowMark({ teacherUid, studentUid: student.uid })
+                : await removeShadowMark({ teacherUid, studentUid: student.uid });
+            if (!result.success) {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsMarking(null);
+        }
     }
-  };
+    
+    const handleImpersonate = async () => {
+        if (!auth.currentUser) return;
+        setIsImpersonating(true);
+        try {
+            const result = await impersonateStudent(student.uid, auth.currentUser.uid);
+            if (!result.success || !result.customToken) {
+                throw new Error(result.error || "Failed to get impersonation token.");
+            }
+            
+            await signInWithCustomToken(auth, result.customToken);
+            
+            router.push('/dashboard');
+        } catch (error: any) {
+            console.error(error);
+            toast({ variant: 'destructive', title: 'Impersonation Failed', description: error.message });
+            setIsImpersonating(false);
+        }
+    };
 
-  const handleForceLogout = async () => {
-    try {
-      const result = await forceStudentLogout({
-        teacherUid,
-        studentUid: student.uid,
-      });
-      if (result.success) {
-        toast({ title: 'Logout Signal Sent', description: `${student.characterName} will be logged out on their next action.` });
-      } else {
-        throw new Error(result.error);
-      }
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
-    }
-  };
 
-  const handleMark = async (type: 'add' | 'remove') => {
-    setIsMarking(type);
-    try {
-      const result = type === 'add'
-        ? await addShadowMark({ teacherUid, studentUid: student.uid })
-        : await removeShadowMark({ teacherUid, studentUid: student.uid });
-      if (!result.success) {
-        throw new Error(result.error);
-      }
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
-    } finally {
-      setIsMarking(null);
-    }
-  };
-
-  const handleImpersonate = async () => {
-    if (!auth.currentUser) return;
-    setIsImpersonating(true);
-    try {
-      const result = await impersonateStudent(student.uid, auth.currentUser.uid);
-      if (!result.success || !result.customToken) {
-        throw new Error(result.error || "Failed to get impersonation token.");
-      }
-      await signInWithCustomToken(auth, result.customToken);
-      router.push('/dashboard');
-    } catch (error: any) {
-      console.error(error);
-      toast({ variant: 'destructive', title: 'Impersonation Failed', description: error.message });
-      setIsImpersonating(false);
-    }
-  };
+  const shadowMarks = student.shadowMarks || 0;
 
   return (
     <>
@@ -161,24 +167,24 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
       <Dialog open={isMeditationDialogOpen} onOpenChange={setIsMeditationDialogOpen}>
         {/* MeditationDialog content would need to be created and passed here */}
       </Dialog>
-      <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
-        {/* ResetPasswordDialog content would need to be created and passed here */}
+       <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
+          <ResetPasswordDialog student={student} teacherUid={teacherUid} onOpenChange={setIsPasswordDialogOpen} />
       </Dialog>
       <AlertDialog open={isImpersonateConfirmOpen} onOpenChange={setIsImpersonateConfirmOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Impersonate {student.characterName}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              You will be temporarily logged in as this student with full access to their account. You will need to log back in as a teacher when you are finished.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleImpersonate}>
-              {isImpersonating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Yes, Impersonate
-            </AlertDialogAction>
-          </AlertDialogFooter>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Impersonate {student.characterName}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    You will be temporarily logged in as this student with full access to their account. You will need to log back in as a teacher when you are finished.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleImpersonate}>
+                    {isImpersonating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Yes, Impersonate
+                </AlertDialogAction>
+            </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <Card className={cn("flex items-center p-2 transition-all duration-300", isSelected ? "ring-2 ring-primary" : "hover:bg-muted", student.isHidden && "opacity-60 bg-gray-200")}>
@@ -214,7 +220,8 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
             <DropdownMenuTrigger asChild>
                 <Button size="icon" variant="ghost"><Settings className="h-5 w-5" /></Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+             <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => onAssignGuild(student)}><Briefcase className="mr-2 h-4 w-4"/> Move to Guild</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setIsNotesOpen(true)}><FileText className="mr-2 h-4 w-4"/> View/Edit Notes</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setIsQuestProgressOpen(true)}><BookOpen className="mr-2 h-4 w-4" /> Set Quest Progress</DropdownMenuItem>
                  <DropdownMenuItem onSelect={() => setIsPasswordDialogOpen(true)}><KeyRound className="mr-2 h-4 w-4" /> Reset Password</DropdownMenuItem>
@@ -251,3 +258,135 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
     </>
   );
 }
+
+// Dialog for meditation must be defined outside the component that might be re-rendered frequently
+function MeditationDialog({ student, teacherUid, onOpenChange }: { student: Student; teacherUid: string; onOpenChange: (open: boolean) => void }) {
+    const [message, setMessage] = useState('');
+    const [duration, setDuration] = useState<number | string>('');
+    const [showTimer, setShowTimer] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+    const { toast } = useToast();
+
+    const handleConfirm = async () => {
+        if (!message.trim()) {
+            toast({ variant: 'destructive', title: 'Message Required', description: 'Please provide a reason for meditation.' });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const result = await setMeditationStatus({
+                teacherUid,
+                studentUid: student.uid,
+                isInMeditation: true,
+                message,
+                durationInMinutes: Number(duration) || undefined,
+                showTimer,
+            });
+            if (result.success) {
+                toast({ title: 'Student Sent to Meditate', description: `${student.characterName} is now in the Meditation Chamber.` });
+                onOpenChange(false);
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Send {student.characterName} to the Meditation Chamber</DialogTitle>
+                <DialogDescription>
+                    Enter a message for the student to reflect on. They will not be able to access their dashboard until you release them, or the optional timer expires.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+                <Textarea
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="e.g., Reflect on your focus during today's quest."
+                    rows={4}
+                />
+                 <div className="space-y-2">
+                    <Label htmlFor="meditation-duration">Release After (Minutes, Optional)</Label>
+                    <Input 
+                        id="meditation-duration" 
+                        type="number" 
+                        value={duration}
+                        onChange={e => setDuration(e.target.value)}
+                        placeholder="e.g., 15"
+                    />
+                </div>
+                 <div className="flex items-center space-x-2">
+                    <Switch id="show-timer" checked={showTimer} onCheckedChange={setShowTimer} />
+                    <Label htmlFor="show-timer">Show timer to student</Label>
+                </div>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                <Button onClick={handleConfirm} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Confirm
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    );
+}
+
+function ResetPasswordDialog({ student, teacherUid, onOpenChange }: { student: Student; teacherUid: string; onOpenChange: (open: boolean) => void }) {
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
+    const { toast } = useToast();
+
+    const handleReset = async () => {
+        if (!newPassword || newPassword !== confirmPassword) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Passwords must match and not be empty.' });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const result = await resetStudentPassword({ studentUid: student.uid, newPassword });
+            if (result.success) {
+                toast({ title: 'Password Reset', description: `Password for ${student.characterName} has been changed.` });
+                onOpenChange(false);
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Reset Password for {student.characterName}</DialogTitle>
+                <DialogDescription>Enter a new password for this student. They will be able to log in with it immediately.</DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="new-password">New Password</Label>
+                    <Input id="new-password" type="text" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="confirm-password">Confirm New Password</Label>
+                    <Input id="confirm-password" type="text" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                </div>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                <Button onClick={handleReset} disabled={isSaving || !newPassword || newPassword !== confirmPassword}>
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+                    Set New Password
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    );
+}
+

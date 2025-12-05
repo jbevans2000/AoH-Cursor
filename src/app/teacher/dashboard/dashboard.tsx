@@ -331,11 +331,9 @@ export default function Dashboard() {
     
     if (activeGuild) {
       if (activeGuild.isPrimary) {
-        // Students in the primary guild are those not assigned to any secondary guild.
         const secondaryGuildIds = guilds.filter(g => !g.isPrimary).map(g => g.id);
         filteredStudents = filteredStudents.filter(s => !s.guildId || !secondaryGuildIds.includes(s.guildId));
       } else {
-        // Students in a secondary guild must have the matching guildId.
         filteredStudents = filteredStudents.filter(s => s.guildId === activeGuild.id);
       }
     }
@@ -408,7 +406,7 @@ export default function Dashboard() {
       default:
         return { type: 'flat', data: filteredStudents };
     }
-  }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm, activeGuild, guilds]);
+  }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm, activeGuild]);
   
   const handleCompanyFilterChange = (filterId: string) => {
     if (filterId === 'all') {
@@ -766,6 +764,11 @@ export default function Dashboard() {
         } finally {
             setIsAssigning(false);
         }
+    };
+
+    const handleOpenAssignGuildDialog = (student: Student) => {
+      setStudentToAssign(student);
+      setIsAssignGuildOpen(true);
     };
     
     const visibleStudentUids = getVisibleStudentUids();
@@ -1352,10 +1355,10 @@ export default function Dashboard() {
                                         </h2>
                                         {viewMode === 'list' ? (
                                             <div className="grid md:grid-cols-2 gap-2">
-                                                <StudentListAsRows students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                                <StudentListAsRows students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} onAssignGuild={handleOpenAssignGuildDialog}/>
                                             </div>
                                         ) : (
-                                            <StudentList students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                                            <StudentList students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} onAssignGuild={handleOpenAssignGuildDialog} />
                                         )}
                                     </div>
                                 )
@@ -1365,10 +1368,10 @@ export default function Dashboard() {
                                     <h2 className="text-2xl font-bold mb-2 text-white">Freelancers</h2>
                                     {viewMode === 'list' ? (
                                         <div className="grid md:grid-cols-2 gap-2">
-                                            <StudentListAsRows students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                            <StudentListAsRows students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} onAssignGuild={handleOpenAssignGuildDialog}/>
                                         </div>
                                     ) : (
-                                        <StudentList students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                                        <StudentList students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} onAssignGuild={handleOpenAssignGuildDialog} />
                                     )}
                                 </div>
                             )}
@@ -1376,10 +1379,10 @@ export default function Dashboard() {
                     ) : sortedStudents.type === 'flat' ? (
                          viewMode === 'list' ? (
                              <div className="grid md:grid-cols-2 gap-2">
-                                 <StudentListAsRows students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                 <StudentListAsRows students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} onAssignGuild={handleOpenAssignGuildDialog}/>
                             </div>
                          ) : (
-                             <StudentList students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                             <StudentList students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} onAssignGuild={handleOpenAssignGuildDialog} />
                          )
                     ) : null}
                 </main>
@@ -1387,3 +1390,4 @@ export default function Dashboard() {
         </div>
       );
 }
+
