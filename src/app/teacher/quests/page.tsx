@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { PlusCircle, LayoutDashboard, Edit, Trash2, Loader2, Eye, Wrench, Image as ImageIcon, Upload, X, Library, Users, BookOpen, Share, EyeOff } from 'lucide-react';
+import { PlusCircle, LayoutDashboard, Edit, Trash2, Loader2, Eye, Wrench, Image as ImageIcon, Upload, X, Library, Users, BookOpen, Share, EyeOff, Copy } from 'lucide-react';
 import { collection, getDocs, doc, deleteDoc, onSnapshot, updateDoc, getDoc, query, orderBy, where } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -40,6 +40,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { shareHubsToLibrary } from '@/ai/flows/share-to-library';
+import { copyHubToGuild } from '@/ai/flows/copy-hub-to-guild';
 import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
@@ -264,6 +265,73 @@ function ShareDialog({ isOpen, onOpenChange, hubs, allLibraryHubs, teacher, teac
     )
 }
 
+function CopyHubDialog({ isOpen, onOpenChange, hub, teacher, onConfirm }: {
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    hub: QuestHub | null;
+    teacher: User | null;
+    onConfirm: (hubId: string, guildId: string) => void;
+}) {
+    const { guilds } = useGuild();
+    const [selectedGuildId, setSelectedGuildId] = useState<string>('');
+    const [isCopying, setIsCopying] = useState(false);
+
+    const availableGuilds = guilds.filter(g => g.id !== hub?.guildId && g.id !== 'primary');
+
+    useEffect(() => {
+        if (!isOpen) {
+            setSelectedGuildId('');
+        }
+    }, [isOpen]);
+
+    const handleConfirm = async () => {
+        if (!hub || !selectedGuildId) return;
+        setIsCopying(true);
+        await onConfirm(hub.id, selectedGuildId);
+        setIsCopying(false);
+        onOpenChange(false);
+    };
+
+    if (!hub) return null;
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Copy Hub: "{hub.name}"</DialogTitle>
+                    <DialogDescription>
+                        Select a destination guild to copy this hub and all its chapters to.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    <Label htmlFor="guild-select">Destination Guild</Label>
+                    <Select value={selectedGuildId} onValueChange={setSelectedGuildId}>
+                        <SelectTrigger id="guild-select">
+                            <SelectValue placeholder="Select a guild..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {availableGuilds.length > 0 ? (
+                                availableGuilds.map(guild => (
+                                <SelectItem key={guild.id} value={guild.id}>{guild.name}</SelectItem>
+                            ))
+                            ) : (
+                                <div className="p-4 text-center text-sm text-muted-foreground">No other guilds available.</div>
+                            )}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={handleConfirm} disabled={!selectedGuildId || isCopying}>
+                        {isCopying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Confirm Copy
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function QuestsPage() {
   const router = useRouter();
   const { toast } = useToast();
@@ -286,6 +354,11 @@ export default function QuestsPage() {
   // State for sharing
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [allLibraryHubs, setAllLibraryHubs] = useState<LibraryHub[]>([]);
+  
+  // State for copying
+  const [hubToCopy, setHubToCopy] = useState<QuestHub | null>(null);
+  const [isCopying, setIsCopying] = useState(false);
+
 
   // State for hiding hubs
   const [showHiddenHubs, setShowHiddenHubs] = useState(false);
@@ -512,10 +585,33 @@ export default function QuestsPage() {
         setIsReverting(false);
     }
   };
+  
+    const handleCopyHub = async (hubId: string, destinationGuildId: string) => {
+        if (!mainTeacherUid) return;
+        setIsCopying(true);
+        try {
+            const result = await copyHubToGuild({
+                teacherUid: mainTeacherUid,
+                sourceHubId: hubId,
+                destinationGuildId: destinationGuildId,
+            });
+            if (result.success) {
+                toast({ title: 'Hub Copied', description: `"${result.hubName}" has been successfully copied.` });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Copy Failed', description: error.message });
+        } finally {
+            setIsCopying(false);
+        }
+    };
+
 
   return (
     <>
       <ShareDialog isOpen={isShareDialogOpen} onOpenChange={setIsShareDialogOpen} hubs={hubs} allLibraryHubs={allLibraryHubs} teacher={teacher} teacherSagas={teacherData?.sagas || []}/>
+      <CopyHubDialog isOpen={!!hubToCopy} onOpenChange={() => setHubToCopy(null)} hub={hubToCopy} teacher={teacher} onConfirm={handleCopyHub} />
       <Dialog open={isMapDialogOpen} onOpenChange={setIsMapDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -620,7 +716,7 @@ export default function QuestsPage() {
       <TeacherHeader />
       <main className="flex-1 p-4 md:p-6 lg:p-8">
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-3xl font-bold">The Quest Archives</h1>
+          <h1 className="text-3xl font-bold">The Quest Archives for {activeGuild?.name}</h1>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
               <LayoutDashboard className="mr-2 h-5 w-5" />
@@ -694,6 +790,9 @@ export default function QuestsPage() {
                                             </div>
                                         </AccordionTrigger>
                                         <div className="flex items-center gap-4 pr-4">
+                                             <Button variant="secondary" size="sm" onClick={() => setHubToCopy(hub)}>
+                                                <Copy className="mr-2 h-4 w-4" /> Copy to Guild
+                                            </Button>
                                             <Button variant="outline" size="sm" onClick={() => toggleHubVisibility(hub.id)}>
                                                 {hiddenHubIds.includes(hub.id) ? <Eye className="mr-2 h-4 w-4" /> : <EyeOff className="mr-2 h-4 w-4" />}
                                                 {hiddenHubIds.includes(hub.id) ? 'Unhide' : 'Hide'}
