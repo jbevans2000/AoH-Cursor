@@ -464,3 +464,5 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
     </TooltipProvider>
   );
 }
+
+    
