@@ -1067,7 +1067,7 @@ export default function Dashboard() {
                         <Button variant="outline" onClick={() => handleOpenMessageCenter()} className="relative text-black border-black">
                             <MessageSquare className="mr-2 h-5 w-5" />
                             Student Messages
-                            {students.some(s => s.hasUnreadMessages) && <span className="absolute top-1 right-1 flex h-3 w-3 rounded-full bg-red-600 animate-pulse" />}
+                            {students.some(s => s.hasUnreadMessages) && <span className="absolute top-1.5 right-1.5 flex h-2 w-2 rounded-full bg-red-600 animate-pulse" />}
                         </Button>
 
                         <Dialog open={isRewardsDialogOpen} onOpenChange={setIsRewardsDialogOpen}>
@@ -1165,28 +1165,22 @@ export default function Dashboard() {
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
-
-                        <TeacherMessageCenter 
-                            teacher={teacher} 
-                            students={students}
-                            isOpen={isMessageCenterOpen}
-                            onOpenChange={handleCloseMessageCenter}
-                            initialStudent={initialStudentToView}
-                            onConversationSelect={setInitialStudentToView}
-                        />
-                        <div className="flex items-center space-x-2">
+                         <Button variant="outline" className="border border-black" onClick={() => setIsBulkMeditationOpen(true)} disabled={selectedStudents.length === 0}>
+                            <Moon className="mr-2 h-4 w-4" /> Send to Meditation
+                        </Button>
+                        <Button variant="secondary" onClick={handleReleaseAll} disabled={isReleasingAll} className="text-black border-black">
+                            {isReleasingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserCheck className="mr-2 h-4 w-4" />}
+                            Release All
+                        </Button>
+                        <div className="inline-flex items-center rounded-md border border-black px-2 py-1 text-black bg-background/80">
                             <Switch id="show-hidden" checked={showHidden} onCheckedChange={setShowHidden} />
-                            <Label htmlFor="show-hidden" className="flex items-center gap-1 cursor-pointer font-semibold text-black text-lg">
+                            <Label htmlFor="show-hidden" className="flex items-center gap-1 cursor-pointer font-semibold ml-2">
                                 {showHidden ? <EyeOff className="w-5 h-5"/> : <Eye className="w-5 h-5"/>}
-                                {showHidden ? 'Showing Hidden Heroes' : 'Show Hidden Heroes'}
                             </Label>
                         </div>
-                        <div className="flex items-center space-x-2">
-                            <Label htmlFor="view-mode-toggle" className="font-semibold text-black text-lg">View Mode</Label>
-                            <div className="flex items-center rounded-md border border-black p-1">
-                                <Button variant={viewMode === 'card' ? 'secondary' : 'ghost'} size="icon" onClick={() => setViewMode('card')} className="h-8 w-8"><LayoutGrid/></Button>
-                                <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setViewMode('list')} className="h-8 w-8"><Rows/></Button>
-                            </div>
+                         <div className="inline-flex items-center rounded-md border border-black px-1 py-1 text-black bg-background/80">
+                             <Button variant={viewMode === 'card' ? 'secondary' : 'ghost'} size="icon" onClick={() => setViewMode('card')} className="h-8 w-8"><LayoutGrid/></Button>
+                             <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setViewMode('list')} className="h-8 w-8"><Rows/></Button>
                         </div>
                         <Dialog open={isBulkMeditationOpen} onOpenChange={setIsBulkMeditationOpen}>
                             <DialogContent>
@@ -1332,3 +1326,5 @@ export default function Dashboard() {
         </div>
       );
 }
+
+  
