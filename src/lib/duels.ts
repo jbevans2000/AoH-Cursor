@@ -12,6 +12,7 @@ export interface DuelQuestionSection {
     questionCount: number;
     isActive: boolean;
     createdAt: any; // Firestore ServerTimestamp
+    guildId?: string;
 }
 
 export interface DuelSettings {

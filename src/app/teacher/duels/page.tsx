@@ -31,6 +31,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { useGuild } from '@/context/GuildContext';
 
 
 export default function TrainingGroundsPage() {
@@ -58,6 +59,8 @@ export default function TrainingGroundsPage() {
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResettingTraining, setIsResettingTraining] = useState(false);
+
+  const { activeGuild } = useGuild();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
@@ -110,8 +113,14 @@ export default function TrainingGroundsPage() {
   }, [teacherUidToUse, toast]);
 
   const sortedSections = useMemo(() => {
-    return [...sections].sort((a, b) => a.name.localeCompare(b.name));
-  }, [sections]);
+    if (!activeGuild) return [];
+    return sections
+        .filter(section => {
+            const sectionGuildId = section.guildId || 'primary';
+            return sectionGuildId === activeGuild.id;
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+  }, [sections, activeGuild]);
   
   const handleOpenDialog = (section: DuelQuestionSection | null) => {
       setEditingSection(section);
@@ -120,7 +129,7 @@ export default function TrainingGroundsPage() {
   }
 
   const handleSaveSection = async () => {
-    if (!teacherUidToUse || !sectionName.trim()) {
+    if (!teacherUidToUse || !sectionName.trim() || !activeGuild) {
         toast({ variant: 'destructive', title: 'Invalid Name', description: 'Section name cannot be empty.' });
         return;
     }
@@ -130,7 +139,7 @@ export default function TrainingGroundsPage() {
             await updateDuelSection({ teacherUid: teacherUidToUse, sectionId: editingSection.id, name: sectionName });
             toast({ title: 'Section Updated' });
         } else {
-            await createDuelSection({ teacherUid: teacherUidToUse, name: sectionName });
+            await createDuelSection({ teacherUid: teacherUidToUse, name: sectionName, guildId: activeGuild.id });
             toast({ title: 'Section Created' });
         }
         setIsSectionDialogOpen(false);
@@ -467,7 +476,7 @@ export default function TrainingGroundsPage() {
 
           <Card>
             <CardHeader>
-                <CardTitle>Question Sections</CardTitle>
+                <CardTitle>Question Sections for {activeGuild?.name}</CardTitle>
                 <CardDescription>Manage the question sections for student duels. Active sections will be included in the random question pool for all duels.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -477,8 +486,8 @@ export default function TrainingGroundsPage() {
                         <Skeleton className="h-12 w-full" />
                         <Skeleton className="h-12 w-full" />
                     </div>
-                ) : sections.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-8">No question sections created yet. Click "New Section" to begin.</p>
+                ) : sortedSections.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-8">No question sections created for this guild yet. Click "New Section" to begin.</p>
                 ) : (
                     <Accordion type="single" collapsible className="w-full">
                         {sortedSections.map(section => (

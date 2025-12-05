@@ -18,16 +18,18 @@ interface ActionResponse {
 interface CreateSectionInput {
     teacherUid: string;
     name: string;
+    guildId: string;
 }
 
 export async function createDuelSection(input: CreateSectionInput): Promise<ActionResponse> {
-    if (!input.teacherUid || !input.name.trim()) {
+    if (!input.teacherUid || !input.name.trim() || !input.guildId) {
         return { success: false, error: 'Invalid input.' };
     }
     try {
         const sectionsRef = collection(db, 'teachers', input.teacherUid, 'duelQuestionSections');
         await addDoc(sectionsRef, {
             name: input.name,
+            guildId: input.guildId,
             questionCount: 0,
             isActive: false, // Default to inactive
             createdAt: serverTimestamp(),

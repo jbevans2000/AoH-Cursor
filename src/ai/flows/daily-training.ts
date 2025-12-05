@@ -3,11 +3,11 @@
 
 import { doc, getDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, arrayUnion, increment } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Student, Chapter } from '@/lib/data';
+import type { Student, Chapter, QuestHub } from '@/lib/data';
 import { logAvatarEvent } from '@/lib/avatar-log';
 import { handleLevelChange } from '@/lib/game-mechanics';
 import { getDuelSettings } from './manage-duels';
-import type { DuelQuestion } from '@/lib/duels';
+import type { DuelQuestion, DuelQuestionSection } from '@/lib/duels';
 import type { QuizQuestion } from '@/lib/quests';
 
 interface ActionResponse {
@@ -47,20 +47,28 @@ export async function getDailyTrainingQuestions(teacherUid: string, student: Stu
     if (!student || !teacherUid) return [];
     
     const duelSettings = await getDuelSettings(teacherUid);
+    const studentGuildId = student.guildId || 'primary';
 
     // --- Source 1: Completed Chapter Quizzes ---
     let chapterQuestions: QuizQuestion[] = [];
     if (student.completedChapters && student.completedChapters.length > 0) {
         // Firestore 'in' queries are limited to 30 items in a single query.
-        // We will take the most recent 30 completed chapters.
         const chapterIdsToQuery = student.completedChapters.slice(-30);
         
         const chaptersQuery = query(collection(db, 'teachers', teacherUid, 'chapters'), where('__name__', 'in', chapterIdsToQuery));
         const completedChaptersSnapshot = await getDocs(chaptersQuery);
 
+        // Fetch all hubs to check their guildId
+        const hubsSnapshot = await getDocs(collection(db, 'teachers', teacherUid, 'questHubs'));
+        const hubsMap = new Map(hubsSnapshot.docs.map(doc => [doc.id, doc.data() as QuestHub]));
+
         completedChaptersSnapshot.forEach(doc => {
             const chapter = doc.data() as Chapter;
-            if (chapter.quiz && chapter.quiz.questions && (chapter.quiz.settings?.includeInDailyTraining ?? true)) {
+            const hub = hubsMap.get(chapter.hubId);
+            const hubGuildId = hub?.guildId || 'primary';
+
+            // Only include questions if the chapter belongs to the student's guild
+            if (hubGuildId === studentGuildId && chapter.quiz && chapter.quiz.questions && (chapter.quiz.settings?.includeInDailyTraining ?? true)) {
                 chapterQuestions = chapterQuestions.concat(chapter.quiz.questions);
             }
         });
@@ -70,14 +78,23 @@ export async function getDailyTrainingQuestions(teacherUid: string, student: Stu
     // --- Source 2: Active Duel Sections (Conditional) ---
     let duelQuestions: DuelQuestion[] = [];
     if (duelSettings.includeDuelsInDailyTraining) {
-        const activeSectionsQuery = query(collection(db, 'teachers', teacherUid, 'duelQuestionSections'), where('isActive', '==', true));
+        // Filter sections by student's guildId
+        const activeSectionsQuery = query(
+            collection(db, 'teachers', teacherUid, 'duelQuestionSections'), 
+            where('isActive', '==', true)
+        );
         const activeSectionsSnapshot = await getDocs(activeSectionsQuery);
 
         for (const sectionDoc of activeSectionsSnapshot.docs) {
-            const questionsSnapshot = await getDocs(collection(sectionDoc.ref, 'questions'));
-            questionsSnapshot.forEach(qDoc => {
-                duelQuestions.push({ id: qDoc.id, ...qDoc.data() } as DuelQuestion);
-            });
+            const sectionData = sectionDoc.data() as DuelQuestionSection;
+            const sectionGuildId = sectionData.guildId || 'primary';
+            
+            if (sectionGuildId === studentGuildId) {
+                const questionsSnapshot = await getDocs(collection(sectionDoc.ref, 'questions'));
+                questionsSnapshot.forEach(qDoc => {
+                    duelQuestions.push({ id: qDoc.id, ...qDoc.data() } as DuelQuestion);
+                });
+            }
         }
     }
 
