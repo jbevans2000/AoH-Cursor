@@ -105,7 +105,6 @@ export default function Dashboard() {
   const [isRewardsDialogOpen, setIsRewardsDialogOpen] = useState(false);
   const [isApprovalDialogOpen, setIsApprovalDialogOpen] = useState(false);
   const [isQuestProgressOpen, setIsQuestProgressOpen] = useState(false);
-  const [isBulkQuestProgressOpen, setIsBulkQuestProgressOpen] = useState(false); 
   const [isHpMpDialogOpen, setIsHpMpDialogOpen] = useState(false);
   const [hpMpDialogMode, setHpMpDialogMode] = useState<'restore' | 'remove'>('restore');
   const [teacher, setTeacher] = useState<User | null>(null);
@@ -167,6 +166,8 @@ export default function Dashboard() {
   const [studentToAssign, setStudentToAssign] = useState<Student | null>(null);
   const [destinationGuildId, setDestinationGuildId] = useState<string | null>(null);
   const [isAssigning, setIsAssigning] = useState(false);
+  const [studentsToUpdate, setStudentsToUpdate] = useState<Student[]>([]);
+
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -776,7 +777,7 @@ export default function Dashboard() {
         setIsAssigning(true);
         try {
             const studentRef = doc(db, 'teachers', teacherUidToUse, 'students', studentToAssign.uid);
-            await updateDoc(studentRef, { guildId: destinationGuildId, companyId: '' });
+            await updateDoc(studentRef, { guildId: destinationGuildId, companyId: '' }); // Reset companyId
             toast({ title: "Student Moved", description: `${studentToAssign.characterName} has been assigned to the new guild.`});
             setIsAssignGuildOpen(false);
             setStudentToAssign(null);
@@ -793,6 +794,16 @@ export default function Dashboard() {
       setIsAssignGuildOpen(true);
     };
     
+    const handleOpenBulkQuestProgressDialog = () => {
+        const students = getVisibleStudentUids()
+            .filter(uid => selectedStudents.includes(uid))
+            .map(uid => students.find(s => s.uid === uid))
+            .filter((s): s is Student => s !== undefined);
+        
+        setStudentsToUpdate(students);
+        setIsQuestProgressOpen(true);
+    };
+
     const visibleStudentUids = getVisibleStudentUids();
     const allVisibleSelected = visibleStudentUids.length > 0 && visibleStudentUids.every(uid => selectedStudents.includes(uid));
 
@@ -1026,7 +1037,7 @@ export default function Dashboard() {
                                     <Check className="mr-2 h-4 w-4" />
                                     <span>Manage Quest Completion</span>
                                 </DropdownMenuItem>
-                                 <DropdownMenuItem onClick={() => setIsBulkQuestProgressOpen(true)} disabled={selectedStudents.length === 0}>
+                                 <DropdownMenuItem onClick={handleOpenBulkQuestProgressDialog} disabled={selectedStudents.length === 0}>
                                     <BookOpen className="mr-2 h-4 w-4" />
                                     Set Quest Progress
                                 </DropdownMenuItem>
@@ -1408,6 +1419,14 @@ export default function Dashboard() {
                          )
                     ) : null}
                 </main>
+                 <SetQuestProgressDialog
+                    isOpen={isQuestProgressOpen}
+                    onOpenChange={setIsQuestProgressOpen}
+                    studentsToUpdate={studentsToUpdate}
+                    teacherUid={teacherUidToUse!}
+                    hubs={guildSpecificHubs}
+                    chapters={guildSpecificChapters}
+                />
             </div>
         </div>
       );
