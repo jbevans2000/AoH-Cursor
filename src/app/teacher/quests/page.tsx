@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -11,7 +10,7 @@ import { PlusCircle, LayoutDashboard, Edit, Trash2, Loader2, Eye, Wrench, Image 
 import { collection, getDocs, doc, deleteDoc, onSnapshot, updateDoc, getDoc, query, orderBy, where } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import type { QuestHub, Chapter, Company, LibraryHub } from '@/lib/quests';
+import type { QuestHub, Chapter, Company, LibraryHub, Guild } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import {
@@ -274,12 +273,11 @@ export default function QuestsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [teacher, setTeacher] = useState<User | null>(null);
-  const [teacherData, setTeacherData] = useState<{sagas?: string[]}>({});
+  const [teacherData, setTeacherData] = useState<{sagas?: string[], worldMapUrl?: string}>({});
   
   // State for world map dialog
   const [isMapDialogOpen, setIsMapDialogOpen] = useState(false);
   const [isWorldMapGalleryOpen, setIsWorldMapGalleryOpen] = useState(false);
-  const [worldMapUrl, setWorldMapUrl] = useState('');
   const [mapImageFile, setMapImageFile] = useState<File | null>(null);
   const [isUploadingMap, setIsUploadingMap] = useState(false);
   const [isReverting, setIsReverting] = useState(false);
@@ -298,6 +296,14 @@ export default function QuestsPage() {
   const localStorageKey = useMemo(() => teacher ? `hiddenHubs-${teacher.uid}` : null, [teacher]);
   
   const { activeGuild } = useGuild();
+  const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
+  
+  const worldMapUrl = useMemo(() => {
+    if (activeGuild?.isPrimary) {
+      return teacherData?.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
+    }
+    return activeGuild?.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
+  }, [activeGuild, teacherData]);
 
   useEffect(() => {
     if (!localStorageKey) return;
@@ -330,9 +336,16 @@ export default function QuestsPage() {
 
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, user => {
+    const unsubscribe = onAuthStateChanged(auth, async user => {
         if (user) {
             setTeacher(user);
+            const teacherDocRef = doc(db, 'teachers', user.uid);
+            const teacherDocSnap = await getDoc(teacherDocRef);
+            if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
+                setMainTeacherUid(teacherDocSnap.data().mainTeacherUid);
+            } else {
+                setMainTeacherUid(user.uid);
+            }
         } else {
             router.push('/teacher/login');
         }
@@ -341,29 +354,17 @@ export default function QuestsPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!teacher) return;
+    if (!mainTeacherUid) return;
     
-    let teacherUidToUse = teacher.uid;
     let unsubscribers: (() => void)[] = [];
-
+    
     const setupListeners = async () => {
         setIsLoading(true);
 
-        const teacherDocRef = doc(db, 'teachers', teacher.uid);
-        const teacherDocSnap = await getDoc(teacherDocRef);
-        if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
-            teacherUidToUse = teacherDocSnap.data().mainTeacherUid;
-        }
-
-        if (!teacherUidToUse) {
-            setIsLoading(false);
-            return;
-        }
-
-        const hubsRef = collection(db, 'teachers', teacherUidToUse, 'questHubs');
-        const chaptersRef = collection(db, 'teachers', teacherUidToUse, 'chapters');
-        const teacherRef = doc(db, 'teachers', teacherUidToUse);
-        const companiesRef = collection(db, 'teachers', teacherUidToUse, 'companies');
+        const hubsRef = collection(db, 'teachers', mainTeacherUid, 'questHubs');
+        const chaptersRef = collection(db, 'teachers', mainTeacherUid, 'chapters');
+        const teacherRef = doc(db, 'teachers', mainTeacherUid);
+        const companiesRef = collection(db, 'teachers', mainTeacherUid, 'companies');
         const libraryHubsRef = collection(db, 'library_hubs');
 
         unsubscribers.push(onSnapshot(hubsRef, (querySnapshot) => {
@@ -378,9 +379,7 @@ export default function QuestsPage() {
 
         unsubscribers.push(onSnapshot(teacherRef, (docSnap) => {
             if (docSnap.exists()) {
-                const data = docSnap.data();
-                setTeacherData(data);
-                setWorldMapUrl(data.worldMapUrl || '');
+                setTeacherData(docSnap.data() as { sagas?: string[], worldMapUrl?: string });
             }
         }));
 
@@ -400,7 +399,7 @@ export default function QuestsPage() {
     return () => {
         unsubscribers.forEach(unsub => unsub && unsub());
     };
-  }, [teacher]);
+  }, [mainTeacherUid]);
   
   const sortedHubs = useMemo(() => {
       if (!activeGuild) return [];
@@ -422,10 +421,10 @@ export default function QuestsPage() {
   }, [hubs, activeGuild]);
 
   const handleDeleteChapter = async (chapterId: string) => {
-    if (!teacher) return;
+    if (!mainTeacherUid) return;
     setIsDeleting(chapterId);
     try {
-        const result = await deleteChapter({ teacherUid: teacher.uid, chapterId });
+        const result = await deleteChapter({ teacherUid: mainTeacherUid, chapterId });
         if(result.success) {
             toast({
                 title: 'Chapter Deleted',
@@ -447,10 +446,10 @@ export default function QuestsPage() {
   };
 
   const handleDeleteHub = async () => {
-    if (!teacher || !hubToDelete) return;
+    if (!mainTeacherUid || !hubToDelete) return;
     setIsDeletingHub(true);
     try {
-        const result = await deleteQuestHub({ teacherUid: teacher.uid, hubId: hubToDelete.id });
+        const result = await deleteQuestHub({ teacherUid: mainTeacherUid, hubId: hubToDelete.id });
         if (result.success) {
             toast({ title: "Hub Deleted", description: `"${hubToDelete.name}" and all its chapters have been removed.` });
         } else {
@@ -466,18 +465,21 @@ export default function QuestsPage() {
 
 
   const handleWorldMapUpload = async () => {
-    if (!mapImageFile || !teacher) return;
+    if (!mapImageFile || !mainTeacherUid || !activeGuild) return;
     setIsUploadingMap(true);
     try {
         const storage = getStorage(app);
         const imageId = uuidv4();
-        const storageRef = ref(storage, `world-maps/${teacher.uid}/${imageId}`);
+        const storageRef = ref(storage, `world-maps/${mainTeacherUid}/${imageId}`);
         
         await uploadBytes(storageRef, mapImageFile);
         const downloadUrl = await getDownloadURL(storageRef);
 
-        const teacherRef = doc(db, 'teachers', teacher.uid);
-        await updateDoc(teacherRef, { worldMapUrl: downloadUrl });
+        const docRef = activeGuild.isPrimary
+            ? doc(db, 'teachers', mainTeacherUid)
+            : doc(db, 'teachers', mainTeacherUid, 'guilds', activeGuild.id);
+        
+        await updateDoc(docRef, { worldMapUrl: downloadUrl });
 
         toast({ title: 'World Map Updated!', description: 'Your new world map has been saved.' });
         setIsMapDialogOpen(false);
@@ -491,10 +493,12 @@ export default function QuestsPage() {
   };
   
   const handleSelectWorldMapFromGallery = async (url: string) => {
-    if (!teacher) return;
+    if (!mainTeacherUid || !activeGuild) return;
     try {
-        const teacherRef = doc(db, 'teachers', teacher.uid);
-        await updateDoc(teacherRef, { worldMapUrl: url });
+        const docRef = activeGuild.isPrimary
+            ? doc(db, 'teachers', mainTeacherUid)
+            : doc(db, 'teachers', mainTeacherUid, 'guilds', activeGuild.id);
+        await updateDoc(docRef, { worldMapUrl: url });
         toast({ title: 'World Map Updated!', description: 'Your new world map has been set from the gallery.' });
     } catch(error) {
         console.error("Error setting world map from gallery:", error);
@@ -503,11 +507,13 @@ export default function QuestsPage() {
   };
 
   const handleRevertToDefault = async () => {
-    if (!teacher) return;
+    if (!mainTeacherUid || !activeGuild) return;
     setIsReverting(true);
     try {
-        const teacherRef = doc(db, 'teachers', teacher.uid);
-        await updateDoc(teacherRef, { worldMapUrl: '' }); // Set to empty string to trigger fallback
+        const docRef = activeGuild.isPrimary
+            ? doc(db, 'teachers', mainTeacherUid)
+            : doc(db, 'teachers', mainTeacherUid, 'guilds', activeGuild.id);
+        await updateDoc(docRef, { worldMapUrl: '' });
         toast({ title: 'Map Reverted', description: 'Your world map has been reverted to the default image.' });
         setIsMapDialogOpen(false);
     } catch (error) {
@@ -524,9 +530,9 @@ export default function QuestsPage() {
       <Dialog open={isMapDialogOpen} onOpenChange={setIsMapDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Set Your World Map Image</DialogTitle>
+            <DialogTitle>Set World Map for {activeGuild?.name}</DialogTitle>
             <DialogDescription>
-              Upload a new image or choose from the gallery to serve as the world map for your quests.
+              Upload a new image or choose from the gallery to serve as the world map for this guild.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
@@ -566,7 +572,7 @@ export default function QuestsPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will remove your custom world map and revert to the default image.
+                            This will remove the custom world map for this guild and revert to the default image.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -782,3 +788,4 @@ export default function QuestsPage() {
     </>
   );
 }
+```
