@@ -201,6 +201,13 @@ export default function Dashboard() {
     }
   }, [companyFilters]);
 
+    // Reset company filter when guild changes
+    useEffect(() => {
+        if (activeGuild) {
+            setCompanyFilters(['all']);
+        }
+    }, [activeGuild]);
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async user => {
@@ -1390,3 +1397,5 @@ export default function Dashboard() {
         </div>
       );
 }
+
+    

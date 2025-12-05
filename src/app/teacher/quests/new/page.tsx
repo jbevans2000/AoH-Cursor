@@ -214,14 +214,13 @@ function NewQuestForm() {
     const fetchInitialData = async () => {
         setIsLoading(true);
         try {
-            // Fetch Hubs and filter by active guild
-            const hubsQuery = query(
-                collection(db, 'teachers', mainTeacherUid, 'questHubs'),
-                orderBy('hubOrder')
-            );
+            // Fetch Hubs
+            const hubsQuery = query(collection(db, 'teachers', mainTeacherUid, 'questHubs'), orderBy('hubOrder'));
             const hubsSnapshot = await getDocs(hubsQuery);
             const hubsData = hubsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuestHub));
+            setHubs(hubsData);
             
+            // Filter hubs by active guild to determine the next order number
             const filteredHubs = hubsData.filter(hub => {
                 if (activeGuild?.isPrimary) {
                     return !hub.guildId || hub.guildId === 'primary';
@@ -229,7 +228,6 @@ function NewQuestForm() {
                 return hub.guildId === activeGuild?.id;
             });
             const standardHubsInGuild = filteredHubs.filter(h => h.hubType !== 'sidequest');
-            setHubs(hubsData);
             setNewHubOrder(standardHubsInGuild.length + 1);
             
             // Fetch Companies
@@ -627,10 +625,18 @@ function NewQuestForm() {
     const hasQuizQuestions = (quizQuestions?.length || 0) > 0;
     
     const sortedHubs = useMemo(() => {
-        const standard = hubs.filter(h => h.hubType !== 'sidequest').sort((a, b) => a.hubOrder - b.hubOrder);
-        const sidequests = hubs.filter(h => h.hubType === 'sidequest').sort((a,b) => a.name.localeCompare(b.name));
+        if (!activeGuild) return [];
+        const visibleHubs = hubs.filter(hub => {
+            if (activeGuild.isPrimary) {
+                return !hub.guildId || hub.guildId === 'primary';
+            }
+            return hub.guildId === activeGuild.id;
+        });
+
+        const standard = visibleHubs.filter(h => h.hubType !== 'sidequest').sort((a, b) => a.hubOrder - b.hubOrder);
+        const sidequests = visibleHubs.filter(h => h.hubType === 'sidequest').sort((a,b) => a.name.localeCompare(b.name));
         return [...sidequests, ...standard];
-    }, [hubs]);
+    }, [hubs, activeGuild]);
 
     if (isLoading) {
         return (
@@ -780,7 +786,7 @@ function NewQuestForm() {
                                                     <Input id="hub-reward-xp" type="number" value={hubRewardXp} onChange={(e) => setHubRewardXp(e.target.value === '' ? '' : Number(e.target.value))} placeholder="e.g., 25" />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label htmlFor="hub-reward-gold" className="flex items-center gap-1"><Coins className="h-4 w-4 text-amber-500" /> Gold Reward</Label>
+                                                     <Label htmlFor="hub-reward-gold" className="flex items-center gap-1"><Coins className="h-4 w-4 text-amber-500" /> Gold Reward</Label>
                                                     <Input id="hub-reward-gold" type="number" value={hubRewardGold} onChange={(e) => setHubRewardGold(e.target.value === '' ? '' : Number(e.target.value))} placeholder="e.g., 10" />
                                                 </div>
                                             </div>
@@ -1132,4 +1138,3 @@ export default function NewQuestPage() {
         </Suspense>
     )
 }
-`
