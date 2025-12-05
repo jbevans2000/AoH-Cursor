@@ -183,12 +183,21 @@ function ArmoryPageComponent() {
         if (!student?.teacherUid) return;
 
         const boonsQuery = query(
-            collection(db, 'teachers', student.teacherUid, 'boons'),
-            where('isVisibleToStudents', '==', true)
+            collection(db, 'teachers', student.teacherUid, 'boons')
         );
 
         const unsubscribe = onSnapshot(boonsQuery, (snapshot) => {
-            setBoons(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Boon)));
+            const allBoons = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Boon));
+            
+            const studentGuildId = student.guildId || 'primary';
+            
+            const visibleBoons = allBoons.filter(boon => {
+                if (!boon.isVisibleToStudents) return false;
+                if (boon.isVisibleToAll) return true;
+                return !boon.hiddenFromGuilds?.includes(studentGuildId);
+            });
+            
+            setBoons(visibleBoons);
             setIsLoading(false);
         }, (error) => {
             console.error("Error fetching boons: ", error);
@@ -197,7 +206,7 @@ function ArmoryPageComponent() {
         });
 
         return () => unsubscribe();
-    }, [student?.teacherUid, toast]);
+    }, [student, toast]);
     
     const handlePurchaseBoon = async (boonId: string) => {
         if (!user || !student) return;

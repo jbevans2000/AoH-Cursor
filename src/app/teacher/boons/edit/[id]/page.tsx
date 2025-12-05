@@ -8,6 +8,8 @@ import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
 import type { Boon, BoonEffect } from '@/lib/boons';
+import type { Guild } from '@/lib/data';
+import { useGuild } from '@/context/GuildContext';
 
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
@@ -23,6 +25,7 @@ import { v4 as uuidv4 } from 'uuid';
 import Image from 'next/image';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
+import { Checkbox } from '@/components/ui/checkbox';
 
 export default function EditBoonPage() {
     const router = useRouter();
@@ -39,6 +42,8 @@ export default function EditBoonPage() {
 
     // Upload State
     const [isUploading, setIsUploading] = useState(false);
+    
+    const { guilds } = useGuild();
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -102,6 +107,15 @@ export default function EditBoonPage() {
         setBoon(prev => prev ? { ...prev, effect: { ...prev.effect, [field]: value }} : null);
     };
 
+    const handleGuildVisibilityChange = (guildId: string, checked: boolean) => {
+        const currentHidden = boon?.hiddenFromGuilds || [];
+        const newHidden = checked 
+            ? [...currentHidden, guildId]
+            : currentHidden.filter(id => id !== guildId);
+        handleBoonChange('hiddenFromGuilds', newHidden);
+    };
+
+
     const handleSave = async () => {
         if (!teacher || !boon?.id) return;
         if (!boon.name || boon.cost === undefined || boon.cost < 0 || !boon.imageUrl || !boon.description) {
@@ -132,7 +146,8 @@ export default function EditBoonPage() {
                 ...boon,
                 levelRequirement: Number(boon.levelRequirement) || 1,
                 effect: effectToSave,
-                isConsumable: isConsumable
+                isConsumable: isConsumable,
+                hiddenFromGuilds: boon.isVisibleToAll ? [] : boon.hiddenFromGuilds,
             };
 
             const result = await saveBoonChanges(teacher.uid, boonToSave as Boon);
@@ -256,6 +271,31 @@ export default function EditBoonPage() {
                             </div>
                             
                             <Separator />
+
+                             <div className="space-y-4 pt-4">
+                                <h3 className="text-lg font-semibold">Visibility</h3>
+                                <div className="flex items-center space-x-2">
+                                    <Switch id="visible-to-all" checked={boon.isVisibleToAll} onCheckedChange={(checked) => handleBoonChange('isVisibleToAll', checked)} />
+                                    <Label htmlFor="visible-to-all">Visible to All Guilds</Label>
+                                </div>
+                                {!(boon.isVisibleToAll ?? true) && (
+                                    <div className="p-4 border rounded-lg bg-secondary/50 animate-in fade-in-50">
+                                        <Label>Hide from these guilds:</Label>
+                                        <div className="grid grid-cols-2 gap-2 mt-2">
+                                            {guilds.filter(g => !g.isPrimary).map(guild => (
+                                                <div key={guild.id} className="flex items-center space-x-2">
+                                                    <Checkbox
+                                                        id={`guild-hide-${guild.id}`}
+                                                        checked={boon.hiddenFromGuilds?.includes(guild.id)}
+                                                        onCheckedChange={(checked) => handleGuildVisibilityChange(guild.id, !!checked)}
+                                                    />
+                                                    <Label htmlFor={`guild-hide-${guild.id}`}>{guild.name}</Label>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                             
                             <div className="space-y-2">
                                 <Label>Reward Image</Label>

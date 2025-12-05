@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, auth, app } from '@/lib/firebase';
+import type { Guild } from '@/lib/data';
 
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,9 @@ import Image from 'next/image';
 import { Switch } from '@/components/ui/switch';
 import type { BoonEffect } from '@/lib/boons';
 import { Separator } from '@/components/ui/separator';
+import { useGuild } from '@/context/GuildContext';
+import { Checkbox } from '@/components/ui/checkbox';
+
 
 const defaultBoonImageUrl = 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/boon-icons%2Fenvato-labs-ai-82960861-9a1e-4e31-9309-085a9b998ca6.jpg?alt=media&token=a15a8c71-faaa-4a38-bc17-b68dc83fba50';
 
@@ -44,6 +48,11 @@ export default function NewBoonPage() {
     // New Consumable State
     const [isConsumable, setIsConsumable] = useState(false);
     const [effect, setEffect] = useState<Partial<BoonEffect>>({});
+
+    // New Visibility State
+    const { guilds } = useGuild();
+    const [isVisibleToAll, setIsVisibleToAll] = useState(true);
+    const [hiddenFromGuilds, setHiddenFromGuilds] = useState<string[]>([]);
 
 
     // Upload State
@@ -83,6 +92,13 @@ export default function NewBoonPage() {
      const handleEffectChange = (field: keyof BoonEffect, value: any) => {
         setEffect(prev => ({...prev, [field]: value}));
     };
+
+    const handleGuildVisibilityChange = (guildId: string, checked: boolean) => {
+        setHiddenFromGuilds(prev => 
+            checked ? [...prev, guildId] : prev.filter(id => id !== guildId)
+        );
+    };
+
 
     const handleSave = async () => {
         if (!teacher) return;
@@ -124,6 +140,8 @@ export default function NewBoonPage() {
                 studentMessage,
                 allowStudentInstructions,
                 order: Date.now(), // Set initial order for new items
+                isVisibleToAll,
+                hiddenFromGuilds: isVisibleToAll ? [] : hiddenFromGuilds,
             });
 
             if (result.success) {
@@ -200,7 +218,7 @@ export default function NewBoonPage() {
                                                 <Label htmlFor="xp-grant">XP to Grant (flat amount)</Label>
                                                 <Input id="xp-grant" type="number" placeholder="e.g., 100" value={effect.xp || ''} onChange={e => handleEffectChange('xp', e.target.value === '' ? undefined : Number(e.target.value))} />
                                             </div>
-                                            <div className="grid grid-cols-2 gap-4">
+                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-2">
                                                     <Label htmlFor="gold-min">Min Gold Bonus (%)</Label>
                                                     <Input id="gold-min" type="number" placeholder="e.g., 10" value={effect.goldBonusMinPercent || ''} onChange={e => handleEffectChange('goldBonusMinPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
@@ -228,6 +246,31 @@ export default function NewBoonPage() {
                             </div>
 
                             <Separator />
+
+                             <div className="space-y-4 pt-4">
+                                <h3 className="text-lg font-semibold">Visibility</h3>
+                                <div className="flex items-center space-x-2">
+                                    <Switch id="visible-to-all" checked={isVisibleToAll} onCheckedChange={setIsVisibleToAll} />
+                                    <Label htmlFor="visible-to-all">Visible to All Guilds</Label>
+                                </div>
+                                {!isVisibleToAll && (
+                                    <div className="p-4 border rounded-lg bg-secondary/50 animate-in fade-in-50">
+                                        <Label>Hide from these guilds:</Label>
+                                        <div className="grid grid-cols-2 gap-2 mt-2">
+                                            {guilds.filter(g => !g.isPrimary).map(guild => (
+                                                <div key={guild.id} className="flex items-center space-x-2">
+                                                    <Checkbox
+                                                        id={`guild-hide-${guild.id}`}
+                                                        checked={hiddenFromGuilds.includes(guild.id)}
+                                                        onCheckedChange={(checked) => handleGuildVisibilityChange(guild.id, !!checked)}
+                                                    />
+                                                    <Label htmlFor={`guild-hide-${guild.id}`}>{guild.name}</Label>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                             
                             <div className="space-y-2">
                                 <Label>Reward Image (Optional)</Label>

@@ -29,6 +29,8 @@ export type Boon = {
   levelRequirement?: number;
   allowStudentInstructions?: boolean;
   order?: number; // New field for manual sorting
+  isVisibleToAll?: boolean; // New: Defaults to true
+  hiddenFromGuilds?: string[]; // New: List of guild IDs to hide from
 };
 
 export interface PendingBoonRequest {
