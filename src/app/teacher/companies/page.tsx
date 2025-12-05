@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useContext } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, doc, addDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, getDocs, getDoc } from 'firebase/firestore';
@@ -166,7 +166,7 @@ export default function CompaniesPage() {
     // State for new functions
     const [isClearing, setIsClearing] = useState(false);
     const [isDistributing, setIsDistributing] = useState(false);
-    const { activeGuild } = useGuild();
+    const { activeGuild, guilds } = useGuild();
 
 
     useEffect(() => {
@@ -219,20 +219,20 @@ export default function CompaniesPage() {
     const activeStudents = useMemo(() => {
         if (!activeGuild) return [];
         if (activeGuild.isPrimary) {
-            const secondaryGuildIds = (useContext(GuildContext).guilds || []).filter(g => !g.isPrimary).map(g => g.id);
+            const secondaryGuildIds = guilds.filter(g => !g.isPrimary).map(g => g.id);
             return students.filter(s => !s.guildId || !secondaryGuildIds.includes(s.guildId));
         }
         return students.filter(s => s.guildId === activeGuild.id);
-    }, [students, activeGuild]);
+    }, [students, activeGuild, guilds]);
 
     const activeCompanies = useMemo(() => {
         if (!activeGuild) return [];
         if (activeGuild.isPrimary) {
-            const secondaryGuildIds = (useContext(GuildContext).guilds || []).filter(g => !g.isPrimary).map(g => g.id);
+            const secondaryGuildIds = guilds.filter(g => !g.isPrimary).map(g => g.id);
             return companies.filter(c => !c.guildId || !secondaryGuildIds.includes(c.guildId));
         }
         return companies.filter(c => c.guildId === activeGuild.id);
-    }, [companies, activeGuild]);
+    }, [companies, activeGuild, guilds]);
 
 
     const openNewCompanyDialog = () => {
