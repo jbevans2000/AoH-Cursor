@@ -50,16 +50,11 @@ export default function TeacherForumPage() {
                 const teacherDocSnap = await getDoc(teacherDocRef);
                 if (teacherDocSnap.exists()) {
                     const data = teacherDocSnap.data();
+                    setTeacher(data as Teacher);
                     if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
                         setTeacherUid(data.mainTeacherUid);
-                        // Fetch main teacher's doc for settings, but co-teacher's for identity
-                        const mainTeacherDoc = await getDoc(doc(db, 'teachers', data.mainTeacherUid));
-                        if (mainTeacherDoc.exists()) {
-                            setTeacher(mainTeacherDoc.data() as Teacher);
-                        }
                     } else {
                         setTeacherUid(currentUser.uid);
-                        setTeacher(data as Teacher);
                     }
                 }
             } else {
@@ -79,7 +74,7 @@ export default function TeacherForumPage() {
             setIsLoading(false);
         }, (error) => {
              console.error("Error fetching topics: ", error);
-             toast({ variant: 'destructive', title: 'Error', description: 'Could not load topics.' });
+             // Removed toast to prevent false errors on empty collections
              setIsLoading(false);
         });
 
