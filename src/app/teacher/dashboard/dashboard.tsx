@@ -118,7 +118,7 @@ export default function Dashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const { activeGuild } = useGuild();
+  const { activeGuild, guilds } = useGuild();
 
   const [showWelcomeDialog, setShowWelcomeDialog] = useState(false);
   const [showBetaWelcomeDialog, setShowBetaWelcomeDialog] = useState(false);
@@ -323,12 +323,15 @@ export default function Dashboard() {
 
   const sortedStudents = useMemo(() => {
     let filteredStudents = students.filter(s => !s.isArchived && (showHidden ? s.isHidden : !s.isHidden));
-
+  
     if (activeGuild) {
+      const secondaryGuildIds = guilds.filter(g => !g.isPrimary).map(g => g.id);
       filteredStudents = filteredStudents.filter(s => {
-        if(activeGuild.isPrimary) {
-          return !s.guildId;
+        if (activeGuild.isPrimary) {
+          // A student belongs to the primary guild if their guildId is not set to any of the secondary guild IDs
+          return !s.guildId || !secondaryGuildIds.includes(s.guildId);
         }
+        // A student belongs to a secondary guild if their guildId matches
         return s.guildId === activeGuild.id;
       });
     }
@@ -401,7 +404,7 @@ export default function Dashboard() {
       default:
         return { type: 'flat', data: filteredStudents };
     }
-  }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm, activeGuild]);
+  }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm, activeGuild, guilds]);
   
   const handleCompanyFilterChange = (filterId: string) => {
     if (filterId === 'all') {
