@@ -49,10 +49,9 @@ export default function TeacherForumPage() {
                 const teacherDocRef = doc(db, 'teachers', currentUser.uid);
                 const teacherDocSnap = await getDoc(teacherDocRef);
                 if (teacherDocSnap.exists()) {
-                    const data = teacherDocSnap.data();
-                    setTeacher(data as Teacher);
-                    if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
-                        setTeacherUid(data.mainTeacherUid);
+                    setTeacher(teacherDocSnap.data() as Teacher);
+                    if (teacherDocSnap.data().accountType === 'co-teacher' && teacherDocSnap.data().mainTeacherUid) {
+                        setTeacherUid(teacherDocSnap.data().mainTeacherUid);
                     } else {
                         setTeacherUid(currentUser.uid);
                     }
