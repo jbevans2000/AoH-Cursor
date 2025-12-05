@@ -10,6 +10,11 @@ import type { Student, Company, QuestHub, Chapter } from '@/lib/data';
 import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, FileText, Eye, EyeOff, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound } from 'lucide-react';
 import {
   Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -41,6 +46,9 @@ import { auth } from '@/lib/firebase';
 import { EditableText } from './editable-text';
 import { EditableStat } from './editable-stat';
 import { EditablePairedStat } from './editable-paired-stat';
+import { Label } from '../ui/label';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
 
 interface StudentCardProps {
   student: Student;
