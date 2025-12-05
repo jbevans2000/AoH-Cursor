@@ -49,6 +49,7 @@ import { EditablePairedStat } from './editable-paired-stat';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
+import { Switch } from '@/components/ui/switch';
 
 interface StudentCardProps {
   student: Student;
