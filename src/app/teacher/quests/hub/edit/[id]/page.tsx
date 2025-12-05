@@ -7,7 +7,7 @@ import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ArrowLeft, Loader2, Save, Upload, X, Library, Star, Coins } from 'lucide-react';
-import { doc, getDoc, updateDoc, collection, getDocs } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, collection, getDocs, onSnapshot } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useToast } from '@/hooks/use-toast';
@@ -22,8 +22,7 @@ import { cn } from '@/lib/utils';
 import { MapGallery } from '@/components/teacher/map-gallery';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
-
-const defaultWorldMap = "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
+import { useGuild } from '@/context/GuildContext';
 
 const ImageUploader = ({ label, imageUrl, onUploadSuccess, teacherUid, storagePath, onGalleryOpen }: {
   label: string;
@@ -104,19 +103,32 @@ export default function EditQuestHubPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [teacher, setTeacher] = useState<User | null>(null);
-    const [teacherWorldMapUrl, setTeacherWorldMapUrl] = useState(defaultWorldMap);
+    const [teacherData, setTeacherData] = useState<{ worldMapUrl?: string }>({});
     const [isGalleryOpen, setIsGalleryOpen] = useState(false);
     
-    // Hub and company state
     const [hub, setHub] = useState<Partial<QuestHub> | null>(null);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [assignedCompanyIds, setAssignedCompanyIds] = useState<string[]>([]);
     const [isVisibleToAll, setIsVisibleToAll] = useState(true);
 
+    const { activeGuild } = useGuild();
+    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
+
+    const worldMapUrl = useMemo(() => {
+        return activeGuild?.worldMapUrl || teacherData.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
+    }, [activeGuild, teacherData]);
+    
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, user => {
+        const unsubscribe = onAuthStateChanged(auth, async user => {
             if (user) {
                 setTeacher(user);
+                const teacherDocRef = doc(db, 'teachers', user.uid);
+                const teacherDocSnap = await getDoc(teacherDocRef);
+                if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
+                    setMainTeacherUid(teacherDocSnap.data().mainTeacherUid);
+                } else {
+                    setMainTeacherUid(user.uid);
+                }
             } else {
                 router.push('/teacher/login');
             }
@@ -124,20 +136,17 @@ export default function EditQuestHubPage() {
         return () => unsubscribe();
     }, [router]);
 
-    // Fetch Hub data, companies and teacher's world map
     useEffect(() => {
-        if (!hubId || !teacher) return;
+        if (!hubId || !mainTeacherUid) return;
         const fetchData = async () => {
             setIsLoading(true);
             try {
-                // Fetch Hub
-                const hubRef = doc(db, 'teachers', teacher.uid, 'questHubs', hubId);
+                const hubRef = doc(db, 'teachers', mainTeacherUid, 'questHubs', hubId);
                 const hubSnap = await getDoc(hubRef);
 
                 if (hubSnap.exists()) {
                     const hubData = { id: hubSnap.id, ...hubSnap.data() } as QuestHub;
                     setHub(hubData);
-                    // Initialize visibility state from fetched data
                     setAssignedCompanyIds(hubData.assignedCompanyIds || []);
                     setIsVisibleToAll(hubData.isVisibleToAll ?? true);
                 } else {
@@ -145,19 +154,19 @@ export default function EditQuestHubPage() {
                     router.push('/teacher/quests');
                 }
 
-                // Fetch Companies
-                const companiesQuery = collection(db, 'teachers', teacher.uid, 'companies');
-                const companiesSnapshot = await getDocs(companiesQuery);
-                setCompanies(companiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
+                const companiesQuery = collection(db, 'teachers', mainTeacherUid, 'companies');
+                const unsubCompanies = onSnapshot(companiesQuery, (snapshot) => {
+                    setCompanies(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
+                });
 
+                const teacherRef = doc(db, 'teachers', mainTeacherUid);
+                const unsubTeacher = onSnapshot(teacherRef, (teacherSnap) => {
+                     if (teacherSnap.exists()) {
+                        setTeacherData(teacherSnap.data() as { worldMapUrl?: string });
+                    }
+                });
 
-                // Fetch Teacher World Map
-                const teacherRef = doc(db, 'teachers', teacher.uid);
-                const teacherSnap = await getDoc(teacherRef);
-                if (teacherSnap.exists() && teacherSnap.data().worldMapUrl) {
-                    setTeacherWorldMapUrl(teacherSnap.data().worldMapUrl);
-                }
-
+                return () => { unsubCompanies(); unsubTeacher(); };
             } catch (error) {
                 console.error("Error fetching data:", error);
                 toast({ variant: 'destructive', title: 'Error', description: 'Failed to load hub data.' });
@@ -166,7 +175,7 @@ export default function EditQuestHubPage() {
             }
         }
         fetchData();
-    }, [hubId, router, toast, teacher]);
+    }, [hubId, router, toast, mainTeacherUid]);
 
     const handleFieldChange = (field: keyof QuestHub, value: any) => {
         setHub(prev => prev ? ({ ...prev, [field]: value }) : null);
@@ -198,13 +207,13 @@ export default function EditQuestHubPage() {
     };
 
     const handleSaveChanges = async () => {
-        if (!hub?.name || hub?.hubOrder === undefined || !teacher || !hub.id) {
+        if (!hub?.name || hub?.hubOrder === undefined || !mainTeacherUid || !hub.id) {
             toast({ variant: 'destructive', title: 'Validation Error', description: 'Hub name and order are required.' });
             return;
         }
         setIsSaving(true);
         try {
-            const hubRef = doc(db, 'teachers', teacher.uid, 'questHubs', hub.id);
+            const hubRef = doc(db, 'teachers', mainTeacherUid, 'questHubs', hub.id);
             const dataToSave: Partial<QuestHub> = {
                 name: hub.name,
                 hubOrder: hub.hubType === 'sidequest' ? 0 : hub.hubOrder,
@@ -247,14 +256,15 @@ export default function EditQuestHubPage() {
         <>
             <MapGallery isOpen={isGalleryOpen} onOpenChange={setIsGalleryOpen} onMapSelect={(url) => handleFieldChange('worldMapUrl', url)} />
             <div className="relative flex min-h-screen w-full flex-col">
-                {teacherWorldMapUrl && (
+                {worldMapUrl && (
                     <div 
                       className="absolute inset-0 -z-10"
                       style={{
-                          backgroundImage: `url('${teacherWorldMapUrl}')`,
+                          backgroundImage: `url('${worldMapUrl}')`,
                           backgroundSize: 'cover',
                           backgroundPosition: 'center',
                           opacity: 0.5,
+                          backgroundAttachment: 'fixed',
                       }}
                     />
                 )}
@@ -302,7 +312,7 @@ export default function EditQuestHubPage() {
                                         onMouseDown={(e) => handleMapDrag(e)}
                                     >
                                         <Image
-                                            src={teacherWorldMapUrl}
+                                            src={worldMapUrl}
                                             alt="World Map for Placement"
                                             fill
                                             className="object-contain"

@@ -44,6 +44,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import type { Editor as TinyMCEEditor } from 'tinymce';
+import { useGuild } from '@/context/GuildContext';
 
 
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
@@ -144,7 +145,6 @@ export default function EditQuestPage() {
   const [chapter, setChapter] = useState<Partial<Chapter> | null>(null);
   const [selectedHubId, setSelectedHubId] = useState('');
   const [chapterCoordinates, setChapterCoordinates] = useState({ x: 50, y: 50 });
-  const [worldMapUrl, setWorldMapUrl] = useState('');
 
   // New Lesson Part State
   const [currentLessonPartIndex, setCurrentLessonPartIndex] = useState(0);
@@ -153,11 +153,26 @@ export default function EditQuestPage() {
   const [uploadingQuestionImage, setUploadingQuestionImage] = useState<string | number | null>(null);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
 
+  const { activeGuild } = useGuild();
+  const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
+  const [teacherData, setTeacherData] = useState<{ worldMapUrl?: string }>({});
+
+  const worldMapUrl = useMemo(() => {
+    return activeGuild?.worldMapUrl || teacherData.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
+  }, [activeGuild, teacherData]);
+
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, user => {
+    const unsubscribe = onAuthStateChanged(auth, async user => {
         if (user) {
             setTeacher(user);
+            const teacherDocRef = doc(db, 'teachers', user.uid);
+            const teacherDocSnap = await getDoc(teacherDocRef);
+            if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
+                setMainTeacherUid(teacherDocSnap.data().mainTeacherUid);
+            } else {
+                setMainTeacherUid(user.uid);
+            }
         } else {
             router.push('/teacher/login');
         }
@@ -165,37 +180,37 @@ export default function EditQuestPage() {
     return () => unsubscribe();
   }, [router]);
 
-  // Fetch all hubs for the dropdown and teacher's world map
+  // Fetch all hubs for the dropdown
   useEffect(() => {
-    if (!teacher) return;
-    const fetchHubsAndMap = async () => {
+    if (!mainTeacherUid) return;
+    const fetchHubs = async () => {
         try {
-            const hubsQuery = query(collection(db, 'teachers', teacher.uid, 'questHubs'), orderBy('hubOrder'));
+            const hubsQuery = query(collection(db, 'teachers', mainTeacherUid, 'questHubs'), orderBy('hubOrder'));
             const hubsSnapshot = await getDocs(hubsQuery);
             const hubsData = hubsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuestHub));
             setHubs(hubsData);
 
-            const teacherRef = doc(db, 'teachers', teacher.uid);
+            const teacherRef = doc(db, 'teachers', mainTeacherUid);
             const teacherSnap = await getDoc(teacherRef);
-            if (teacherSnap.exists() && teacherSnap.data().worldMapUrl) {
-                setWorldMapUrl(teacherSnap.data().worldMapUrl);
+            if (teacherSnap.exists()) {
+                setTeacherData(teacherSnap.data() as { worldMapUrl?: string });
             }
 
         } catch (error) {
-            console.error("Error fetching hubs/map: ", error);
+            console.error("Error fetching hubs: ", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch quest hubs.' });
         }
     };
-    fetchHubsAndMap();
-  }, [teacher, toast]);
+    fetchHubs();
+  }, [mainTeacherUid, toast]);
   
   // Fetch the specific chapter data to edit
   useEffect(() => {
-    if (!chapterId || !teacher) return;
+    if (!chapterId || !mainTeacherUid) return;
     const fetchChapter = async () => {
         setIsLoading(true);
         try {
-            const chapterRef = doc(db, 'teachers', teacher.uid, 'chapters', chapterId);
+            const chapterRef = doc(db, 'teachers', mainTeacherUid, 'chapters', chapterId);
             const chapterSnap = await getDoc(chapterRef);
 
             if (chapterSnap.exists()) {
@@ -230,23 +245,23 @@ export default function EditQuestPage() {
         }
     }
     fetchChapter();
-  }, [chapterId, router, toast, teacher]);
+  }, [chapterId, router, toast, mainTeacherUid]);
   
    // Fetch chapters for the currently selected hub
   useEffect(() => {
-    if (!selectedHubId || !teacher) {
+    if (!selectedHubId || !mainTeacherUid) {
         setChaptersInHub([]);
         return;
     }
     const fetchChaptersForHub = async () => {
-        const q = query(collection(db, 'teachers', teacher.uid, 'chapters'), where('hubId', '==', selectedHubId));
+        const q = query(collection(db, 'teachers', mainTeacherUid, 'chapters'), where('hubId', '==', selectedHubId));
         const snapshot = await getDocs(q);
         const chaptersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chapter));
         chaptersData.sort((a, b) => a.chapterNumber - b.chapterNumber); // Sort client-side
         setChaptersInHub(chaptersData);
     };
     fetchChaptersForHub();
-  }, [selectedHubId, teacher]);
+  }, [selectedHubId, mainTeacherUid]);
 
     useEffect(() => {
         if (storyContentEditorRef.current && chapter?.storyContent !== storyContentEditorRef.current.getContent()) {
@@ -390,12 +405,12 @@ export default function EditQuestPage() {
     };
 
     const handleQuestionImageUpload = async (questionId: string | number, file: File) => {
-        if (!teacher) return;
+        if (!mainTeacherUid) return;
         setUploadingQuestionImage(questionId);
         try {
             const storage = getStorage(app);
             const imageId = uuidv4();
-            const storageRef = ref(storage, `quest-question-images/${teacher.uid}/${imageId}`);
+            const storageRef = ref(storage, `quest-question-images/${mainTeacherUid}/${imageId}`);
             await uploadBytes(storageRef, file);
             const downloadUrl = await getDownloadURL(storageRef);
             handleQuizQuestionChange(String(questionId), 'imageUrl', downloadUrl);
@@ -497,7 +512,7 @@ export default function EditQuestPage() {
   }
   
   const handleSaveChanges = async () => {
-    if (!validateInputs() || !chapter || !teacher) return;
+    if (!validateInputs() || !chapter || !mainTeacherUid) return;
     setIsSaving(true);
     
     const chapterToSave: any = { ...chapter, hubId: selectedHubId, coordinates: chapterCoordinates };
@@ -512,7 +527,7 @@ export default function EditQuestPage() {
     }
 
     try {
-        const chapterRef = doc(db, 'teachers', teacher.uid, 'chapters', chapterId);
+        const chapterRef = doc(db, 'teachers', mainTeacherUid, 'chapters', chapterId);
         await setDoc(chapterRef, chapterToSave, { merge: true });
         
         toast({
@@ -702,7 +717,8 @@ export default function EditQuestPage() {
                               <div className="pt-4 space-y-2">
                                   <Label>Position Chapter on Hub Map</Label>
                                   <div 
-                                      className="relative aspect-[2048/1152] rounded-lg overflow-hidden bg-muted/50 border"
+                                      className="relative aspect-[2048/1152] rounded-lg overflow-hidden bg-muted/50 border cursor-grab"
+                                      onMouseDown={(e) => handleMapDrag(e, 'chapter')}
                                   >
                                       <Image
                                           src={hubMapUrl}
@@ -732,7 +748,7 @@ export default function EditQuestPage() {
                                           )
                                       })}
                                       <div
-                                          className="absolute -translate-x-1/2 -translate-y-1/2 cursor-grab"
+                                          className="absolute -translate-x-1/2 -translate-y-1/2 cursor-grabbing"
                                           style={{
                                               left: `${chapterCoordinates.x}%`,
                                               top: `${chapterCoordinates.y}%`,
@@ -925,7 +941,8 @@ export default function EditQuestPage() {
                       </TabsContent>
                       </Tabs>
                   </div>
-                
+                )}
+
                 <div className="flex justify-between items-center pt-4 border-t">
                   {prevChapter ? (
                   <Button variant="outline" size="lg" onClick={() => router.push(`/teacher/quests/edit/${prevChapter.id}`)}>
@@ -958,4 +975,12 @@ export default function EditQuestPage() {
       </div>
     </>
   );
+}
+
+export default function EditQuestPage() {
+    return (
+        <Suspense fallback={<div className="flex min-h-screen w-full flex-col bg-muted/40"><TeacherHeader /><main className="flex-1 p-4 md:p-6 lg:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></main></div>}>
+            <EditQuestPage />
+        </Suspense>
+    )
 }

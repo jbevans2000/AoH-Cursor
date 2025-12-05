@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, Suspense, useMemo, useRef } from 'react';
@@ -122,7 +121,7 @@ function NewQuestForm() {
   const [isLoading, setIsLoading] = useState(true);
   const defaultWorldMap = "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
   const [teacher, setTeacher] = useState<User | null>(null);
-  const [teacherWorldMapUrl, setTeacherWorldMapUrl] = useState(defaultWorldMap);
+  const [teacherData, setTeacherData] = useState<{sagas?: string[], worldMapUrl?: string}>({});
   const [isHubOnlyMode, setIsHubOnlyMode] = useState(false);
 
   // Editor Refs
@@ -184,11 +183,23 @@ function NewQuestForm() {
   const [uploadingQuestionImage, setUploadingQuestionImage] = useState<string | number | null>(null);
   
   const { activeGuild } = useGuild();
+  const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
+
+  const worldMapUrl = useMemo(() => {
+    return activeGuild?.worldMapUrl || teacherData?.worldMapUrl || defaultWorldMap;
+  }, [activeGuild, teacherData]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, user => {
+    const unsubscribe = onAuthStateChanged(auth, async user => {
         if (user) {
             setTeacher(user);
+            const teacherDocRef = doc(db, 'teachers', user.uid);
+            const teacherDocSnap = await getDoc(teacherDocRef);
+            if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
+                setMainTeacherUid(teacherDocSnap.data().mainTeacherUid);
+            } else {
+                setMainTeacherUid(user.uid);
+            }
         } else {
             router.push('/teacher/login');
         }
@@ -197,29 +208,28 @@ function NewQuestForm() {
   }, [router]);
 
   useEffect(() => {
-    if (!teacher) return;
+    if (!mainTeacherUid) return;
     setIsHubOnlyMode(searchParams.get('hubOnly') === 'true');
     const fetchInitialData = async () => {
         setIsLoading(true);
         try {
             // Fetch Hubs
-            const hubsQuery = query(collection(db, 'teachers', teacher.uid, 'questHubs'), orderBy('hubOrder'));
+            const hubsQuery = query(collection(db, 'teachers', mainTeacherUid, 'questHubs'), orderBy('hubOrder'));
             const hubsSnapshot = await getDocs(hubsQuery);
             const hubsData = hubsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuestHub));
             setHubs(hubsData);
             setNewHubOrder(hubsData.length + 1);
             
             // Fetch Companies
-            const companiesQuery = collection(db, 'teachers', teacher.uid, 'companies');
+            const companiesQuery = collection(db, 'teachers', mainTeacherUid, 'companies');
             const companiesSnapshot = await getDocs(companiesQuery);
             setCompanies(companiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
 
-
             // Fetch Teacher's custom world map
-            const teacherRef = doc(db, 'teachers', teacher.uid);
+            const teacherRef = doc(db, 'teachers', mainTeacherUid);
             const teacherSnap = await getDoc(teacherRef);
-            if (teacherSnap.exists() && teacherSnap.data().worldMapUrl) {
-                setTeacherWorldMapUrl(teacherSnap.data().worldMapUrl);
+            if (teacherSnap.exists()) {
+                setTeacherData(teacherSnap.data() as { sagas?: string[], worldMapUrl?: string });
             }
             
             const preselectedHubId = searchParams.get('hubId');
@@ -234,15 +244,15 @@ function NewQuestForm() {
         }
     };
     fetchInitialData();
-  }, [teacher, toast, searchParams]);
+  }, [mainTeacherUid, toast, searchParams]);
 
   useEffect(() => {
-    if (!selectedHubId || selectedHubId === 'new' || !teacher) {
+    if (!selectedHubId || selectedHubId === 'new' || !mainTeacherUid) {
       setChaptersInHub([]);
       return;
     }
     const fetchChaptersForHub = async () => {
-        const q = query(collection(db, 'teachers', teacher.uid, 'chapters'), where('hubId', '==', selectedHubId));
+        const q = query(collection(db, 'teachers', mainTeacherUid, 'chapters'), where('hubId', '==', selectedHubId));
         const snapshot = await getDocs(q);
         const chaptersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chapter));
         chaptersData.sort((a, b) => a.chapterNumber - b.chapterNumber); // Sort client-side
@@ -250,7 +260,7 @@ function NewQuestForm() {
         setChapterNumber(chaptersData.length + 1);
     };
     fetchChaptersForHub();
-  }, [selectedHubId, teacher]);
+  }, [selectedHubId, mainTeacherUid]);
 
   useEffect(() => {
     if (storyContentEditorRef.current && storyContent !== storyContentEditorRef.current.getContent()) {
@@ -377,12 +387,12 @@ function NewQuestForm() {
     };
 
     const handleQuestionImageUpload = async (questionId: string | number, file: File) => {
-        if (!teacher) return;
+        if (!mainTeacherUid) return;
         setUploadingQuestionImage(questionId);
         try {
             const storage = getStorage(app);
             const imageId = uuidv4();
-            const storageRef = ref(storage, `quest-question-images/${teacher.uid}/${imageId}`);
+            const storageRef = ref(storage, `quest-question-images/${mainTeacherUid}/${imageId}`);
             await uploadBytes(storageRef, file);
             const downloadUrl = await getDownloadURL(storageRef);
             handleQuizQuestionChange(String(questionId), 'imageUrl', downloadUrl);
@@ -496,14 +506,14 @@ function NewQuestForm() {
   }
 
   const handleSaveQuest = async () => {
-    if (!validateInputs() || !teacher || !activeGuild) return;
+    if (!validateInputs() || !mainTeacherUid || !activeGuild) return;
     setIsSaving(true);
     
     try {
         let finalHubId = selectedHubId;
 
         if (selectedHubId === 'new' || isHubOnlyMode) {
-            const newHubRef = doc(collection(db, 'teachers', teacher.uid, 'questHubs'));
+            const newHubRef = doc(collection(db, 'teachers', mainTeacherUid, 'questHubs'));
             await setDoc(newHubRef, {
                 name: newHubName,
                 worldMapUrl: newHubMapUrl,
@@ -559,7 +569,7 @@ function NewQuestForm() {
             };
         }
 
-        await addDoc(collection(db, 'teachers', teacher.uid, 'chapters'), chapterData);
+        await addDoc(collection(db, 'teachers', mainTeacherUid, 'chapters'), chapterData);
         
         toast({
             title: 'Quest Created!',
@@ -619,11 +629,11 @@ function NewQuestForm() {
     <>
       <MapGallery isOpen={isGalleryOpen} onOpenChange={setIsGalleryOpen} onMapSelect={setNewHubMapUrl} />
        <div className="relative flex min-h-screen w-full flex-col">
-        {teacherWorldMapUrl && (
+        {worldMapUrl && (
             <div 
               className="absolute inset-0 -z-10"
               style={{
-                  backgroundImage: `url('${teacherWorldMapUrl}')`,
+                  backgroundImage: `url('${worldMapUrl}')`,
                   backgroundSize: 'cover',
                   backgroundPosition: 'center',
                   opacity: 0.5,
@@ -656,7 +666,7 @@ function NewQuestForm() {
                   </h3>
                   <p className="text-muted-foreground mb-4">A Hub is a location on the world map that contains multiple chapters, like a city or region.</p>
                   
-                  {isLoading || !teacher ? (
+                  {isLoading || !mainTeacherUid ? (
                       <Skeleton className="h-10 w-full" />
                   ) : (
                       <div className="space-y-4">
@@ -716,14 +726,14 @@ function NewQuestForm() {
                                           />
                                           {newHubType === 'sidequest' && <p className="text-xs text-muted-foreground">Order is not applicable for Side Quest hubs.</p>}
                                   </div>
-                                  <ImageUploader label="Hub's Regional Map" imageUrl={newHubMapUrl} onUploadSuccess={setNewHubMapUrl} teacherUid={teacher.uid} storagePath="hub-maps" onGalleryOpen={() => setIsGalleryOpen(true)} />
+                                  <ImageUploader label="Hub's Regional Map" onUploadSuccess={setNewHubMapUrl} teacherUid={mainTeacherUid} storagePath="hub-maps" onGalleryOpen={() => setIsGalleryOpen(true)} />
                                   <Label>Position New Hub on World Map</Label>
                                   <div 
                                       className="relative aspect-[2048/1536] rounded-lg overflow-hidden bg-muted/50 border cursor-grab"
                                       onMouseDown={(e) => handleMapDrag(e, 'hub')}
                                   >
                                       <Image
-                                          src={teacherWorldMapUrl}
+                                          src={worldMapUrl}
                                           alt="World Map for Placement"
                                           fill
                                           className="object-contain"
@@ -798,7 +808,7 @@ function NewQuestForm() {
                   )}
                 </div>
                 
-                {teacher && !isHubOnlyMode && (
+                {mainTeacherUid && !isHubOnlyMode && (
                   <div className="space-y-6 p-6 border rounded-lg">
                       <div className="flex justify-between items-center">
                           <h3 className="text-xl font-semibold">Phase 2: Chapter Content</h3>
@@ -846,17 +856,17 @@ function NewQuestForm() {
                             <Switch id="chapter-active" checked={isChapterActive} onCheckedChange={setIsChapterActive} />
                             <Label htmlFor="chapter-active">{isChapterActive ? "Chapter is Active" : "Chapter is Deactivated"}</Label>
                            </div>
-                          <ImageUploader label="Main Story Image" onUploadSuccess={handleMainImageUploadSuccess} teacherUid={teacher.uid} storagePath="quest-images" />
+                          <ImageUploader label="Main Story Image" onUploadSuccess={handleMainImageUploadSuccess} teacherUid={mainTeacherUid} storagePath="quest-images" />
                           <div className="space-y-2">
                               <Label htmlFor="story-content">Story Content</Label>
                               <RichTextEditor ref={storyContentEditorRef} value={storyContent} onChange={setStoryContent} />
                           </div>
-                          <ImageUploader label="Decorative Image 1" onUploadSuccess={handleDecorativeImage1UploadSuccess} teacherUid={teacher.uid} storagePath="quest-images" />
+                          <ImageUploader label="Decorative Image 1" onUploadSuccess={handleDecorativeImage1UploadSuccess} teacherUid={mainTeacherUid} storagePath="quest-images" />
                           <div className="space-y-2">
                               <Label htmlFor="story-additional-content">Additional Story Content</Label>
                                <RichTextEditor ref={storyAdditionalContentEditorRef} value={storyAdditionalContent} onChange={setStoryAdditionalContent} />
                           </div>
-                          <ImageUploader label="Decorative Image 2" onUploadSuccess={handleDecorativeImage2UploadSuccess} teacherUid={teacher.uid} storagePath="quest-images" />
+                          <ImageUploader label="Decorative Image 2" onUploadSuccess={handleDecorativeImage2UploadSuccess} teacherUid={mainTeacherUid} storagePath="quest-images" />
                           <div className="space-y-2">
                               <Label htmlFor="video-url">YouTube Video URL</Label>
                               <Input id="video-url" placeholder="https://youtube.com/watch?v=..." value={videoUrl} onChange={e => setVideoUrl(e.target.value)} disabled={isSaving} />
