@@ -109,14 +109,20 @@ export function ChallengeDialog({ isOpen, onOpenChange, student }: ChallengeDial
   
   const availableStudents = useMemo(() => {
     if (!duelSettings?.isDuelsEnabled) return [];
+    
+    // Key change: filter by guildId
+    const studentGuildId = student.guildId || 'primary';
+    
     return allStudents.filter(s => {
+        const opponentGuildId = s.guildId || 'primary';
         return s.uid !== student.uid &&
+               opponentGuildId === studentGuildId &&
                (s.inDuel === undefined || s.inDuel === false) &&
                !s.isArchived &&
                !s.isHidden &&
                onlineUids.includes(s.uid);
     });
-  }, [allStudents, onlineUids, student.uid, duelSettings]);
+  }, [allStudents, onlineUids, student.uid, student.guildId, duelSettings]);
 
   const handleChallengeClick = (opponent: Student) => {
       if (!duelSettings) return;
