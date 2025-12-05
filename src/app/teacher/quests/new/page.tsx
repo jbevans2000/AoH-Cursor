@@ -7,7 +7,7 @@ import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, PlusCircle, Trash2, Eye, GitBranch, Loader2, Save, Sparkles, Image as ImageIcon, Upload, X, Music, Library, BookCopy, ArrowRight, Star, Coins } from 'lucide-react';
-import { doc, setDoc, addDoc, collection, getDocs, serverTimestamp, query, orderBy, where, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, addDoc, collection, getDocs, serverTimestamp, query, orderBy, where, updateDoc, getDoc } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useToast } from '@/hooks/use-toast';
@@ -452,7 +452,7 @@ function NewQuestForm() {
             toast({ variant: 'destructive', title: 'Missing Info', description: 'Please enter the number of questions to generate.' });
             return;
         }
-        const lessonText = lessonParts.map(part => part.content).join('\n\n');
+        const lessonText = lessonParts.map(part => part.content).join('\\n\\n');
         if (!lessonText.trim()) {
              toast({ variant: 'destructive', title: 'No Content', description: 'There is no lesson content to generate questions from.' });
             return;
@@ -989,17 +989,35 @@ function NewQuestForm() {
                             <h3 className="text-xl font-semibold">Quiz Editor</h3>
                             <div className="p-4 border rounded-md space-y-4">
                                <div className="flex items-center space-x-2">
-                                    <Switch id="require-passing" checked={requirePassing} onCheckedChange={setRequirePassing} disabled={!hasQuizQuestions}/>
+                                    <Switch 
+                                        id="require-passing" 
+                                        checked={requirePassing} 
+                                        onCheckedChange={setRequirePassing}
+                                        disabled={!hasQuizQuestions}
+                                    />
                                     <Label htmlFor="require-passing" className={cn(!hasQuizQuestions && "text-muted-foreground")}>Require Minimum Score to Advance</Label>
                                 </div>
                                 {requirePassing && (
                                     <div className="space-y-2 animate-in fade-in-50">
                                         <Label htmlFor="passing-score" className={cn(!hasQuizQuestions && "text-muted-foreground")}>Passing Score (%)</Label>
-                                        <Input id="passing-score" type="number" min="0" max="100" value={passingScore} onChange={(e) => setPassingScore(Number(e.target.value))} disabled={!hasQuizQuestions}/>
+                                        <Input 
+                                            id="passing-score" 
+                                            type="number" 
+                                            min="0" 
+                                            max="100" 
+                                            value={passingScore} 
+                                            onChange={(e) => setPassingScore(Number(e.target.value))} 
+                                            disabled={!hasQuizQuestions}
+                                        />
                                     </div>
                                 )}
                                 <div className="flex items-center space-x-2">
-                                    <Switch id="include-in-training" checked={includeInDailyTraining} onCheckedChange={setIncludeInDailyTraining} disabled={!hasQuizQuestions}/>
+                                    <Switch 
+                                        id="include-in-training" 
+                                        checked={includeInDailyTraining}
+                                        onCheckedChange={setIncludeInDailyTraining}
+                                        disabled={!hasQuizQuestions}
+                                    />
                                     <Label htmlFor="include-in-training" className={cn(!hasQuizQuestions && "text-muted-foreground")}>Include Quiz in Daily Training Pool</Label>
                                 </div>
                             </div>
@@ -1101,3 +1119,5 @@ export default function NewQuestPage() {
         </Suspense>
     )
 }
+
+    
