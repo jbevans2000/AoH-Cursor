@@ -29,6 +29,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { deleteMission } from '@/ai/flows/manage-missions';
+import { useGuild } from '@/context/GuildContext';
 
 interface Submission {
     id: string;
@@ -43,15 +44,23 @@ export default function StudentMissionsPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
-    const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [missions, setMissions] = useState<Mission[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isDeleting, setIsDeleting] = useState<string | null>(null);
+    const { activeGuild } = useGuild();
+    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, user => {
+        const unsubscribe = onAuthStateChanged(auth, async (user) => {
             if (user) {
                 setUser(user);
+                 const teacherDocRef = doc(db, 'teachers', user.uid);
+                const teacherDocSnap = await getDoc(teacherDocRef);
+                if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
+                    setMainTeacherUid(teacherDocSnap.data().mainTeacherUid);
+                } else {
+                    setMainTeacherUid(user.uid);
+                }
             } else {
                 router.push('/teacher/login');
             }
@@ -59,50 +68,34 @@ export default function StudentMissionsPage() {
         return () => unsubscribe();
     }, [router]);
     
-     useEffect(() => {
-        if (!user) return;
-        
-        let isMounted = true;
-        const determineTeacherUid = async () => {
-            const teacherDocRef = doc(db, 'teachers', user.uid);
-            const teacherDocSnap = await getDoc(teacherDocRef);
-            if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
-                if (isMounted) setTeacherUid(teacherDocSnap.data().mainTeacherUid);
-            } else {
-                if (isMounted) setTeacherUid(user.uid);
-            }
-        };
-
-        determineTeacherUid();
-        
-        return () => { isMounted = false };
-    }, [user]);
-
     useEffect(() => {
-        if (!teacherUid) return;
+        if (!mainTeacherUid || !activeGuild) return;
 
         setIsLoading(true);
-        const missionsRef = collection(db, 'teachers', teacherUid, 'missions');
-        const q = query(missionsRef, orderBy('createdAt', 'desc'));
+        const missionsRef = collection(db, 'teachers', mainTeacherUid, 'missions');
+        const q = query(missionsRef, 
+            where('guildId', '==', activeGuild.id), 
+            orderBy('createdAt', 'desc')
+        );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
             setMissions(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mission)));
             setIsLoading(false);
         }, (error) => {
             console.error("Error fetching missions: ", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not load your missions.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not load your missions for this guild.' });
             setIsLoading(false);
         });
 
         return () => unsubscribe();
 
-    }, [teacherUid, toast]);
+    }, [mainTeacherUid, activeGuild, toast]);
     
     const handleDeleteMission = async (missionId: string) => {
-        if (!teacherUid) return;
+        if (!mainTeacherUid) return;
         setIsDeleting(missionId);
         try {
-            const result = await deleteMission(teacherUid, missionId);
+            const result = await deleteMission(mainTeacherUid, missionId);
             if (result.success) {
                 toast({ title: 'Mission Deleted', description: 'The mission has been permanently removed.' });
             } else {
@@ -135,7 +128,7 @@ export default function StudentMissionsPage() {
 
                     <Card className="bg-card/80 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><BookOpen /> Special Missions</CardTitle>
+                            <CardTitle className="flex items-center gap-2"><BookOpen /> Special Missions for {activeGuild?.name}</CardTitle>
                             <CardDescription>Manage your custom assignments. Students will see assigned missions on their dashboard.</CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -146,7 +139,7 @@ export default function StudentMissionsPage() {
                                 </div>
                             ) : missions.length === 0 ? (
                                 <div className="text-center py-12">
-                                    <p className="text-muted-foreground">You haven't created any special missions yet.</p>
+                                    <p className="text-muted-foreground">You haven't created any special missions for this guild yet.</p>
                                     <Button onClick={() => router.push('/teacher/missions/new')} className="mt-4">Create Your First Mission</Button>
                                 </div>
                             ) : (

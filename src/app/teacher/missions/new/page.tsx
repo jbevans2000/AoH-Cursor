@@ -30,6 +30,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import type { Editor as TinyMCEEditor } from 'tinymce';
 import { v4 as uuidv4 } from 'uuid';
+import { useGuild } from '@/context/GuildContext';
 
 export default function NewMissionPage() {
     const router = useRouter();
@@ -48,6 +49,8 @@ export default function NewMissionPage() {
     // New state for image upload
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [isUploading, setIsUploading] = useState(false);
+    
+    const { activeGuild } = useGuild();
 
 
     useEffect(() => {
@@ -85,7 +88,7 @@ export default function NewMissionPage() {
     };
     
     const handleSave = async () => {
-        if (!teacher) return;
+        if (!teacher || !activeGuild) return;
         if (!title.trim() || !content.trim()) {
             toast({ variant: 'destructive', title: 'Missing Content', description: 'Please provide a title and content for the mission.' });
             return;
@@ -100,6 +103,7 @@ export default function NewMissionPage() {
                 defaultXpReward: Number(defaultXp) || 0,
                 defaultGoldReward: Number(defaultGold) || 0,
                 openInNewTab,
+                guildId: activeGuild.id,
             });
 
             if (result.success && result.id) {

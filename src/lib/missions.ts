@@ -1,4 +1,5 @@
 
+
 export interface Mission {
     id: string;
     title: string;
@@ -8,4 +9,5 @@ export interface Mission {
     defaultXpReward?: number;
     defaultGoldReward?: number;
     openInNewTab?: boolean; // New field
+    guildId?: string; // New field
 }
