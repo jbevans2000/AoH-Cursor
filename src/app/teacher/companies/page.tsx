@@ -21,6 +21,7 @@ import { ArrowLeft, PlusCircle, Edit, Trash2, Loader2, Upload, Users, Briefcase,
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { useGuild } from '@/context/GuildContext';
 
 const companyColors = [
     'hsl(0, 72%, 51%)',   // Red
@@ -165,6 +166,7 @@ export default function CompaniesPage() {
     // State for new functions
     const [isClearing, setIsClearing] = useState(false);
     const [isDistributing, setIsDistributing] = useState(false);
+    const { activeGuild } = useGuild();
 
 
     useEffect(() => {
@@ -203,7 +205,8 @@ export default function CompaniesPage() {
             setIsLoading(false);
         });
 
-        const unsubCompanies = onSnapshot(collection(db, 'teachers', teacherUid, 'companies'), (snapshot) => {
+        const companiesQuery = query(collection(db, 'teachers', teacherUid, 'companies'));
+        const unsubCompanies = onSnapshot(companiesQuery, (snapshot) => {
             setCompanies(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
         });
 
@@ -212,6 +215,25 @@ export default function CompaniesPage() {
             unsubCompanies();
         };
     }, [teacherUid]);
+    
+    const activeStudents = useMemo(() => {
+        if (!activeGuild) return [];
+        if (activeGuild.isPrimary) {
+            const secondaryGuildIds = (useContext(GuildContext).guilds || []).filter(g => !g.isPrimary).map(g => g.id);
+            return students.filter(s => !s.guildId || !secondaryGuildIds.includes(s.guildId));
+        }
+        return students.filter(s => s.guildId === activeGuild.id);
+    }, [students, activeGuild]);
+
+    const activeCompanies = useMemo(() => {
+        if (!activeGuild) return [];
+        if (activeGuild.isPrimary) {
+            const secondaryGuildIds = (useContext(GuildContext).guilds || []).filter(g => !g.isPrimary).map(g => g.id);
+            return companies.filter(c => !c.guildId || !secondaryGuildIds.includes(c.guildId));
+        }
+        return companies.filter(c => c.guildId === activeGuild.id);
+    }, [companies, activeGuild]);
+
 
     const openNewCompanyDialog = () => {
         setEditingCompany(null);
@@ -270,7 +292,7 @@ export default function CompaniesPage() {
     };
     
     const handleSaveCompany = async () => {
-        if (!teacherUid || !companyName.trim()) {
+        if (!teacherUid || !companyName.trim() || !activeGuild) {
             toast({ variant: 'destructive', title: 'Error', description: 'Company name cannot be empty.' });
             return;
         }
@@ -313,15 +335,21 @@ export default function CompaniesPage() {
     }
     
     const saveCompanyData = async (logoUrl: string, backgroundUrl: string, color: string) => {
-        if (!teacherUid) return;
+        if (!teacherUid || !activeGuild) return;
         try {
-            const companyData = { name: companyName, logoUrl, backgroundUrl, color };
+            const companyData: Partial<Company> = { 
+                name: companyName, 
+                logoUrl, 
+                backgroundUrl, 
+                color,
+                guildId: activeGuild.id,
+            };
             if (editingCompany) {
                 const companyRef = doc(db, 'teachers', teacherUid, 'companies', editingCompany.id);
                 await updateDoc(companyRef, companyData);
                 toast({ title: 'Company Updated', description: 'The company details have been saved.' });
             } else {
-                await addDoc(collection(db, 'teachers', teacherUid, 'companies'), {
+                 await addDoc(collection(db, 'teachers', teacherUid, 'companies'), {
                     ...companyData,
                     createdAt: serverTimestamp(),
                 });
@@ -343,14 +371,14 @@ export default function CompaniesPage() {
         setIsClearing(true);
         try {
             const batch = writeBatch(db);
-            students.forEach(student => {
+            activeStudents.forEach(student => {
                 if (student.companyId) {
                     const studentRef = doc(db, 'teachers', teacherUid, 'students', student.uid);
                     batch.update(studentRef, { companyId: '' });
                 }
             });
             await batch.commit();
-            toast({ title: "Companies Cleared", description: "All students have been unassigned from their companies." });
+            toast({ title: "Companies Cleared", description: "All students in this guild have been unassigned from their companies." });
         } catch (error) {
              toast({ variant: 'destructive', title: 'Error', description: 'Could not clear company assignments.' });
         } finally {
@@ -359,21 +387,21 @@ export default function CompaniesPage() {
     };
 
     const handleDistributeByClass = async () => {
-        if (!teacherUid || companies.length === 0) {
-            toast({ variant: 'destructive', title: 'No Companies', description: 'You must create companies before distributing students.' });
+        if (!teacherUid || activeCompanies.length === 0) {
+            toast({ variant: 'destructive', title: 'No Companies', description: 'You must create companies for this guild before distributing students.' });
             return;
         }
         setIsDistributing(true);
         try {
             const batch = writeBatch(db);
-            const freelancers = students.filter(s => !s.companyId && !s.isHidden);
+            const freelancers = activeStudents.filter(s => !s.companyId && !s.isHidden);
             const guardians = freelancers.filter(s => s.class === 'Guardian');
             const healers = freelancers.filter(s => s.class === 'Healer');
             const mages = freelancers.filter(s => s.class === 'Mage');
 
             let companyIndex = 0;
             const assign = (student: Student) => {
-                const companyId = companies[companyIndex % companies.length].id;
+                const companyId = activeCompanies[companyIndex % activeCompanies.length].id;
                 const studentRef = doc(db, 'teachers', teacherUid, 'students', student.uid);
                 batch.update(studentRef, { companyId });
                 companyIndex++;
@@ -405,9 +433,7 @@ export default function CompaniesPage() {
         }
     };
 
-    const freelancers = students.filter(s => !s.companyId && !s.isHidden);
-    const visibleStudents = students.filter(s => !s.isHidden);
-
+    const freelancers = activeStudents.filter(s => !s.companyId && !s.isHidden);
 
     if (isLoading) {
         return (
@@ -451,7 +477,7 @@ export default function CompaniesPage() {
                 <main className="flex-1 p-4 md:p-6 lg:p-8 min-h-0 overflow-y-auto" onDragOver={handleMainDragOver}>
                     <div className="flex items-center justify-between mb-6">
                         <div className="space-y-1">
-                            <h1 className="text-3xl font-bold flex items-center gap-2"><Briefcase /> Company Management</h1>
+                            <h1 className="text-3xl font-bold flex items-center gap-2"><Briefcase /> Company Management for {activeGuild?.name}</h1>
                             <p className="text-muted-foreground">Drag and drop students to assign them to companies.</p>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -502,11 +528,11 @@ export default function CompaniesPage() {
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                         <Accordion type="multiple" className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6 w-full items-start">
-                            {companies.map(company => (
+                            {activeCompanies.map(company => (
                                 <CompanyCard
                                     key={company.id}
                                     company={company}
-                                    students={visibleStudents.filter(s => s.companyId === company.id)}
+                                    students={activeStudents.filter(s => s.companyId === company.id)}
                                     onEdit={openEditCompanyDialog}
                                     onDelete={setCompanyToDelete}
                                     onDrop={handleStudentDrop}

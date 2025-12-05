@@ -1,5 +1,4 @@
 
-
 import type { AvatarLogEntry } from './avatar-log';
 
 export type ClassType = 'Guardian' | 'Healer' | 'Mage' | '';
@@ -10,6 +9,7 @@ export type Company = {
     logoUrl?: string;
     backgroundUrl?: string;
     color?: string; // e.g., 'hsl(0, 72%, 51%)'
+    guildId?: string;
 }
 
 export interface Message {
@@ -25,6 +25,7 @@ export interface Message {
 export type Guild = {
     id: string;
     name: string;
+    worldMapUrl?: string;
     isPrimary?: boolean;
     createdAt?: any;
 }
