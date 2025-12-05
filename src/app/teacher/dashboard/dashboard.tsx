@@ -795,12 +795,12 @@ export default function Dashboard() {
     };
     
     const handleOpenBulkQuestProgressDialog = () => {
-        const students = getVisibleStudentUids()
+        const selectedStudentObjects = getVisibleStudentUids()
             .filter(uid => selectedStudents.includes(uid))
             .map(uid => students.find(s => s.uid === uid))
             .filter((s): s is Student => s !== undefined);
         
-        setStudentsToUpdate(students);
+        setStudentsToUpdate(selectedStudentObjects);
         setIsQuestProgressOpen(true);
     };
 
@@ -1304,7 +1304,7 @@ export default function Dashboard() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="reminder-message">Message</Label>
-                                        <Textarea id="reminder-message" value={reminderMessage.replace(/\\n/g, '\\n')} onChange={(e) => setReminderMessage(e.target.value)} rows={6} />
+                                        <Textarea id="reminder-message" value={reminderMessage.replace(/\\n/g, '\n')} onChange={(e) => setReminderMessage(e.target.value)} rows={6} />
                                     </div>
                                 </div>
                                 <DialogFooter>
