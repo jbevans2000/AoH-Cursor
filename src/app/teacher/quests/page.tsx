@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -235,7 +235,7 @@ function ShareDialog({ isOpen, onOpenChange, hubs, allLibraryHubs, teacher, teac
                         <RadioGroup value={contentToShare} onValueChange={(v) => setContentToShare(v as any)} className="flex gap-4">
                             <div className="flex items-center space-x-2">
                                 <RadioGroupItem value="both" id="share-both" />
-                                <Label htmlFor="share-both">Story &amp; Lesson</Label>
+                                <Label htmlFor="share-both">Story & Lesson</Label>
                             </div>
                             <div className="flex items-center space-x-2">
                                 <RadioGroupItem value="story" id="share-story" />
@@ -788,4 +788,3 @@ export default function QuestsPage() {
     </>
   );
 }
-```
