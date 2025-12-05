@@ -95,6 +95,7 @@ export default function Dashboard() {
   const [pendingStudents, setPendingStudents] = useState<PendingStudent[]>([]);
   const [hubs, setHubs] = useState<QuestHub[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
   const [awardReason, setAwardReason] = useState('');
@@ -1282,14 +1283,6 @@ export default function Dashboard() {
                             </DialogContent>
                         </Dialog>
                     </div>
-                    <SetQuestProgressDialog
-                        isOpen={isBulkQuestProgressOpen}
-                        onOpenChange={setIsBulkQuestProgressOpen}
-                        studentsToUpdate={students.filter(s => selectedStudents.includes(s.uid))}
-                        teacherUid={teacherUidToUse!}
-                        hubs={hubs}
-                        chapters={chapters}
-                    />
                     {sortOrder === 'company' && sortedStudents.type === 'grouped' ? (
                         <div className="space-y-6">
                             {sortedStudents.companyOrder.map(companyId => {
