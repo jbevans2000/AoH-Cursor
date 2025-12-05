@@ -1301,7 +1301,9 @@ export default function Dashboard() {
                                             <Briefcase /> {company?.name}
                                         </h2>
                                         {viewMode === 'list' ? (
-                                            <StudentListAsRows students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                            <div className="grid md:grid-cols-2 gap-2">
+                                                <StudentListAsRows students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                            </div>
                                         ) : (
                                             <StudentList students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
                                         )}
@@ -1312,7 +1314,9 @@ export default function Dashboard() {
                                 <div>
                                     <h2 className="text-2xl font-bold mb-2">Freelancers</h2>
                                     {viewMode === 'list' ? (
-                                        <StudentListAsRows students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                        <div className="grid md:grid-cols-2 gap-2">
+                                            <StudentListAsRows students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                        </div>
                                     ) : (
                                         <StudentList students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
                                     )}
@@ -1321,7 +1325,9 @@ export default function Dashboard() {
                         </div>
                     ) : sortedStudents.type === 'flat' ? (
                          viewMode === 'list' ? (
-                             <StudentListAsRows students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                             <div className="grid md:grid-cols-2 gap-2">
+                                 <StudentListAsRows students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                            </div>
                          ) : (
                              <StudentList students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
                          )
@@ -1333,3 +1339,4 @@ export default function Dashboard() {
 }
 
   
+

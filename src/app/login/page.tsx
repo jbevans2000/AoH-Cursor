@@ -21,7 +21,7 @@ export default function LoginPage() {
     <div
       className="flex items-center justify-center min-h-screen bg-background p-4 sm:p-6 lg:p-8"
       style={{
-        backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FChatGPT%20Image%20Sep%2012%2C%202025%2C%2005_46_01%20PM.png?alt=media&token=6472f0e5-15db-43c3-bfdb-343fa35b5577')`,
+        backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2Floginpage.jpg?alt=media&token=778e59f2-7654-4fd8-b186-48dd1f735bbf')`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',

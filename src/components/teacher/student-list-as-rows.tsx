@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { StudentBar } from './student-bar';
@@ -18,15 +19,11 @@ interface StudentListAsRowsProps {
 
 export function StudentListAsRows({ students, selectedStudents, onSelectStudent, teacherUid, onSendMessage, hubs, chapters, companies, onlineUids }: StudentListAsRowsProps) {
   if (students.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-24 border-2 border-dashed rounded-lg">
-        <p className="text-muted-foreground">No students in this group.</p>
-      </div>
-    )
+    return null; // Return null to allow parent grid to handle empty space gracefully
   }
 
   return (
-    <div className="space-y-2">
+    <>
       {students.map((student) => (
         <StudentBar
           key={student.uid}
@@ -41,6 +38,6 @@ export function StudentListAsRows({ students, selectedStudents, onSelectStudent,
           isOnline={onlineUids.includes(student.uid)}
         />
       ))}
-    </div>
+    </>
   );
 }

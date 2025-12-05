@@ -162,13 +162,7 @@ export default function TeacherLoginPage() {
         }}
     >
       <div className="w-full max-w-md">
-        <Alert variant="destructive" className="mb-4 bg-yellow-100/90 border-yellow-500 text-yellow-900 dark:bg-yellow-900/80 dark:text-yellow-100">
-            <ShieldAlert className="h-4 w-4 !text-yellow-900 dark:!text-yellow-100" />
-            <AlertTitle className="font-bold">Attention Existing BETA Testers!</AlertTitle>
-            <AlertDescription>
-                Due to recent security updates, you MAY be required to re-verify your email address. When you login, you may have to click the "Resend Verification Email" button, and go to your email to re-verify the account. All of your account information will still be there. We apologize for the inconvenience!
-            </AlertDescription>
-        </Alert>
+
         <Card className="shadow-2xl bg-card/80 backdrop-blur-sm">
           <CardHeader className="text-center">
             <div className="flex justify-center mb-6">
