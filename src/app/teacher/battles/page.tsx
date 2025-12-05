@@ -28,17 +28,19 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { logGameEvent } from '@/lib/gamelog';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import type { Company } from '@/lib/data';
+import type { Company, Guild } from '@/lib/data';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useGuild } from '@/context/GuildContext';
 
 
 interface BossBattle {
   id: string;
   battleName: string;
+  guildId?: string;
 }
 
 export default function BossBattlesPage() {
-  const [battles, setBattles] = useState<BossBattle[]>([]);
+  const [allBattles, setAllBattles] = useState<BossBattle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [startingBattleId, setStartingBattleId] = useState<string | null>(null);
   const [selectedBattleForStart, setSelectedBattleForStart] = useState<BossBattle | null>(null);
@@ -60,6 +62,9 @@ export default function BossBattlesPage() {
   const { toast } = useToast();
   const [teacher, setTeacher] = useState<FirebaseUser | null>(null);
   const [teacherUid, setTeacherUid] = useState<string | null>(null);
+
+  const { activeGuild } = useGuild();
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
@@ -104,7 +109,7 @@ export default function BossBattlesPage() {
             id: doc.id,
             ...doc.data()
         } as BossBattle));
-        setBattles(battlesData);
+        setAllBattles(battlesData);
         setIsLoading(false);
     }, (error) => {
         console.error("Error fetching boss battles: ", error);
@@ -123,6 +128,19 @@ export default function BossBattlesPage() {
     }
 
   }, [teacherUid, toast]);
+
+    const battles = useMemo(() => {
+        if (!activeGuild) return [];
+        return allBattles.filter(battle => {
+            if (activeGuild.isPrimary) {
+                // Show battles with the primary guildId OR no guildId at all (for backward compatibility)
+                return !battle.guildId || battle.guildId === 'primary';
+            }
+            // For other guilds, only show battles that strictly match the guildId
+            return battle.guildId === activeGuild.id;
+        });
+    }, [allBattles, activeGuild]);
+
 
   const handleStartIndividualBattle = async (battle: BossBattle) => {
     if (!teacherUid) return;
@@ -360,7 +378,7 @@ export default function BossBattlesPage() {
       <TeacherHeader />
       <main className="flex-1 p-4 md:p-6 lg:p-8">
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-3xl font-bold">The Field of Battle</h1>
+          <h1 className="text-3xl font-bold">The Field of Battle for {activeGuild?.name}</h1>
           <div className="flex gap-2">
              <Button onClick={() => router.push('/teacher/battles/summary')} variant="secondary">
                 <BookHeart className="mr-2 h-5 w-5" />

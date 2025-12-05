@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { MusicGallery } from '@/components/teacher/music-gallery';
 import { generateQuestions } from '@/ai/flows/question-generator';
 import { BossImageGallery } from '@/components/teacher/boss-image-gallery';
+import { useGuild } from '@/context/GuildContext';
 
 
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
@@ -58,9 +59,6 @@ export default function NewBossBattlePage() {
   const [musicFile, setMusicFile] = useState<File | null>(null);
   const [isUploadingMusic, setIsUploadingMusic] = useState(false);
   const [isMusicGalleryOpen, setIsMusicGalleryOpen] = useState(false);
-  
-  // State for question image uploads
-  const [uploadingQuestionImage, setUploadingQuestionImage] = useState<string | number | null>(null);
 
   // AI Question Generation State
   const [aiSubject, setAiSubject] = useState('');
@@ -70,6 +68,8 @@ export default function NewBossBattlePage() {
 
   // AI Image Generation State
   const [aiImagePrompt, setAiImagePrompt] = useState('');
+
+  const { activeGuild } = useGuild();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -134,23 +134,6 @@ export default function NewBossBattlePage() {
         } finally {
             setIsUploadingMusic(false);
             setMusicFile(null);
-        }
-    };
-    
-    const handleQuestionImageUpload = async (questionId: string | number, file: File) => {
-        if (!teacher) return;
-        setUploadingQuestionImage(questionId);
-        try {
-            const storage = getStorage(app);
-            const imageId = uuidv4();
-            const storageRef = ref(storage, `battle-question-images/${teacher.uid}/${imageId}`);
-            await uploadBytes(storageRef, file);
-            const downloadUrl = await getDownloadURL(storageRef);
-            handleQuestionChange(questionId, 'imageUrl', downloadUrl);
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not upload the question image.' });
-        } finally {
-            setUploadingQuestionImage(null);
         }
     };
 
@@ -259,7 +242,7 @@ export default function NewBossBattlePage() {
   }
 
   const handleCreateBattle = async () => {
-    if (!validateBattle() || !teacher) return;
+    if (!validateBattle() || !teacher || !activeGuild) return;
 
     setIsSaving(true);
 
@@ -273,6 +256,7 @@ export default function NewBossBattlePage() {
             musicUrl,
             questions: questionsToSave,
             createdAt: new Date(),
+            guildId: activeGuild.id,
         });
 
         toast({
@@ -315,7 +299,7 @@ export default function NewBossBattlePage() {
           </Button>
           <Card className="shadow-lg bg-card/90 backdrop-blur-sm">
             <CardHeader>
-              <CardTitle className="text-3xl">Create New Boss Battle</CardTitle>
+              <CardTitle className="text-3xl">Create New Boss Battle for {activeGuild?.name}</CardTitle>
               <CardDescription>
                 Design an epic challenge for your students. Add a title, media, and your questions below.
               </CardDescription>
@@ -500,7 +484,7 @@ export default function NewBossBattlePage() {
                                 className="hidden"
                                 onChange={(e) => {
                                     if(e.target.files && e.target.files[0]){
-                                        handleQuestionImageUpload(q.id, e.target.files[0])
+                                        // handleQuestionImageUpload(q.id, e.target.files[0])
                                     }
                                 }}
                                 disabled={uploadingQuestionImage === q.id}
