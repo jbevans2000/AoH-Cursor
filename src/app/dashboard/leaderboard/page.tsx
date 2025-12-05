@@ -85,8 +85,9 @@ const ChampionCard = ({ student, rank, assets, type }: { student: Student | null
 
 export default function LeaderboardPage() {
     const router = useRouter();
-    const [students, setStudents] = useState<Student[]>([]);
+    const [allStudents, setAllStudents] = useState<Student[]>([]);
     const [companies, setCompanies] = useState<Company[]>([]);
+    const [loggedInStudent, setLoggedInStudent] = useState<Student | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     
@@ -101,7 +102,16 @@ export default function LeaderboardPage() {
                 const studentMetaRef = doc(db, 'students', user.uid);
                 const studentMetaSnap = await getDoc(studentMetaRef);
                 if (studentMetaSnap.exists()) {
-                    setTeacherUid(studentMetaSnap.data().teacherUid);
+                    const foundTeacherUid = studentMetaSnap.data().teacherUid;
+                    setTeacherUid(foundTeacherUid);
+
+                    const studentRef = doc(db, 'teachers', foundTeacherUid, 'students', user.uid);
+                    onSnapshot(studentRef, (docSnap) => {
+                        if (docSnap.exists()) {
+                            setLoggedInStudent({uid: docSnap.id, ...docSnap.data()} as Student);
+                        }
+                    });
+
                 } else {
                     router.push('/dashboard');
                 }
@@ -119,9 +129,8 @@ export default function LeaderboardPage() {
 
         const studentsQuery = collection(db, 'teachers', teacherUid, 'students');
         unsubs.push(onSnapshot(studentsQuery, (snapshot) => {
-            const allStudentsData = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as Student));
-            const activeStudents = allStudentsData.filter(s => !s.isArchived && !s.isHidden);
-            setStudents(activeStudents);
+            const studentsData = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as Student));
+            setAllStudents(studentsData);
         }));
 
         const companiesQuery = query(collection(db, 'teachers', teacherUid, 'companies'));
@@ -141,9 +150,28 @@ export default function LeaderboardPage() {
         };
     }, [teacherUid]);
 
+    const guildStudents = useMemo(() => {
+        if (!loggedInStudent) return [];
+        const studentGuildId = loggedInStudent.guildId || 'primary';
+        return allStudents.filter(s => {
+            if (s.isArchived || s.isHidden) return false;
+            const otherStudentGuildId = s.guildId || 'primary';
+            return otherStudentGuildId === studentGuildId;
+        });
+    }, [allStudents, loggedInStudent]);
+    
+    const guildCompanies = useMemo(() => {
+        if (!loggedInStudent) return [];
+        const studentGuildId = loggedInStudent.guildId || 'primary';
+        return companies.filter(c => {
+            const companyGuildId = c.guildId || 'primary';
+            return companyGuildId === studentGuildId;
+        });
+    }, [companies, loggedInStudent]);
+
     const sortedStudents = useMemo(() => {
-        return [...students].sort((a, b) => b.xp - a.xp);
-    }, [students]);
+        return [...guildStudents].sort((a, b) => b.xp - a.xp);
+    }, [guildStudents]);
 
     const guildChampions = useMemo(() => {
         const getTop = (characterClass: ClassType) => {
@@ -160,7 +188,7 @@ export default function LeaderboardPage() {
 
     const companyChampions = useMemo(() => {
         const champions: { [companyId: string]: { Guardian: Student | null, Healer: Student | null, Mage: Student | null } } = {};
-        companies.forEach(company => {
+        guildCompanies.forEach(company => {
             const members = sortedStudents.filter(s => s.companyId === company.id);
             const getTop = (characterClass: ClassType) => members.filter(s => s.class === characterClass).reduce((top, current) => (!top || current.xp > top.xp) ? current : top, null as Student | null);
             champions[company.id] = {
@@ -170,9 +198,9 @@ export default function LeaderboardPage() {
             };
         });
         return champions;
-    }, [sortedStudents, companies]);
+    }, [sortedStudents, guildCompanies]);
 
-    if (isLoading) {
+    if (isLoading || !loggedInStudent) {
         return (
             <div className="flex flex-col min-h-screen">
                 <DashboardHeader />
@@ -220,13 +248,13 @@ export default function LeaderboardPage() {
                         </CardContent>
                     </Card>
 
-                    {companies.length > 0 && (
+                    {guildCompanies.length > 0 && (
                         <Card className="bg-card/80 backdrop-blur-sm">
                              <CardHeader>
                                 <CardTitle className="text-2xl text-center">Company Champions</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-6">
-                                {companies.map(company => (
+                                {guildCompanies.map(company => (
                                     <div key={company.id}>
                                         <div className="flex items-center gap-4 mb-2">
                                             {company.logoUrl && <Image src={company.logoUrl} alt={company.name} width={40} height={40} className="rounded-full" />}

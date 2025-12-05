@@ -19,6 +19,7 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import dynamic from 'next/dynamic';
+import { useGuild } from '@/context/GuildContext';
 
 const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
     ssr: false,
@@ -85,7 +86,7 @@ const ChampionCard = ({ student, rank, assets, type }: { student: Student | null
 
 export default function TeacherLeaderboardPage() {
     const router = useRouter();
-    const [students, setStudents] = useState<Student[]>([]);
+    const [allStudents, setAllStudents] = useState<Student[]>([]);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [teacher, setTeacher] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -94,6 +95,9 @@ export default function TeacherLeaderboardPage() {
     const [allHairstyles, setAllHairstyles] = useState<Hairstyle[]>([]);
     const [allArmor, setAllArmor] = useState<ArmorPiece[]>([]);
     const [allBodies, setAllBodies] = useState<BaseBody[]>([]);
+    
+    const { activeGuild, guilds } = useGuild();
+
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -113,9 +117,8 @@ export default function TeacherLeaderboardPage() {
 
         const studentsQuery = collection(db, 'teachers', teacher.uid, 'students');
         unsubs.push(onSnapshot(studentsQuery, (snapshot) => {
-            const allStudentsData = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as Student));
-            const activeStudents = allStudentsData.filter(s => !s.isArchived && !s.isHidden);
-            setStudents(activeStudents);
+            const studentsData = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as Student));
+            setAllStudents(studentsData);
         }));
 
         const companiesQuery = query(collection(db, 'teachers', teacher.uid, 'companies'));
@@ -135,9 +138,26 @@ export default function TeacherLeaderboardPage() {
         };
     }, [teacher]);
 
+    const guildStudents = useMemo(() => {
+        if (!activeGuild) return [];
+        return allStudents.filter(student => {
+            if (student.isArchived || student.isHidden) return false;
+            const studentGuildId = student.guildId || 'primary';
+            return studentGuildId === activeGuild.id;
+        });
+    }, [allStudents, activeGuild]);
+
+    const guildCompanies = useMemo(() => {
+        if (!activeGuild) return [];
+        return companies.filter(company => {
+            const companyGuildId = company.guildId || 'primary';
+            return companyGuildId === activeGuild.id;
+        });
+    }, [companies, activeGuild]);
+
     const sortedStudents = useMemo(() => {
-        return [...students].sort((a, b) => b.xp - a.xp);
-    }, [students]);
+        return [...guildStudents].sort((a, b) => b.xp - a.xp);
+    }, [guildStudents]);
 
     const guildChampions = useMemo(() => {
         const getTop = (characterClass: ClassType) => {
@@ -154,7 +174,7 @@ export default function TeacherLeaderboardPage() {
 
     const companyChampions = useMemo(() => {
         const champions: { [companyId: string]: { Guardian: Student | null, Healer: Student | null, Mage: Student | null } } = {};
-        companies.forEach(company => {
+        guildCompanies.forEach(company => {
             const members = sortedStudents.filter(s => s.companyId === company.id);
             const getTop = (characterClass: ClassType) => members.filter(s => s.class === characterClass).reduce((top, current) => (!top || current.xp > top.xp) ? current : top, null as Student | null);
             champions[company.id] = {
@@ -164,7 +184,7 @@ export default function TeacherLeaderboardPage() {
             };
         });
         return champions;
-    }, [sortedStudents, companies]);
+    }, [sortedStudents, guildCompanies]);
 
     if (isLoading) {
         return (
@@ -198,7 +218,7 @@ export default function TeacherLeaderboardPage() {
                     <Card className="bg-card/80 backdrop-blur-sm text-center">
                         <CardHeader>
                             <Trophy className="h-16 w-16 mx-auto text-yellow-400"/>
-                            <CardTitle className="text-4xl font-headline mt-2">Hall of Heroes</CardTitle>
+                            <CardTitle className="text-4xl font-headline mt-2">Hall of Heroes for {activeGuild?.name}</CardTitle>
                             <CardDescription>A testament to the mightiest adventurers in the guild.</CardDescription>
                         </CardHeader>
                     </Card>
@@ -214,13 +234,13 @@ export default function TeacherLeaderboardPage() {
                         </CardContent>
                     </Card>
 
-                    {companies.length > 0 && (
+                    {guildCompanies.length > 0 && (
                         <Card className="bg-card/80 backdrop-blur-sm">
                              <CardHeader>
                                 <CardTitle className="text-2xl text-center">Company Champions</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-6">
-                                {companies.map(company => (
+                                {guildCompanies.map(company => (
                                     <div key={company.id}>
                                         <div className="flex items-center gap-4 mb-2">
                                             {company.logoUrl && <Image src={company.logoUrl} alt={company.name} width={40} height={40} className="rounded-full" />}
