@@ -17,13 +17,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -35,7 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider } from '../ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { TeacherNotesDialog } from './teacher-notes-dialog';
 import { toggleStudentVisibility, setMeditationStatus, forceStudentLogout, addShadowMark, removeShadowMark, resetStudentPassword } from '@/ai/flows/manage-student';
 import { useToast } from '@/hooks/use-toast';
@@ -50,6 +43,7 @@ import { Label } from '../ui/label';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface StudentCardProps {
   student: Student;
@@ -302,6 +296,7 @@ export function StudentCard({ student, isSelected, onSelect, teacherUid, onSendM
             <CardFooter className="p-2 bg-secondary/30 mt-auto grid grid-cols-3 gap-2">
                  <Button className={cn("w-full relative", student.hasUnreadMessages && "bg-red-500 hover:bg-red-600 text-white animate-pulse")} variant="outline" onClick={() => onSendMessage(student)}>
                     <MessageSquare className="h-4 w-4" />
+                    {student.hasUnreadMessages && <span className="absolute top-1.5 right-1.5 flex h-2 w-2 rounded-full bg-red-600" />}
                 </Button>
                 <Button className="w-full" variant="secondary" onClick={() => setIsImpersonateConfirmOpen(true)}>
                     <UserCheck className="h-4 w-4" />
@@ -481,3 +476,5 @@ function ResetPasswordDialog({ student, teacherUid, onOpenChange }: { student: S
         </DialogContent>
     );
 }
+
+    
