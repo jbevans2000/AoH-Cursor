@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { School, LogOut, LifeBuoy, Shield, User as UserIcon, MessageSquare, Rss, CheckCheck, BookOpen, Briefcase, ChevronDown, LayoutDashboard } from "lucide-react";
+import { School, LogOut, LifeBuoy, Shield, User as UserIcon, MessageSquare, Rss, CheckCheck, BookOpen, Briefcase, ChevronDown, LayoutDashboard, Gamepad2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
@@ -20,7 +20,14 @@ import {
   DropdownMenuTrigger,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu"
-import { Gamepad2 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import type { Permissions } from '@/app/teacher/profile/page';
 
 
@@ -38,6 +45,7 @@ export function TeacherHeader({ isAdminPreview = false, permissions }: TeacherHe
   const [hasUnreadAdminMessages, setHasUnreadAdminMessages] = useState(false);
   const [hasNewBroadcasts, setHasNewBroadcasts] = useState(false);
   const [isCoTeacher, setIsCoTeacher] = useState(false);
+  const [isManageGuildsOpen, setIsManageGuildsOpen] = useState(false);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
@@ -119,6 +127,23 @@ export function TeacherHeader({ isAdminPreview = false, permissions }: TeacherHe
   return (
     <>
       <TeacherAdminMessageDialog isOpen={isMessageDialogOpen} onOpenChange={setIsMessageDialogOpen} />
+       <Dialog open={isManageGuildsOpen} onOpenChange={setIsManageGuildsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Manage Guilds</DialogTitle>
+            <DialogDescription>
+              Create, rename, or delete your classroom guilds here.
+            </DialogDescription>
+          </DialogHeader>
+          {/* Placeholder Content */}
+          <div className="py-4">
+            <p className="text-center text-muted-foreground">Guild management functionality will be added here in the next phase.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsManageGuildsOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -134,7 +159,7 @@ export function TeacherHeader({ isAdminPreview = false, permissions }: TeacherHe
                 {/* This will be populated with guilds in a future step */}
                 <DropdownMenuItem disabled>Primary Guild (Default)</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => { /* Logic to open guild manager dialog */ }}>
+                <DropdownMenuItem onSelect={() => setIsManageGuildsOpen(true)}>
                     <Briefcase className="mr-2 h-4 w-4" />
                     <span>Manage Guilds</span>
                 </DropdownMenuItem>
