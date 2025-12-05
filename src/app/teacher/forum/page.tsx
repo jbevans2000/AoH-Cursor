@@ -46,14 +46,20 @@ export default function TeacherForumPage() {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
                 setUser(currentUser);
-                const teacherRef = doc(db, 'teachers', currentUser.uid);
-                const teacherSnap = await getDoc(teacherRef);
-                if (teacherSnap.exists()) {
-                    setTeacher(teacherSnap.data() as Teacher);
-                    if (teacherSnap.data().accountType === 'co-teacher') {
-                        setTeacherUid(teacherSnap.data().mainTeacherUid);
+                const teacherDocRef = doc(db, 'teachers', currentUser.uid);
+                const teacherDocSnap = await getDoc(teacherDocRef);
+                if (teacherDocSnap.exists()) {
+                    const data = teacherDocSnap.data();
+                    if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
+                        setTeacherUid(data.mainTeacherUid);
+                        // Fetch main teacher's doc for settings, but co-teacher's for identity
+                        const mainTeacherDoc = await getDoc(doc(db, 'teachers', data.mainTeacherUid));
+                        if (mainTeacherDoc.exists()) {
+                            setTeacher(mainTeacherDoc.data() as Teacher);
+                        }
                     } else {
                         setTeacherUid(currentUser.uid);
+                        setTeacher(data as Teacher);
                     }
                 }
             } else {
@@ -71,10 +77,25 @@ export default function TeacherForumPage() {
         const unsubTopics = onSnapshot(q, (snapshot) => {
             setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
+        }, (error) => {
+             console.error("Error fetching topics: ", error);
+             toast({ variant: 'destructive', title: 'Error', description: 'Could not load topics.' });
+             setIsLoading(false);
         });
 
-        return () => unsubTopics();
-    }, [teacherUid]);
+        // Also listen for changes to the teacher doc for settings
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
+            if (docSnap.exists()) {
+                setTeacher(prev => ({ ...prev, ...docSnap.data() } as Teacher));
+            }
+        });
+
+        return () => {
+            unsubTopics();
+            unsubTeacher();
+        };
+    }, [teacherUid, toast]);
 
     const handleToggle = async (field: 'isForumEnabled' | 'canStudentsCreateTopics', value: boolean) => {
         if (!teacherUid) return;
@@ -231,4 +252,3 @@ export default function TeacherForumPage() {
         </div>
     )
 }
-
