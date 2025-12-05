@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { Student, Company, QuestHub, Chapter } from '@/lib/data';
-import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, FileText } from 'lucide-react';
+import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, FileText, Eye, EyeOff } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider } from '../ui/tooltip';
 import { TeacherNotesDialog } from './teacher-notes-dialog';
 import { toggleStudentVisibility, setMeditationStatus, forceStudentLogout, addShadowMark, removeShadowMark, resetStudentPassword } from '@/ai/flows/manage-student';
 import { useToast } from '@/hooks/use-toast';
@@ -181,7 +181,9 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Card className={cn("flex items-center p-2 transition-all duration-300", isSelected ? "ring-2 ring-primary" : "hover:bg-muted")}>
+      <Dialog>
+      <TooltipProvider>
+        <Card className={cn("flex items-center p-2 transition-all duration-300", isSelected ? "ring-2 ring-primary" : "hover:bg-muted")}>
         <div className="flex items-center gap-2 flex-grow">
           <Checkbox checked={isSelected} onCheckedChange={onSelect} className="h-5 w-5" />
           <div className="flex-grow grid grid-cols-12 gap-x-2 items-center">
@@ -248,6 +250,8 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
           </DropdownMenu>
         </div>
       </Card>
+      </TooltipProvider>
+      </Dialog>
     </>
   );
 }
