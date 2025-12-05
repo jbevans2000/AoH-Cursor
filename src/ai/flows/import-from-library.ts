@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 interface ImportHubInput {
   teacherUid: string;
   libraryHubId: string;
+  guildId: string; // New field
 }
 
 interface ImportHubResponse {
@@ -18,8 +19,8 @@ interface ImportHubResponse {
 }
 
 export async function importHub(input: ImportHubInput): Promise<ImportHubResponse> {
-  const { teacherUid, libraryHubId } = input;
-  if (!teacherUid || !libraryHubId) {
+  const { teacherUid, libraryHubId, guildId } = input;
+  if (!teacherUid || !libraryHubId || !guildId) {
     return { success: false, error: "Invalid input." };
   }
 
@@ -34,23 +35,22 @@ export async function importHub(input: ImportHubInput): Promise<ImportHubRespons
 
         const libraryHubData = libraryHubSnap.data() as LibraryHub;
 
-        // Check for conflicts
+        // Check for conflicts within the target guild
         const teacherHubsRef = collection(db, 'teachers', teacherUid, 'questHubs');
-        const nameConflictQuery = query(teacherHubsRef, where('name', '==', libraryHubData.name));
-        const nameConflictSnap = await getDocs(nameConflictQuery);
-        if (!nameConflictSnap.empty) {
-            throw new Error(`You already have a hub named "${libraryHubData.name}". Please rename it before importing.`);
+        const conflictQuery = query(teacherHubsRef, where('name', '==', libraryHubData.name), where('guildId', '==', guildId));
+        const conflictSnap = await getDocs(conflictQuery);
+        if (!conflictSnap.empty) {
+            throw new Error(`You already have a hub named "${libraryHubData.name}" in this guild. Please rename it before importing.`);
         }
 
-        const orderConflictQuery = query(teacherHubsRef, where('hubOrder', '==', libraryHubData.hubOrder));
+        const orderConflictQuery = query(teacherHubsRef, where('hubOrder', '==', libraryHubData.hubOrder), where('guildId', '==', guildId));
         const orderConflictSnap = await getDocs(orderConflictQuery);
 
         let newHubOrder = libraryHubData.hubOrder;
-        // Avoid order conflicts only for standard hubs
+        // Avoid order conflicts only for standard hubs within the target guild
         if (libraryHubData.hubType !== 'sidequest' && !orderConflictSnap.empty) {
-            // Find the highest current order and add 1
-            const allHubsSnap = await getDocs(query(teacherHubsRef, orderBy('hubOrder', 'desc'), limit(1)));
-            const highestOrder = allHubsSnap.empty ? 0 : allHubsSnap.docs[0].data().hubOrder;
+            const allHubsInGuildSnap = await getDocs(query(teacherHubsRef, where('guildId', '==', guildId), orderBy('hubOrder', 'desc'), limit(1)));
+            const highestOrder = allHubsInGuildSnap.empty ? 0 : allHubsInGuildSnap.docs[0].data().hubOrder;
             newHubOrder = highestOrder + 1;
         }
 
@@ -61,11 +61,12 @@ export async function importHub(input: ImportHubInput): Promise<ImportHubRespons
             worldMapUrl: libraryHubData.worldMapUrl,
             coordinates: libraryHubData.coordinates,
             hubOrder: newHubOrder,
-            storySummary: libraryHubData.storySummary || '', // Ensure storySummary is not undefined
-            areRewardsEnabled: false, // Default to off for imported quests
+            storySummary: libraryHubData.storySummary || '', 
+            areRewardsEnabled: false, 
             isVisibleToAll: true,
-            isActive: false, // Default to inactive so teacher can review
-            hubType: libraryHubData.hubType || 'standard', // Fallback to 'standard' if hubType is missing
+            isActive: false, 
+            hubType: libraryHubData.hubType || 'standard', 
+            guildId: guildId, // Assign the selected guild ID
         };
         transaction.set(newQuestHubRef, newHubData);
 

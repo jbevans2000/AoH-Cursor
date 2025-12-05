@@ -8,6 +8,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, where, orderBy, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { LibraryHub, QuestHub } from '@/lib/quests';
+import { useGuild } from '@/context/GuildContext';
 
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
@@ -267,6 +268,59 @@ function ShareDialog({ isOpen, onOpenChange, hubs, allLibraryHubs, teacher, teac
     )
 }
 
+function ImportHubDialog({ isOpen, onOpenChange, hub, teacher, onConfirm }: {
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    hub: LibraryHub | null;
+    teacher: User | null;
+    onConfirm: (hubId: string, guildId: string) => void;
+}) {
+    const { guilds } = useGuild();
+    const [selectedGuildId, setSelectedGuildId] = useState<string>('');
+    const [isImporting, setIsImporting] = useState(false);
+
+    const handleConfirm = async () => {
+        if (!hub || !selectedGuildId) return;
+        setIsImporting(true);
+        await onConfirm(hub.id, selectedGuildId);
+        setIsImporting(false);
+        onOpenChange(false);
+    };
+
+    if (!hub) return null;
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Import Hub: "{hub.name}"</DialogTitle>
+                    <DialogDescription>Select which guild you would like to import this quest hub into.</DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    <Label htmlFor="guild-select">Destination Guild</Label>
+                    <Select value={selectedGuildId} onValueChange={setSelectedGuildId}>
+                        <SelectTrigger id="guild-select">
+                            <SelectValue placeholder="Select a guild..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {guilds.map(guild => (
+                                <SelectItem key={guild.id} value={guild.id}>{guild.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={handleConfirm} disabled={!selectedGuildId || isImporting}>
+                        {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Confirm Import
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function RoyalLibraryPage() {
     const router = useRouter();
     const { toast } = useToast();
@@ -287,6 +341,7 @@ export default function RoyalLibraryPage() {
     const [selectedCreator, setSelectedCreator] = useState<{ id: string; name: string; avatarUrl?: string; bio?: string; } | null>(null);
     const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
     const [hubToDelete, setHubToDelete] = useState<LibraryHub | null>(null);
+    const [hubToImport, setHubToImport] = useState<LibraryHub | null>(null);
     
     // Hubs for sharing
     const [teacherHubs, setTeacherHubs] = useState<QuestHub[]>([]);
@@ -405,11 +460,11 @@ export default function RoyalLibraryPage() {
         }
     };
     
-    const handleImportHub = async (libraryHubId: string) => {
+    const handleImportHub = async (libraryHubId: string, guildId: string) => {
         if (!teacher) return;
         setIsImporting(libraryHubId);
         try {
-            const result = await importHub({ teacherUid: teacher.uid, libraryHubId });
+            const result = await importHub({ teacherUid: teacher.uid, libraryHubId, guildId });
             if (result.success) {
                 toast({
                     title: "Import Successful!",
@@ -437,6 +492,13 @@ export default function RoyalLibraryPage() {
                     allHubs={hubs}
                 />
             )}
+            <ImportHubDialog 
+                isOpen={!!hubToImport} 
+                onOpenChange={() => setHubToImport(null)}
+                hub={hubToImport}
+                teacher={teacher}
+                onConfirm={handleImportHub}
+            />
              <ShareDialog isOpen={isShareDialogOpen} onOpenChange={setIsShareDialogOpen} hubs={teacherHubs} allLibraryHubs={hubs} teacher={teacher} teacherSagas={teacherData?.sagas || []}/>
              <AlertDialog open={!!hubToDelete} onOpenChange={() => setHubToDelete(null)}>
                 <AlertDialogContent>
@@ -595,7 +657,7 @@ export default function RoyalLibraryPage() {
                                                         <Button asChild variant="outline">
                                                             <Link href={`/teacher/library/preview/${hub.id}`}>Preview</Link>
                                                         </Button>
-                                                        <Button onClick={() => handleImportHub(hub.id)} disabled={isImporting === hub.id}>
+                                                        <Button onClick={() => setHubToImport(hub)} disabled={isImporting === hub.id}>
                                                             {isImporting === hub.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                                                             Import
                                                         </Button>
