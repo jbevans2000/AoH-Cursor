@@ -10,12 +10,6 @@ import type { Student, Company, QuestHub, Chapter } from '@/lib/data';
 import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, FileText, Eye, EyeOff, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound } from 'lucide-react';
 import {
   Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
 } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -24,441 +18,29 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { db, auth } from '@/lib/firebase';
-import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
-import { Label } from '../ui/label';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider } from '../ui/tooltip';
 import { TeacherNotesDialog } from './teacher-notes-dialog';
-import { toggleStudentVisibility, updateStudentDetails, setMeditationStatus, forceStudentLogout, addShadowMark, removeShadowMark, resetStudentPassword } from '@/ai/flows/manage-student';
+import { toggleStudentVisibility, setMeditationStatus, forceStudentLogout, addShadowMark, removeShadowMark, resetStudentPassword } from '@/ai/flows/manage-student';
+import { useToast } from '@/hooks/use-toast';
 import { SetQuestProgressDialog } from './set-quest-progress-dialog';
-import { setStudentStat } from '@/ai/flows/manage-student-stats';
-import { Textarea } from '../ui/textarea';
-import { Switch } from '../ui/switch';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { impersonateStudent } from '@/ai/flows/impersonate-student';
 import { signInWithCustomToken } from 'firebase/auth';
-
-interface EditableStatProps {
-    student: Student;
-    stat: 'xp' | 'gold';
-    icon: React.ReactNode;
-    label: string;
-    teacherUid: string;
-}
-
-interface EditablePairedStatProps {
-    student: Student;
-    stat: 'hp' | 'mp';
-    maxStat: 'maxHp' | 'maxMp';
-    icon: React.ReactNode;
-    label: string;
-    teacherUid: string;
-}
-
-interface EditableTextProps {
-    student: Student;
-    field: 'studentName' | 'characterName';
-    icon: React.ReactNode;
-    label: string;
-    teacherUid: string;
-}
-
-function EditableText({ student, field, icon, label, teacherUid }: EditableTextProps) {
-    const [isEditing, setIsEditing] = useState(false);
-    const [value, setValue] = useState(student[field]);
-    const [isLoading, setIsLoading] = useState(false);
-    const inputRef = useRef<HTMLInputElement>(null);
-    const { toast } = useToast();
-
-    useEffect(() => {
-        if (isEditing && inputRef.current) {
-            inputRef.current.focus();
-            inputRef.current.select();
-        }
-    }, [isEditing]);
-    
-     useEffect(() => {
-        setValue(student[field]);
-    }, [student, field]);
-
-    const handleSave = async () => {
-        if (!value.trim()) {
-            toast({ variant: 'destructive', title: 'Invalid Input', description: 'Name cannot be empty.' });
-            setValue(student[field]); // Revert to original
-            setIsEditing(false);
-            return;
-        }
-        setIsLoading(true);
-
-        const updates = {
-            studentName: field === 'studentName' ? value : student.studentName,
-            characterName: field === 'characterName' ? value : student.characterName,
-        };
-
-        try {
-            const result = await updateStudentDetails({
-                teacherUid,
-                studentUid: student.uid,
-                ...updates
-            });
-            if (!result.success) {
-                 throw new Error(result.error || `Could not update ${label}`);
-            }
-             toast({ title: 'Stat Updated!', description: `${student.characterName}'s ${label} has been updated.` });
-        } catch (error: any) {
-             toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
-             setValue(student[field]);
-        } finally {
-            setIsEditing(false);
-            setIsLoading(false);
-        }
-    };
-    
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') handleSave();
-        else if (e.key === 'Escape') {
-            setValue(student[field]);
-            setIsEditing(false);
-        }
-    }
-
-    if (isEditing) {
-        return (
-            <div className="space-y-1">
-                <Label htmlFor={`edit-${field}`} className="text-xs">{label}</Label>
-                <Input
-                    ref={inputRef}
-                    id={`edit-${field}`}
-                    type="text"
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                    onBlur={handleSave}
-                    onKeyDown={handleKeyDown}
-                    className="h-8"
-                    disabled={isLoading}
-                />
-            </div>
-        )
-    }
-
-    return (
-        <div 
-            className="flex items-center gap-2 cursor-pointer group w-full"
-            onClick={() => setIsEditing(true)}
-        >
-            {icon}
-            <span className="font-bold text-lg truncate" title={value}>{value}</span>
-            <Edit className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-        </div>
-    );
-}
-
-
-function EditableStat({ student, stat, icon, label, teacherUid }: EditableStatProps) {
-    const [isEditing, setIsEditing] = useState(false);
-    const [value, setValue] = useState(student[stat] ?? 0);
-    const [isLoading, setIsLoading] = useState(false);
-    const inputRef = useRef<HTMLInputElement>(null);
-    const { toast } = useToast();
-
-    useEffect(() => {
-        if (isEditing && inputRef.current) {
-            inputRef.current.focus();
-            inputRef.current.select();
-        }
-    }, [isEditing]);
-    
-     useEffect(() => {
-        setValue(student[stat] ?? 0);
-    }, [student, stat]);
-
-    const handleSave = async () => {
-        setIsLoading(true);
-        const amount = Number(value);
-        if (isNaN(amount) || amount < 0) {
-            toast({ variant: 'destructive', title: 'Invalid Input', description: 'Please enter a non-negative number.' });
-            setValue(student[stat] ?? 0);
-            setIsEditing(false);
-            setIsLoading(false);
-            return;
-        }
-
-        try {
-            const result = await setStudentStat({ teacherUid, studentUid: student.uid, stat, value: amount });
-            if (result.success) {
-                toast({ title: 'Stat Updated!', description: `${student.characterName}'s ${label} has been set to ${amount}.` });
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            console.error(`Error updating ${stat}:`, error);
-            toast({ variant: 'destructive', title: 'Update Failed', description: error.message || `Could not update ${label}.` });
-            setValue(student[stat] ?? 0); // Revert on failure
-        } finally {
-            setIsEditing(false);
-            setIsLoading(false);
-        }
-    };
-    
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') handleSave();
-        else if (e.key === 'Escape') {
-            setValue(student[stat] ?? 0);
-            setIsEditing(false);
-        }
-    }
-
-    if (isEditing) {
-        return (
-            <div className="flex items-center gap-2">
-                {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : icon}
-                <Input
-                    ref={inputRef}
-                    type="number"
-                    value={value}
-                    onChange={(e) => setValue(Number(e.target.value))}
-                    onBlur={handleSave}
-                    onKeyDown={handleKeyDown}
-                    className="h-8 w-24"
-                    disabled={isLoading}
-                />
-            </div>
-        )
-    }
-
-    return (
-        <div 
-            className="flex items-center space-x-2 cursor-pointer group"
-            onClick={() => setIsEditing(true)}
-        >
-            {icon}
-            <p className="font-semibold text-lg">{value.toLocaleString()}</p>
-            {stat === 'xp' && <span className="font-semibold text-lg">Experience Points</span>}
-            <Edit className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-        </div>
-    );
-}
-
-function EditablePairedStat({ student, stat, maxStat, icon, label, teacherUid }: EditablePairedStatProps) {
-    const [isEditing, setIsEditing] = useState(false);
-    const [currentValue, setCurrentValue] = useState(student[stat] ?? 0);
-    const [maxValue, setMaxValue] = useState(student[maxStat] ?? 0);
-    const [isLoading, setIsLoading] = useState(false);
-    const { toast } = useToast();
-
-     useEffect(() => {
-        setCurrentValue(student[stat] ?? 0);
-        setMaxValue(student[maxStat] ?? 0);
-    }, [student, stat, maxStat]);
-
-    const handleSave = async () => {
-        setIsLoading(true);
-        const currentAmount = Number(currentValue);
-        const maxAmount = Number(maxValue);
-
-        if (isNaN(currentAmount) || isNaN(maxAmount) || currentAmount < 0 || maxAmount < 0) {
-            toast({ variant: 'destructive', title: 'Invalid Input', description: 'Please enter non-negative numbers.' });
-            setIsLoading(false);
-            return;
-        }
-
-        const cappedCurrentAmount = Math.min(currentAmount, maxAmount);
-        
-        try {
-            const currentResult = await setStudentStat({ teacherUid, studentUid: student.uid, stat, value: cappedCurrentAmount });
-            const maxResult = await setStudentStat({ teacherUid, studentUid: student.uid, stat: maxStat, value: maxAmount });
-
-            if (currentResult.success && maxResult.success) {
-                 toast({ title: 'Stat Updated!', description: `${student.characterName}'s ${label} has been updated.` });
-            } else {
-                throw new Error(currentResult.error || maxResult.error || "An unknown error occurred.");
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
-        } finally {
-            setIsEditing(false);
-            setIsLoading(false);
-        }
-    };
-    
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') handleSave();
-        else if (e.key === 'Escape') {
-            setCurrentValue(student[stat] ?? 0);
-            setMaxValue(student[maxStat] ?? 0);
-            setIsEditing(false);
-        }
-    };
-
-
-    if (isEditing) {
-        return (
-            <div className="space-y-2 cursor-default" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-2">
-                    <Input id={`${stat}-current`} type="number" value={currentValue} onChange={(e) => setCurrentValue(Number(e.target.value))} onKeyDown={handleKeyDown} className="h-8" />
-                    <span>/</span>
-                    <Input id={`${stat}-max`} type="number" value={maxValue} onChange={(e) => setMaxValue(Number(e.target.value))} onKeyDown={handleKeyDown} className="h-8" />
-                </div>
-                 <Button size="sm" onClick={handleSave} disabled={isLoading}>
-                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
-                </Button>
-            </div>
-        )
-    }
-
-    return (
-        <div 
-            className="flex items-center space-x-2 cursor-pointer group"
-            onClick={(e) => { e.stopPropagation(); setIsEditing(true);}}
-        >
-            {icon}
-            <p className="font-semibold text-lg">{currentValue} / {maxValue}</p>
-            <Edit className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-        </div>
-    );
-}
-
-function MeditationDialog({ student, teacherUid, onOpenChange }: { student: Student; teacherUid: string; onOpenChange: (open: boolean) => void }) {
-    const [message, setMessage] = useState('');
-    const [duration, setDuration] = useState<number | string>('');
-    const [showTimer, setShowTimer] = useState(true);
-    const [isSaving, setIsSaving] = useState(false);
-    const { toast } = useToast();
-
-    const handleConfirm = async () => {
-        if (!message.trim()) {
-            toast({ variant: 'destructive', title: 'Message Required', description: 'Please provide a reason for meditation.' });
-            return;
-        }
-        setIsSaving(true);
-        try {
-            const result = await setMeditationStatus({
-                teacherUid,
-                studentUid: student.uid,
-                isInMeditation: true,
-                message,
-                durationInMinutes: Number(duration) || undefined,
-                showTimer,
-            });
-            if (result.success) {
-                toast({ title: 'Student Sent to Meditate', description: `${student.characterName} is now in the Meditation Chamber.` });
-                onOpenChange(false);
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    return (
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Send {student.characterName} to the Meditation Chamber</DialogTitle>
-                <DialogDescription>
-                    Enter a message for the student to reflect on. They will not be able to access their dashboard until you release them, or the optional timer expires.
-                </DialogDescription>
-            </DialogHeader>
-            <div className="py-4 space-y-4">
-                <Textarea
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="e.g., Reflect on your focus during today's history lesson."
-                    rows={4}
-                />
-                 <div className="space-y-2">
-                    <Label htmlFor="meditation-duration">Release After (Minutes, Optional)</Label>
-                    <Input 
-                        id="meditation-duration" 
-                        type="number" 
-                        value={duration}
-                        onChange={e => setDuration(e.target.value)}
-                        placeholder="e.g., 15"
-                    />
-                </div>
-                <div className="flex items-center space-x-2">
-                    <Switch id="show-timer" checked={showTimer} onCheckedChange={setShowTimer} />
-                    <Label htmlFor="show-timer">Show timer to student</Label>
-                </div>
-            </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-                <Button onClick={handleConfirm} disabled={isSaving}>
-                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Confirm
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    );
-}
-
-function ResetPasswordDialog({ student, teacherUid, onOpenChange }: { student: Student; teacherUid: string; onOpenChange: (open: boolean) => void }) {
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    const [isSaving, setIsSaving] = useState(false);
-    const { toast } = useToast();
-
-    const handleReset = async () => {
-        if (!newPassword || newPassword !== confirmPassword) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Passwords must match and not be empty.' });
-            return;
-        }
-        setIsSaving(true);
-        try {
-            const result = await resetStudentPassword({ studentUid: student.uid, newPassword });
-            if (result.success) {
-                toast({ title: 'Password Reset', description: `Password for ${student.characterName} has been changed.` });
-                onOpenChange(false);
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    return (
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Reset Password for {student.characterName}</DialogTitle>
-                <DialogDescription>Enter a new password for this student. They will be able to log in with it immediately.</DialogDescription>
-            </DialogHeader>
-            <div className="py-4 space-y-4">
-                <div className="space-y-2">
-                    <Label htmlFor="new-password">New Password</Label>
-                    <Input id="new-password" type="text" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="confirm-password">Confirm New Password</Label>
-                    <Input id="confirm-password" type="text" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-                </div>
-            </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-                <Button onClick={handleReset} disabled={isSaving || !newPassword || newPassword !== confirmPassword}>
-                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
-                    Set New Password
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    );
-}
+import { auth } from '@/lib/firebase';
+import { EditableText } from './editable-text';
+import { EditableStat } from './editable-stat';
+import { EditablePairedStat } from './editable-paired-stat';
 
 interface StudentCardProps {
   student: Student;
@@ -722,7 +304,7 @@ export function StudentCard({ student, isSelected, onSelect, teacherUid, onSendM
                      <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => setIsNotesOpen(true)}><FileText className="mr-2 h-4 w-4"/> View/Edit Notes</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setIsQuestProgressOpen(true)}><BookOpen className="mr-2 h-4 w-4" /> Set Quest Progress</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setIsPasswordDialogOpen(true)}><KeyRound className="mr-2 h-4 w-4" /> Reset Password</DropdownMenuItem>
+                         <DropdownMenuItem onSelect={() => setIsPasswordDialogOpen(true)}><KeyRound className="mr-2 h-4 w-4" /> Reset Password</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={() => handleMark('add')} disabled={isMarking === 'add' || (student.shadowMarks || 0) >= 3}>
                             {isMarking === 'add' ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <AlertCircle className="mr-2 h-4 w-4"/>}
@@ -758,4 +340,135 @@ export function StudentCard({ student, isSelected, onSelect, teacherUid, onSendM
       </Dialog>
     </>
   );
+}
+
+// Dialog for meditation must be defined outside the component that might be re-rendered frequently
+function MeditationDialog({ student, teacherUid, onOpenChange }: { student: Student; teacherUid: string; onOpenChange: (open: boolean) => void }) {
+    const [message, setMessage] = useState('');
+    const [duration, setDuration] = useState<number | string>('');
+    const [showTimer, setShowTimer] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+    const { toast } = useToast();
+
+    const handleConfirm = async () => {
+        if (!message.trim()) {
+            toast({ variant: 'destructive', title: 'Message Required', description: 'Please provide a reason for meditation.' });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const result = await setMeditationStatus({
+                teacherUid,
+                studentUid: student.uid,
+                isInMeditation: true,
+                message,
+                durationInMinutes: Number(duration) || undefined,
+                showTimer,
+            });
+            if (result.success) {
+                toast({ title: 'Student Sent to Meditate', description: `${student.characterName} is now in the Meditation Chamber.` });
+                onOpenChange(false);
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Send {student.characterName} to the Meditation Chamber</DialogTitle>
+                <DialogDescription>
+                    Enter a message for the student to reflect on. They will not be able to access their dashboard until you release them, or the optional timer expires.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+                <Textarea
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="e.g., Reflect on your focus during today's quest."
+                    rows={4}
+                />
+                 <div className="space-y-2">
+                    <Label htmlFor="meditation-duration">Release After (Minutes, Optional)</Label>
+                    <Input 
+                        id="meditation-duration" 
+                        type="number" 
+                        value={duration}
+                        onChange={e => setDuration(e.target.value)}
+                        placeholder="e.g., 15"
+                    />
+                </div>
+                 <div className="flex items-center space-x-2">
+                    <Switch id="show-timer" checked={showTimer} onCheckedChange={setShowTimer} />
+                    <Label htmlFor="show-timer">Show timer to student</Label>
+                </div>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                <Button onClick={handleConfirm} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Confirm
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    );
+}
+
+function ResetPasswordDialog({ student, teacherUid, onOpenChange }: { student: Student; teacherUid: string; onOpenChange: (open: boolean) => void }) {
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
+    const { toast } = useToast();
+
+    const handleReset = async () => {
+        if (!newPassword || newPassword !== confirmPassword) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Passwords must match and not be empty.' });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const result = await resetStudentPassword({ studentUid: student.uid, newPassword });
+            if (result.success) {
+                toast({ title: 'Password Reset', description: `Password for ${student.characterName} has been changed.` });
+                onOpenChange(false);
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Reset Password for {student.characterName}</DialogTitle>
+                <DialogDescription>Enter a new password for this student. They will be able to log in with it immediately.</DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="new-password">New Password</Label>
+                    <Input id="new-password" type="text" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="confirm-password">Confirm New Password</Label>
+                    <Input id="confirm-password" type="text" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                </div>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                <Button onClick={handleReset} disabled={isSaving || !newPassword || newPassword !== confirmPassword}>
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+                    Set New Password
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    );
 }

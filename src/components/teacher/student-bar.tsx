@@ -1,44 +1,29 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { useState, useEffect } from 'react';
 import type { Student, Company, QuestHub, Chapter } from '@/lib/data';
-import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, FileText, Eye, EyeOff } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-  Dialog,
-} from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider } from '../ui/tooltip';
-import { TeacherNotesDialog } from './teacher-notes-dialog';
-import { toggleStudentVisibility, setMeditationStatus, forceStudentLogout, addShadowMark, removeShadowMark, resetStudentPassword } from '@/ai/flows/manage-student';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Dialog } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
-import { SetQuestProgressDialog } from './set-quest-progress-dialog';
-import { impersonateStudent } from '@/ai/flows/impersonate-student';
+import { useRouter } from 'next/navigation';
 import { signInWithCustomToken } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { cn } from '@/lib/utils';
+import { Star, Coins, Sword, Trophy, Heart, Zap, Loader2, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, FileText, Eye, EyeOff } from 'lucide-react';
 import { Progress } from '../ui/progress';
-
+import { TeacherNotesDialog } from './teacher-notes-dialog';
+import { SetQuestProgressDialog } from './set-quest-progress-dialog';
+import { impersonateStudent } from '@/ai/flows/impersonate-student';
+import { toggleStudentVisibility, setMeditationStatus, forceStudentLogout, addShadowMark, removeShadowMark, resetStudentPassword } from '@/ai/flows/manage-student';
+import { EditableStat } from './editable-stat';
+import { EditablePairedStat } from './editable-paired-stat';
+import { EditableText } from './editable-text';
+import Image from 'next/image';
 
 interface StudentBarProps {
   student: Student;
@@ -79,74 +64,72 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
       toast({ variant: 'destructive', title: 'Error', description: error.message });
     }
   };
-  
-    const handleReleaseFromMeditation = async () => {
-        try {
-            const result = await setMeditationStatus({
-                teacherUid,
-                studentUid: student.uid,
-                isInMeditation: false,
-            });
-            if (result.success) {
-                toast({ title: 'Released', description: `${student.characterName} has been released from the Meditation Chamber.` });
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        }
-    };
-    
-    const handleForceLogout = async () => {
-        try {
-            const result = await forceStudentLogout({
-                teacherUid,
-                studentUid: student.uid,
-            });
-            if (result.success) {
-                toast({ title: 'Logout Signal Sent', description: `${student.characterName} will be logged out on their next action.` });
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        }
-    };
 
-    const handleMark = async (type: 'add' | 'remove') => {
-        setIsMarking(type);
-        try {
-            const result = type === 'add'
-                ? await addShadowMark({ teacherUid, studentUid: student.uid })
-                : await removeShadowMark({ teacherUid, studentUid: student.uid });
-            if (!result.success) {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        } finally {
-            setIsMarking(null);
-        }
+  const handleReleaseFromMeditation = async () => {
+    try {
+      const result = await setMeditationStatus({
+        teacherUid,
+        studentUid: student.uid,
+        isInMeditation: false,
+      });
+      if (result.success) {
+        toast({ title: 'Released', description: `${student.characterName} has been released from the Meditation Chamber.` });
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error', description: error.message });
     }
-    
-    const handleImpersonate = async () => {
-        if (!auth.currentUser) return;
-        setIsImpersonating(true);
-        try {
-            const result = await impersonateStudent(student.uid, auth.currentUser.uid);
-            if (!result.success || !result.customToken) {
-                throw new Error(result.error || "Failed to get impersonation token.");
-            }
-            
-            await signInWithCustomToken(auth, result.customToken);
-            
-            router.push('/dashboard');
-        } catch (error: any) {
-            console.error(error);
-            toast({ variant: 'destructive', title: 'Impersonation Failed', description: error.message });
-            setIsImpersonating(false);
-        }
-    };
+  };
+
+  const handleForceLogout = async () => {
+    try {
+      const result = await forceStudentLogout({
+        teacherUid,
+        studentUid: student.uid,
+      });
+      if (result.success) {
+        toast({ title: 'Logout Signal Sent', description: `${student.characterName} will be logged out on their next action.` });
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    }
+  };
+
+  const handleMark = async (type: 'add' | 'remove') => {
+    setIsMarking(type);
+    try {
+      const result = type === 'add'
+        ? await addShadowMark({ teacherUid, studentUid: student.uid })
+        : await removeShadowMark({ teacherUid, studentUid: student.uid });
+      if (!result.success) {
+        throw new Error(result.error);
+      }
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } finally {
+      setIsMarking(null);
+    }
+  };
+
+  const handleImpersonate = async () => {
+    if (!auth.currentUser) return;
+    setIsImpersonating(true);
+    try {
+      const result = await impersonateStudent(student.uid, auth.currentUser.uid);
+      if (!result.success || !result.customToken) {
+        throw new Error(result.error || "Failed to get impersonation token.");
+      }
+      await signInWithCustomToken(auth, result.customToken);
+      router.push('/dashboard');
+    } catch (error: any) {
+      console.error(error);
+      toast({ variant: 'destructive', title: 'Impersonation Failed', description: error.message });
+      setIsImpersonating(false);
+    }
+  };
 
   return (
     <>
@@ -164,39 +147,43 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
         hubs={hubs}
         chapters={chapters}
       />
+      <Dialog open={isMeditationDialogOpen} onOpenChange={setIsMeditationDialogOpen}>
+        {/* MeditationDialog content would need to be created and passed here */}
+      </Dialog>
+      <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
+        {/* ResetPasswordDialog content would need to be created and passed here */}
+      </Dialog>
       <AlertDialog open={isImpersonateConfirmOpen} onOpenChange={setIsImpersonateConfirmOpen}>
         <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Impersonate {student.characterName}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    You will be temporarily logged in as this student with full access to their account. You will need to log back in as a teacher when you are finished.
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleImpersonate}>
-                    {isImpersonating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Yes, Impersonate
-                </AlertDialogAction>
-            </AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Impersonate {student.characterName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You will be temporarily logged in as this student with full access to their account. You will need to log back in as a teacher when you are finished.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleImpersonate}>
+              {isImpersonating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Yes, Impersonate
+            </AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Dialog>
-      <TooltipProvider>
-        <Card className={cn("flex items-center p-2 transition-all duration-300", isSelected ? "ring-2 ring-primary" : "hover:bg-muted")}>
+      <Card className={cn("flex items-center p-2 transition-all duration-300", isSelected ? "ring-2 ring-primary" : "hover:bg-muted", student.isHidden && "opacity-60 bg-gray-200")}>
         <div className="flex items-center gap-2 flex-grow">
           <Checkbox checked={isSelected} onCheckedChange={onSelect} className="h-5 w-5" />
           <div className="flex-grow grid grid-cols-12 gap-x-2 items-center">
             <div className="col-span-3">
-              <p className="font-bold truncate">{student.characterName}</p>
-              <p className="text-xs text-muted-foreground truncate">{student.studentName}</p>
+              <EditableText student={student} field="studentName" label="Student Name" icon={<User className="w-5 h-5" />} teacherUid={teacherUid} />
+              <EditableText student={student} field="characterName" label="Character Name" icon={<Sword className="w-5 h-5" />} teacherUid={teacherUid} />
             </div>
             <p className="col-span-1 text-sm font-semibold flex items-center gap-1"><Trophy className="h-4 w-4 text-orange-400" /> {student.level}</p>
-            <p className="col-span-2 text-sm flex items-center gap-1"><Star className="h-4 w-4 text-yellow-400" /> {student.xp.toLocaleString()}</p>
-            <p className="col-span-2 text-sm flex items-center gap-1"><Coins className="h-4 w-4 text-amber-500" /> {student.gold.toLocaleString()}</p>
+            <div className="col-span-2"><EditableStat student={student} stat="xp" label="Experience" icon={<Star className="h-5 w-5 text-yellow-400" />} teacherUid={teacherUid} /></div>
+            <div className="col-span-1"><EditableStat student={student} stat="gold" label="Gold" icon={<Coins className="h-5 w-5 text-amber-500" />} teacherUid={teacherUid} /></div>
             <div className="col-span-2 flex flex-col gap-1 text-xs">
-              <div className="flex items-center gap-1"><Heart className="h-3 w-3 text-red-500" /> <Progress value={hpPercentage} className="h-1.5 w-16" /> {student.hp}/{student.maxHp}</div>
-              <div className="flex items-center gap-1"><Zap className="h-3 w-3 text-blue-500" /> <Progress value={mpPercentage} className="h-1.5 w-16" /> {student.mp}/{student.maxMp}</div>
+                <EditablePairedStat student={student} stat="hp" maxStat="maxHp" label="HP" icon={<Heart className="h-5 w-5 text-red-500" />} teacherUid={teacherUid} />
+                <EditablePairedStat student={student} stat="mp" maxStat="maxMp" label="MP" icon={<Zap className="h-5 w-5 text-blue-500" />} teacherUid={teacherUid} />
             </div>
             <div className="col-span-2 flex items-center gap-1 text-sm">
                 <Briefcase className="h-4 w-4"/>
@@ -207,7 +194,7 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
         <div className="flex items-center gap-1">
           <Button size="icon" variant="ghost" onClick={() => onSendMessage(student)} className={cn("relative", student.hasUnreadMessages && "text-red-500")}>
             <MessageSquare className="h-5 w-5" />
-             {student.hasUnreadMessages && <span className="absolute top-1.5 right-1.5 flex h-2 w-2 rounded-full bg-red-600" />}
+            {student.hasUnreadMessages && <span className="absolute top-1.5 right-1.5 flex h-2 w-2 rounded-full bg-red-600" />}
           </Button>
           <Button size="icon" variant="ghost" onClick={() => setIsImpersonateConfirmOpen(true)}>
             <UserCheck className="h-5 w-5" />
@@ -250,8 +237,6 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
           </DropdownMenu>
         </div>
       </Card>
-      </TooltipProvider>
-      </Dialog>
     </>
   );
 }
