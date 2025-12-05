@@ -415,6 +415,21 @@ export default function Dashboard() {
     }
   }, [students, sortOrder, companies, showHidden, companyFilters, searchTerm, activeGuild, guilds]);
   
+  const guildSpecificHubs = useMemo(() => {
+    if (!activeGuild) return [];
+    return hubs.filter(hub => {
+        if (activeGuild.isPrimary) {
+            return !hub.guildId || hub.guildId === 'primary';
+        }
+        return hub.guildId === activeGuild.id;
+    });
+  }, [hubs, activeGuild]);
+
+  const guildSpecificChapters = useMemo(() => {
+    const hubIds = new Set(guildSpecificHubs.map(h => h.id));
+    return chapters.filter(chapter => hubIds.has(chapter.hubId));
+  }, [chapters, guildSpecificHubs]);
+
   const handleCompanyFilterChange = (filterId: string) => {
     if (filterId === 'all') {
         setCompanyFilters(['all']);
@@ -1088,7 +1103,7 @@ export default function Dashboard() {
                                 >
                                     Freelancers
                                 </DropdownMenuCheckboxItem>
-                                {companies.map(company => (
+                                {companies.filter(c => c.guildId === activeGuild?.id).map(company => (
                                     <DropdownMenuCheckboxItem
                                         key={company.id}
                                         checked={companyFilters.includes(company.id)}
