@@ -186,7 +186,7 @@ function NewQuestForm() {
   const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
 
   const worldMapUrl = useMemo(() => {
-    return activeGuild?.worldMapUrl || teacherData?.worldMapUrl || defaultWorldMap;
+    return activeGuild?.worldMapUrl || teacherData.worldMapUrl || defaultWorldMap;
   }, [activeGuild, teacherData]);
 
 
@@ -638,6 +638,15 @@ function NewQuestForm() {
         return [...sidequests, ...standard];
     }, [hubs, activeGuild]);
 
+    const companiesInGuild = useMemo(() => {
+        if (!activeGuild) return [];
+        if (activeGuild.isPrimary) {
+            return companies.filter(c => !c.guildId || c.guildId === 'primary');
+        }
+        return companies.filter(c => c.guildId === activeGuild.id);
+    }, [companies, activeGuild]);
+
+
     if (isLoading) {
         return (
              <div className="flex min-h-screen w-full flex-col bg-muted/40"><TeacherHeader /><main className="flex-1 p-4 md:p-6 lg:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></main></div>
@@ -807,7 +816,7 @@ function NewQuestForm() {
                                         <div className="space-y-2 pl-2">
                                             <Label>Assign to specific companies:</Label>
                                             <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                                                {companies.map(company => (
+                                                {companiesInGuild.map(company => (
                                                     <div key={company.id} className="flex items-center space-x-2">
                                                         <Checkbox
                                                             id={`company-hub-${company.id}`}

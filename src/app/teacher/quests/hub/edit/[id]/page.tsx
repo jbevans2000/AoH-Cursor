@@ -239,6 +239,11 @@ export default function EditQuestHubPage() {
         }
     }
     
+    const companiesInGuild = useMemo(() => {
+        const hubGuildId = hub?.guildId || 'primary';
+        return companies.filter(c => (c.guildId || 'primary') === hubGuildId);
+    }, [companies, hub]);
+
     if (isLoading || !hub || !teacher) {
         return (
             <div className="flex min-h-screen w-full flex-col bg-muted/40">
@@ -357,9 +362,9 @@ export default function EditQuestHubPage() {
                                         
                                         {!isVisibleToAll && (
                                             <div className="space-y-2 pt-4 border-t animate-in fade-in-50">
-                                                <h4 className="font-semibold">Assign to Companies:</h4>
+                                                <h4 className="font-semibold">Assign to Companies in "{activeGuild?.name}":</h4>
                                                 <div className="grid grid-cols-2 gap-2">
-                                                    {companies.map(company => (
+                                                    {companiesInGuild.map(company => (
                                                         <div key={company.id} className="flex items-center space-x-2">
                                                             <Checkbox
                                                                 id={`company-${company.id}`}
