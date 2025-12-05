@@ -269,20 +269,17 @@ export default function QuestsPage() {
   const { toast } = useToast();
   const [hubs, setHubs] = useState<QuestHub[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
-  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [teacher, setTeacher] = useState<User | null>(null);
   const [teacherData, setTeacherData] = useState<{sagas?: string[], worldMapUrl?: string}>({});
   
-  // State for world map dialog
   const [isMapDialogOpen, setIsMapDialogOpen] = useState(false);
   const [isWorldMapGalleryOpen, setIsWorldMapGalleryOpen] = useState(false);
   const [mapImageFile, setMapImageFile] = useState<File | null>(null);
   const [isUploadingMap, setIsUploadingMap] = useState(false);
   const [isReverting, setIsReverting] = useState(false);
 
-  // State for hub deletion
   const [hubToDelete, setHubToDelete] = useState<QuestHub | null>(null);
   const [isDeletingHub, setIsDeletingHub] = useState(false);
 
@@ -299,10 +296,7 @@ export default function QuestsPage() {
   const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
   
   const worldMapUrl = useMemo(() => {
-    if (activeGuild?.isPrimary) {
-      return teacherData?.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
-    }
-    return activeGuild?.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
+    return activeGuild?.worldMapUrl || teacherData?.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
   }, [activeGuild, teacherData]);
 
   useEffect(() => {
@@ -364,7 +358,6 @@ export default function QuestsPage() {
         const hubsRef = collection(db, 'teachers', mainTeacherUid, 'questHubs');
         const chaptersRef = collection(db, 'teachers', mainTeacherUid, 'chapters');
         const teacherRef = doc(db, 'teachers', mainTeacherUid);
-        const companiesRef = collection(db, 'teachers', mainTeacherUid, 'companies');
         const libraryHubsRef = collection(db, 'library_hubs');
 
         unsubscribers.push(onSnapshot(hubsRef, (querySnapshot) => {
@@ -381,10 +374,6 @@ export default function QuestsPage() {
             if (docSnap.exists()) {
                 setTeacherData(docSnap.data() as { sagas?: string[], worldMapUrl?: string });
             }
-        }));
-
-        unsubscribers.push(onSnapshot(companiesRef, (snapshot) => {
-            setCompanies(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
         }));
 
         unsubscribers.push(onSnapshot(libraryHubsRef, (snapshot) => {
@@ -526,7 +515,7 @@ export default function QuestsPage() {
 
   return (
     <>
-      <ShareDialog isOpen={isShareDialogOpen} onOpenChange={setIsShareDialogOpen} hubs={sortedHubs} allLibraryHubs={allLibraryHubs} teacher={teacher} teacherSagas={teacherData?.sagas || []}/>
+      <ShareDialog isOpen={isShareDialogOpen} onOpenChange={setIsShareDialogOpen} hubs={hubs} allLibraryHubs={allLibraryHubs} teacher={teacher} teacherSagas={teacherData?.sagas || []}/>
       <Dialog open={isMapDialogOpen} onOpenChange={setIsMapDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -633,11 +622,11 @@ export default function QuestsPage() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl font-bold">The Quest Archives</h1>
           <div className="flex gap-2">
-            <Button onClick={() => router.push('/teacher/dashboard')} variant="outline">
+            <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
               <LayoutDashboard className="mr-2 h-5 w-5" />
               Return to Podium
             </Button>
-             <Button variant="secondary" onClick={() => setIsMapDialogOpen(true)}>
+            <Button variant="secondary" onClick={() => setIsMapDialogOpen(true)}>
                 <ImageIcon className="mr-2 h-5 w-5" />
                 Set World Map
             </Button>
@@ -649,9 +638,9 @@ export default function QuestsPage() {
               <Share className="mr-2 h-5 w-5" />
               Share Your Quests
             </Button>
-            <Button onClick={() => router.push('/teacher/quests/new')}>
+            <Button onClick={() => router.push('/teacher/quests/new?hubOnly=true')}>
               <PlusCircle className="mr-2 h-5 w-5" />
-              Create New Quest
+              Create New Hub
             </Button>
           </div>
         </div>
@@ -693,10 +682,6 @@ export default function QuestsPage() {
                     <Accordion type="multiple" className="w-full">
                         {sortedHubs.filter(hub => showHiddenHubs || !hiddenHubIds.includes(hub.id)).map(hub => {
                             const hubChapters = chapters.filter(c => c.hubId === hub.id).sort((a,b) => a.chapterNumber - b.chapterNumber);
-                            const assignedCompanies = hub.assignedCompanyIds?.map(id => companies.find(c => c.id === id)?.name).filter(Boolean);
-                            const visibilityText = (hub.isVisibleToAll === false && assignedCompanies && assignedCompanies.length > 0)
-                                ? assignedCompanies.join(', ')
-                                : "All Students";
                             const isSideQuest = hub.hubType === 'sidequest';
 
                             return (
@@ -719,19 +704,17 @@ export default function QuestsPage() {
                                             <Button variant="ghost" size="icon" onClick={() => setHubToDelete(hub)}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>
-                                            <Link href={`/teacher/quests/new?hubId=${hub.id}`} passHref>
-                                                <Button variant="ghost" size="sm" onClick={(e) => e.stopPropagation()}>
-                                                    <PlusCircle className="mr-2 h-4 w-4" />
-                                                    Write Chapter in this Hub
-                                                </Button>
-                                            </Link>
                                         </div>
                                     </div>
                                     <AccordionContent>
                                         <div className="pl-4 space-y-2">
-                                            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground pb-2">
-                                                <Users className="h-4 w-4" />
-                                                <span>Visible to: {visibilityText}</span>
+                                            <div className="flex justify-end mb-2">
+                                                <Link href={`/teacher/quests/new?hubId=${hub.id}`} passHref>
+                                                    <Button variant="secondary" size="sm">
+                                                        <PlusCircle className="mr-2 h-4 w-4" />
+                                                        Write Chapter in this Hub
+                                                    </Button>
+                                                </Link>
                                             </div>
                                             {hubChapters.length > 0 ? (
                                                 <ul className="space-y-2">
