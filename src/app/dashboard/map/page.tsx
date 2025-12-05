@@ -52,7 +52,7 @@ export default function WorldMapPage() {
                         }
                         setIsLoading(false);
                     });
-                    return () => studentUnsubscribe();
+                    // This will need to be cleaned up, but we must return it from the top-level useEffect
                 } else {
                      router.push('/');
                      setIsLoading(false);
@@ -87,7 +87,14 @@ export default function WorldMapPage() {
           const isActive = hub.isActive ?? true; // Default to active if not set
           if (!isActive) return false;
 
-          // Check if it's a side quest hub, which is always visible if active
+          // Check guild visibility
+          const studentGuildId = student.guildId || 'primary';
+          const hubGuildId = hub.guildId || 'primary';
+          if (studentGuildId !== hubGuildId) {
+            return false;
+          }
+
+          // Check if it's a side quest hub, which is always visible if active and guild matches
           if (hub.hubType === 'sidequest') {
               return true;
           }

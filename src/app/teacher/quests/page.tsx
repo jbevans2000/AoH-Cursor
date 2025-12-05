@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -49,6 +50,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu";
+import { useGuild } from '@/context/GuildContext';
 
 
 interface ShareDialogProps {
@@ -294,6 +296,8 @@ export default function QuestsPage() {
   const [showHiddenHubs, setShowHiddenHubs] = useState(false);
   const [hiddenHubIds, setHiddenHubIds] = useState<string[]>([]);
   const localStorageKey = useMemo(() => teacher ? `hiddenHubs-${teacher.uid}` : null, [teacher]);
+  
+  const { activeGuild } = useGuild();
 
   useEffect(() => {
     if (!localStorageKey) return;
@@ -398,21 +402,24 @@ export default function QuestsPage() {
     };
   }, [teacher]);
   
-    const sortedHubs = useMemo(() => {
-        return [...hubs].sort((a, b) => {
-            const aIsSideQuest = a.hubType === 'sidequest';
-            const bIsSideQuest = b.hubType === 'sidequest';
+  const sortedHubs = useMemo(() => {
+      if (!activeGuild) return [];
+      const visibleHubs = hubs.filter(hub => {
+          if (activeGuild.isPrimary) {
+              return !hub.guildId || hub.guildId === 'primary';
+          }
+          return hub.guildId === activeGuild.id;
+      });
 
-            if (aIsSideQuest && !bIsSideQuest) return -1;
-            if (!aIsSideQuest && bIsSideQuest) return 1;
-            
-            if(aIsSideQuest && bIsSideQuest) {
-                return a.name.localeCompare(b.name);
-            }
-
-            return a.hubOrder - b.hubOrder;
-        });
-    }, [hubs]);
+      return [...visibleHubs].sort((a, b) => {
+          const aIsSideQuest = a.hubType === 'sidequest';
+          const bIsSideQuest = b.hubType === 'sidequest';
+          if (aIsSideQuest && !bIsSideQuest) return -1;
+          if (!aIsSideQuest && bIsSideQuest) return 1;
+          if (aIsSideQuest && bIsSideQuest) return a.name.localeCompare(b.name);
+          return (a.hubOrder || 0) - (b.hubOrder || 0);
+      });
+  }, [hubs, activeGuild]);
 
   const handleDeleteChapter = async (chapterId: string) => {
     if (!teacher) return;

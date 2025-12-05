@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, Suspense, useMemo, useRef } from 'react';
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Textarea } from '@/components/ui/textarea';
 import type { Editor as TinyMCEEditor } from 'tinymce';
+import { useGuild } from '@/context/GuildContext';
 
 
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
@@ -180,6 +182,8 @@ function NewQuestForm() {
 
   // State for question image uploads
   const [uploadingQuestionImage, setUploadingQuestionImage] = useState<string | number | null>(null);
+  
+  const { activeGuild } = useGuild();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
@@ -351,7 +355,7 @@ function NewQuestForm() {
             return q;
         }));
     };
-
+    
     const handleAddAnswerChoice = (qId: string) => {
         setQuizQuestions(prev => prev.map(q => q.id === qId ? { ...q, answers: [...q.answers, ''] } : q));
     }
@@ -492,7 +496,7 @@ function NewQuestForm() {
   }
 
   const handleSaveQuest = async () => {
-    if (!validateInputs() || !teacher) return;
+    if (!validateInputs() || !teacher || !activeGuild) return;
     setIsSaving(true);
     
     try {
@@ -506,6 +510,7 @@ function NewQuestForm() {
                 coordinates: hubCoordinates,
                 hubOrder: newHubType === 'sidequest' ? 0 : newHubOrder,
                 hubType: newHubType,
+                guildId: activeGuild.id, // Assign active guild ID
                 createdAt: serverTimestamp(),
                 isVisibleToAll: hubIsVisibleToAll,
                 assignedCompanyIds: hubIsVisibleToAll ? [] : hubAssignedCompanyIds,
@@ -914,32 +919,32 @@ function NewQuestForm() {
                             </div>
                         </div>
                         {currentLessonPart ? (
-                            <div className="p-4 border rounded-md bg-background/50 space-y-4">
-                                <RichTextEditor
-                                    value={currentLessonPart.content}
-                                    onChange={(content) => handleLessonPartChange(currentLessonPartIndex, content)}
-                                />
-                                <div className="flex justify-between items-center mt-4">
-                                    <Button onClick={() => setCurrentLessonPartIndex(p => p - 1)} disabled={currentLessonPartIndex === 0}>
-                                        <ArrowLeft className="mr-2 h-4 w-4" /> Previous
-                                    </Button>
-                                    <span className="text-sm font-semibold text-muted-foreground">
-                                        Part {currentLessonPartIndex + 1} of {lessonParts.length}
-                                    </span>
-                                    <Button onClick={() => setCurrentLessonPartIndex(p => p + 1)} disabled={currentLessonPartIndex === lessonParts.length - 1}>
-                                        Next <ArrowRight className="ml-2 h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </div>
-                        ) : (
-                             <div className="text-center p-8 border-2 border-dashed rounded-lg">
-                                <p className="text-muted-foreground">This lesson has no content parts yet.</p>
-                                <Button onClick={handleAddLessonPart} className="mt-4">
-                                    <PlusCircle className="mr-2 h-4 w-4" /> Add the First Part
-                                </Button>
-                            </div>
-                        )}
-                    </TabsContent>
+                               <div className="p-4 border rounded-md bg-background/50 space-y-4">
+                                  <RichTextEditor
+                                      value={currentLessonPart.content}
+                                      onChange={(content) => handleLessonPartChange(currentLessonPartIndex, content)}
+                                  />
+                                  <div className="flex justify-between items-center mt-4">
+                                      <Button onClick={() => setCurrentLessonPartIndex(p => p - 1)} disabled={currentLessonPartIndex === 0}>
+                                          <ArrowLeft className="mr-2 h-4 w-4" /> Previous
+                                      </Button>
+                                      <span className="text-sm font-semibold text-muted-foreground">
+                                          Part {currentLessonPartIndex + 1} of {lessonParts.length}
+                                      </span>
+                                      <Button onClick={() => setCurrentLessonPartIndex(p => p + 1)} disabled={currentLessonPartIndex === lessonParts.length - 1}>
+                                          Next <ArrowRight className="ml-2 h-4 w-4" />
+                                      </Button>
+                                  </div>
+                              </div>
+                          ) : (
+                               <div className="text-center p-8 border-2 border-dashed rounded-lg">
+                                  <p className="text-muted-foreground">This lesson has no content parts yet.</p>
+                                  <Button onClick={handleAddLessonPart} className="mt-4">
+                                      <PlusCircle className="mr-2 h-4 w-4" /> Add the First Part
+                                  </Button>
+                              </div>
+                          )}
+                      </TabsContent>
                       <TabsContent value="quiz" className="mt-6 space-y-6">
                             <div className="space-y-4 p-6 border rounded-lg bg-background/30">
                                 <h3 className="text-xl font-semibold flex items-center gap-2"><Sparkles className="text-primary" /> Generate Questions with the Oracle</h3>

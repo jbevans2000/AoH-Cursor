@@ -40,6 +40,7 @@ export interface QuestHub {
     assignedCompanyIds?: string[];
     isActive?: boolean; // New field to control hub visibility
     hubType?: 'standard' | 'sidequest'; // New field for hub type
+    guildId?: string; // ID of the guild this hub belongs to
 }
 
 export interface LessonPart {
