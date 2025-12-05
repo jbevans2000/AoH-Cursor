@@ -276,7 +276,7 @@ function CopyHubDialog({ isOpen, onOpenChange, hub, teacher, onConfirm }: {
     const [selectedGuildId, setSelectedGuildId] = useState<string>('');
     const [isCopying, setIsCopying] = useState(false);
 
-    const availableGuilds = guilds.filter(g => g.id !== hub?.guildId && g.id !== 'primary');
+    const availableGuilds = guilds.filter(g => g.id !== (hub?.guildId || 'primary'));
 
     useEffect(() => {
         if (!isOpen) {
@@ -732,7 +732,7 @@ export default function QuestsPage() {
             </Button>
             <Button onClick={() => setIsShareDialogOpen(true)}>
               <Share className="mr-2 h-5 w-5" />
-              Share Your Quests
+              Share Your Hubs
             </Button>
             <Button onClick={() => router.push('/teacher/quests/new?hubOnly=true')}>
               <PlusCircle className="mr-2 h-5 w-5" />
