@@ -32,13 +32,15 @@ export default function RoyalCommissionPage() {
                             <p className="text-muted-foreground text-lg font-headline">The Empress’s Scientific Inquiry: Mutations Across Luminaria</p>
                         </CardHeader>
                         <CardContent className="pt-0">
-                            <div className="relative w-full aspect-[2/1] mb-6">
-                                <Image
-                                    alt="A collage of mutated fantasy creatures"
-                                    layout="fill"
-                                    className="object-cover rounded-md"
-                                    src="https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/2025-09-07T03-35-07_84193%2FChatGPT%20Image%20Oct%2027%2C%202025%2C%2007_28_13%20PM.png?alt=media&token=4d00031b-32f3-4e8a-b75f-baa7d971b34a"
-                                />
+                             <div className="aspect-video w-full">
+                                <iframe
+                                    className="w-full h-full rounded-lg"
+                                    src="https://www.youtube.com/embed/Om2gV7DijB4"
+                                    title="YouTube video player"
+                                    frameBorder="0"
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                    allowFullScreen>
+                                </iframe>
                             </div>
                         </CardContent>
                         <CardContent className="pt-0 space-y-6">
