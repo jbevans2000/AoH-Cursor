@@ -1,11 +1,12 @@
 
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { collection, doc, getDoc, onSnapshot, writeBatch, deleteDoc, getDocs, query, where, updateDoc, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { Student, PendingStudent, ClassType, Company, QuestHub, Chapter, Teacher } from '@/lib/data';
+import type { Student, PendingStudent, ClassType, Company, QuestHub, Chapter, Teacher, Guild } from '@/lib/data';
 import { TeacherHeader } from "@/components/teacher/teacher-header";
 import { StudentList } from "@/components/teacher/student-list";
 import { StudentListAsRows } from '@/components/teacher/student-list-as-rows';
@@ -117,7 +118,7 @@ export default function Dashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const { guilds, activeGuild, setActiveGuild } = useGuild();
+  const { activeGuild } = useGuild();
 
   const [showWelcomeDialog, setShowWelcomeDialog] = useState(false);
   const [showBetaWelcomeDialog, setShowBetaWelcomeDialog] = useState(false);
@@ -842,7 +843,7 @@ export default function Dashboard() {
                     </Dialog>
                     
                     <div className="mb-4 bg-white/90 p-4 rounded-lg shadow-md">
-                        <h1 className="text-3xl font-bold">{teacherData?.className || 'The Guild Leader\'s Dais'}</h1>
+                        <h1 className="text-3xl font-bold">{activeGuild?.name || 'Loading...'}</h1>
                         {!isCoTeacher && teacherData?.classCode && (
                             <div className="flex items-center gap-2 mt-2">
                                 <p className="text-muted-foreground">Your Guild Code:</p>

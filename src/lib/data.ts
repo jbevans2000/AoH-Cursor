@@ -22,6 +22,13 @@ export interface Message {
   senderName?: string; // For student->teacher or teacher->admin messages
 }
 
+export type Guild = {
+    id: string;
+    name: string;
+    isPrimary?: boolean;
+    createdAt?: any;
+}
+
 export type Teacher = {
     id: string;
     name: string;
@@ -72,6 +79,7 @@ export type Student = {
     lastUsedProvision?: any; // Timestamp for Provision caster cooldown
     lastReceivedProvision?: any; // Timestamp for Provision target cooldown
     companyId?: string;
+    guildId?: string; // The ID of the guild (classroom) this student belongs to.
     inBattle: boolean; 
     inDuel?: boolean;
     inventory?: { [boonId: string]: number }; // Map of boonId to quantity
