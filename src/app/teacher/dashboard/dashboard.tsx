@@ -796,6 +796,12 @@ export default function Dashboard() {
     const visibleStudentUids = getVisibleStudentUids();
     const allVisibleSelected = visibleStudentUids.length > 0 && visibleStudentUids.every(uid => selectedStudents.includes(uid));
 
+    // This is the fix: filter out archived students from the selection count.
+    const activeSelectedStudents = selectedStudents.filter(uid => {
+        const student = students.find(s => s.uid === uid);
+        return student && !student.isArchived;
+    });
+
     if (isLoading || !teacher || !teacherData) {
         return (
            <div className="flex min-h-screen w-full flex-col">
@@ -1026,7 +1032,7 @@ export default function Dashboard() {
                                     <Check className="mr-2 h-4 w-4" />
                                     <span>Manage Quest Completion</span>
                                 </DropdownMenuItem>
-                                 <DropdownMenuItem onSelect={() => setIsBulkQuestProgressOpen(true)} disabled={selectedStudents.length === 0}>
+                                 <DropdownMenuItem onSelect={() => setIsBulkQuestProgressOpen(true)} disabled={activeSelectedStudents.length === 0}>
                                     <BookOpen className="mr-2 h-4 w-4" />
                                     Set Quest Progress
                                 </DropdownMenuItem>
@@ -1049,7 +1055,7 @@ export default function Dashboard() {
                                     <HeartPulse className="mr-2 h-4 w-4" />
                                     Set Daily HP/MP Regen
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => setIsBulkMeditationOpen(true)} disabled={selectedStudents.length === 0}>
+                                <DropdownMenuItem onSelect={() => setIsBulkMeditationOpen(true)} disabled={activeSelectedStudents.length === 0}>
                                     <Moon className="mr-2 h-4 w-4" />
                                     Send Selected to Meditation
                                 </DropdownMenuItem>
@@ -1129,7 +1135,7 @@ export default function Dashboard() {
 
                         <Dialog open={isRewardsDialogOpen} onOpenChange={setIsRewardsDialogOpen}>
                         <DialogTrigger asChild>
-                            <Button disabled={selectedStudents.length === 0} className="bg-green-600 hover:bg-green-700 text-white border-black border">
+                            <Button disabled={activeSelectedStudents.length === 0} className="bg-green-600 hover:bg-green-700 text-white border-black border">
                                 <Star className="mr-2 h-4 w-4" /> Bestow Rewards
                             </Button>
                         </DialogTrigger>
@@ -1183,9 +1189,9 @@ export default function Dashboard() {
                                 </div>
                             </div>
                             <DialogFooter>
-                                <Button onClick={handleAwardRewards} disabled={isAwarding || selectedStudents.length === 0}>
+                                <Button onClick={handleAwardRewards} disabled={isAwarding || activeSelectedStudents.length === 0}>
                                     {isAwarding ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                                    Confirm Award ({selectedStudents.length} selected)
+                                    Confirm Award ({activeSelectedStudents.length} selected)
                                 </Button>
                             </DialogFooter>
                         </DialogContent>
@@ -1195,14 +1201,14 @@ export default function Dashboard() {
                             isOpen={isHpMpDialogOpen}
                             onOpenChange={setIsHpMpDialogOpen}
                             mode={hpMpDialogMode}
-                            selectedStudents={selectedStudents}
+                            selectedStudents={activeSelectedStudents}
                             teacherUid={teacherUidToUse!}
                             onSuccess={() => setSelectedStudents([])}
                         />
 
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button disabled={selectedStudents.length === 0} className="bg-red-600 hover:bg-red-700 text-white border-black border">
+                                <Button disabled={activeSelectedStudents.length === 0} className="bg-red-600 hover:bg-red-700 text-white border-black border">
                                     <HeartPulse className="mr-2 h-4 w-4" /> HP/MP Management
                                 </Button>
                             </DropdownMenuTrigger>
@@ -1222,7 +1228,7 @@ export default function Dashboard() {
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
-                         <Button variant="outline" className="border border-black" onClick={() => setIsBulkMeditationOpen(true)} disabled={selectedStudents.length === 0}>
+                         <Button variant="outline" className="border border-black" onClick={() => setIsBulkMeditationOpen(true)} disabled={activeSelectedStudents.length === 0}>
                             <Moon className="mr-2 h-4 w-4" /> Send to Meditation
                         </Button>
                         <Button variant="secondary" onClick={handleReleaseAll} disabled={isReleasingAll} className="text-black border-black">
@@ -1242,7 +1248,7 @@ export default function Dashboard() {
                         <Dialog open={isBulkMeditationOpen} onOpenChange={setIsBulkMeditationOpen}>
                             <DialogContent>
                                 <DialogHeader>
-                                    <DialogTitle>Send {selectedStudents.length} Student(s) to Meditation</DialogTitle>
+                                    <DialogTitle>Send {activeSelectedStudents.length} Student(s) to Meditation</DialogTitle>
                                     <DialogDescription>
                                         Enter a message for the selected students to reflect on.
                                     </DialogDescription>
@@ -1293,7 +1299,7 @@ export default function Dashboard() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label htmlFor="reminder-message">Message</Label>
-                                        <Textarea id="reminder-message" value={reminderMessage.replace(/\\n/g, '\n')} onChange={(e) => setReminderMessage(e.target.value)} rows={6} />
+                                        <Textarea id="reminder-message" value={reminderMessage.replace(/\\n/g, '\\n')} onChange={(e) => setReminderMessage(e.target.value)} rows={6} />
                                     </div>
                                 </div>
                                 <DialogFooter>
