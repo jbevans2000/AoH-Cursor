@@ -761,7 +761,7 @@ export default function Dashboard() {
         setIsAssigning(true);
         try {
             const studentRef = doc(db, 'teachers', teacherUidToUse, 'students', studentToAssign.uid);
-            await updateDoc(studentRef, { guildId: destinationGuildId });
+            await updateDoc(studentRef, { guildId: destinationGuildId, companyId: '' });
             toast({ title: "Student Moved", description: `${studentToAssign.characterName} has been assigned to the new guild.`});
             setIsAssignGuildOpen(false);
             setStudentToAssign(null);
@@ -1397,5 +1397,3 @@ export default function Dashboard() {
         </div>
       );
 }
-
-    
