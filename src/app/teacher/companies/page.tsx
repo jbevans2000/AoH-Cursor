@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo, useContext } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot, doc, addDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, getDocs, getDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, addDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, getDocs, getDoc, query } from 'firebase/firestore';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, auth, app } from '@/lib/firebase';
 import type { Student, Company } from '@/lib/data';
@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, PlusCircle, Edit, Trash2, Loader2, Upload, Users, Briefcase, X, UserX, UserPlus, ChevronDown } from 'lucide-react';
@@ -229,7 +229,7 @@ export default function CompaniesPage() {
         if (!activeGuild) return [];
         if (activeGuild.isPrimary) {
             const secondaryGuildIds = guilds.filter(g => !g.isPrimary).map(g => g.id);
-            return companies.filter(c => !c.guildId || !secondaryGuildIds.includes(c.guildId));
+            return companies.filter(c => !c.guildId || c.guildId === 'primary');
         }
         return companies.filter(c => c.guildId === activeGuild.id);
     }, [companies, activeGuild, guilds]);
