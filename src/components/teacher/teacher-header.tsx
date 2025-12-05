@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { School, LogOut, LifeBuoy, Shield, User as UserIcon, MessageSquare, Rss, CheckCheck, BookOpen, Briefcase, ChevronDown, LayoutDashboard, Gamepad2, PlusCircle, Edit, Trash2, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -31,12 +31,14 @@ import {
 import type { Permissions } from '@/app/teacher/profile/page';
 import { createGuild, updateGuild, deleteGuild, type Guild } from '@/ai/flows/manage-guilds';
 import { Input } from '../ui/input';
+import { Label } from '../ui/label';
 import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
