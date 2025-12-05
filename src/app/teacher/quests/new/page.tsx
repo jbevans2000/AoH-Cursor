@@ -189,6 +189,7 @@ function NewQuestForm() {
     return activeGuild?.worldMapUrl || teacherData?.worldMapUrl || defaultWorldMap;
   }, [activeGuild, teacherData]);
 
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async user => {
         if (user) {
@@ -213,19 +214,30 @@ function NewQuestForm() {
     const fetchInitialData = async () => {
         setIsLoading(true);
         try {
-            // Fetch Hubs
-            const hubsQuery = query(collection(db, 'teachers', mainTeacherUid, 'questHubs'), orderBy('hubOrder'));
+            // Fetch Hubs and filter by active guild
+            const hubsQuery = query(
+                collection(db, 'teachers', mainTeacherUid, 'questHubs'),
+                orderBy('hubOrder')
+            );
             const hubsSnapshot = await getDocs(hubsQuery);
             const hubsData = hubsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuestHub));
+            
+            const filteredHubs = hubsData.filter(hub => {
+                if (activeGuild?.isPrimary) {
+                    return !hub.guildId || hub.guildId === 'primary';
+                }
+                return hub.guildId === activeGuild?.id;
+            });
+            const standardHubsInGuild = filteredHubs.filter(h => h.hubType !== 'sidequest');
             setHubs(hubsData);
-            setNewHubOrder(hubsData.length + 1);
+            setNewHubOrder(standardHubsInGuild.length + 1);
             
             // Fetch Companies
             const companiesQuery = collection(db, 'teachers', mainTeacherUid, 'companies');
             const companiesSnapshot = await getDocs(companiesQuery);
             setCompanies(companiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company)));
 
-            // Fetch Teacher's custom world map
+            // Fetch Teacher's custom world map for fallback
             const teacherRef = doc(db, 'teachers', mainTeacherUid);
             const teacherSnap = await getDoc(teacherRef);
             if (teacherSnap.exists()) {
@@ -244,7 +256,7 @@ function NewQuestForm() {
         }
     };
     fetchInitialData();
-  }, [mainTeacherUid, toast, searchParams]);
+  }, [mainTeacherUid, toast, searchParams, activeGuild]);
 
   useEffect(() => {
     if (!selectedHubId || selectedHubId === 'new' || !mainTeacherUid) {
@@ -527,6 +539,7 @@ function NewQuestForm() {
                 areRewardsEnabled: hubAreRewardsEnabled,
                 rewardXp: Number(hubRewardXp) || 0,
                 rewardGold: Number(hubRewardGold) || 0,
+                isActive: true,
             });
             finalHubId = newHubRef.id;
             toast({ title: 'Hub Created!', description: 'The new quest hub has been added to your world map.' });
@@ -722,7 +735,7 @@ function NewQuestForm() {
                                           placeholder="e.g., 2"
                                           value={newHubType === 'sidequest' ? '' : newHubOrder}
                                           onChange={e => setNewHubOrder(Number(e.target.value))}
-                                          disabled={isSaving || newHubType === 'sidequest'}
+                                          disabled={isSaving || newHubType === 'sidequest'} 
                                           />
                                           {newHubType === 'sidequest' && <p className="text-xs text-muted-foreground">Order is not applicable for Side Quest hubs.</p>}
                                   </div>
@@ -1119,5 +1132,4 @@ export default function NewQuestPage() {
         </Suspense>
     )
 }
-
-    
+`
