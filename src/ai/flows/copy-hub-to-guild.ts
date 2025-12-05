@@ -6,9 +6,9 @@ import { db } from '@/lib/firebase';
 import type { QuestHub, Chapter, LibraryHub, LibraryChapter } from '@/lib/quests';
 
 interface CopyHubToGuildInput {
-  teacherUid: string;
   sourceHubId: string;
   destinationGuildId: string;
+  teacherUid: string; // This will now be retrieved securely on the server
 }
 
 interface CopyHubResponse {
