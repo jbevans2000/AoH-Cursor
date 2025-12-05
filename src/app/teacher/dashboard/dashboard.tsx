@@ -1297,7 +1297,7 @@ export default function Dashboard() {
                                 const members = sortedStudents.data[companyId] || [];
                                 return (
                                     <div key={companyId}>
-                                        <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
+                                        <h2 className="text-2xl font-bold mb-2 flex items-center gap-2 text-white">
                                             <Briefcase /> {company?.name}
                                         </h2>
                                         {viewMode === 'list' ? (
@@ -1312,7 +1312,7 @@ export default function Dashboard() {
                             })}
                             {sortedStudents.freelancers.length > 0 && (
                                 <div>
-                                    <h2 className="text-2xl font-bold mb-2">Freelancers</h2>
+                                    <h2 className="text-2xl font-bold mb-2 text-white">Freelancers</h2>
                                     {viewMode === 'list' ? (
                                         <div className="grid md:grid-cols-2 gap-2">
                                             <StudentListAsRows students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
@@ -1339,4 +1339,5 @@ export default function Dashboard() {
 }
 
   
+
 
