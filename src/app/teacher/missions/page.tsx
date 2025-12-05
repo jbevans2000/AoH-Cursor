@@ -44,7 +44,7 @@ export default function StudentMissionsPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
-    const [missions, setMissions] = useState<Mission[]>([]);
+    const [allMissions, setAllMissions] = useState<Mission[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const { activeGuild } = useGuild();
@@ -69,27 +69,36 @@ export default function StudentMissionsPage() {
     }, [router]);
     
     useEffect(() => {
-        if (!mainTeacherUid || !activeGuild) return;
+        if (!mainTeacherUid) return;
 
         setIsLoading(true);
         const missionsRef = collection(db, 'teachers', mainTeacherUid, 'missions');
-        const q = query(missionsRef, 
-            where('guildId', '==', activeGuild.id), 
-            orderBy('createdAt', 'desc')
-        );
+        const q = query(missionsRef, orderBy('createdAt', 'desc'));
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            setMissions(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mission)));
+            setAllMissions(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mission)));
             setIsLoading(false);
         }, (error) => {
             console.error("Error fetching missions: ", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not load your missions for this guild.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not load your missions.' });
             setIsLoading(false);
         });
 
         return () => unsubscribe();
 
-    }, [mainTeacherUid, activeGuild, toast]);
+    }, [mainTeacherUid, toast]);
+
+    const missions = useMemo(() => {
+        if (!activeGuild) return [];
+        return allMissions.filter(mission => {
+            if (activeGuild.isPrimary) {
+                // Show missions with the primary guildId OR no guildId at all (for backward compatibility)
+                return !mission.guildId || mission.guildId === 'primary';
+            }
+            // For other guilds, only show missions that strictly match the guildId
+            return mission.guildId === activeGuild.id;
+        });
+    }, [allMissions, activeGuild]);
     
     const handleDeleteMission = async (missionId: string) => {
         if (!mainTeacherUid) return;
