@@ -34,6 +34,13 @@ export async function importHub(input: ImportHubInput): Promise<ImportHubRespons
         }
 
         const libraryHubData = libraryHubSnap.data() as LibraryHub;
+        
+        // Check if this hub has already been imported by this teacher
+        const existingImportQuery = query(collection(db, 'teachers', teacherUid, 'questHubs'), where('libraryHubId', '==', libraryHubId));
+        const existingImportSnap = await getDocs(existingImportQuery);
+        if (!existingImportSnap.empty) {
+            throw new Error(`You have already imported the hub "${libraryHubData.name}". It cannot be imported again.`);
+        }
 
         // Check for conflicts within the target guild
         const teacherHubsRef = collection(db, 'teachers', teacherUid, 'questHubs');
@@ -67,6 +74,7 @@ export async function importHub(input: ImportHubInput): Promise<ImportHubRespons
             isActive: false, 
             hubType: libraryHubData.hubType || 'standard', 
             guildId: guildId, // Assign the selected guild ID
+            libraryHubId: libraryHubId, // Store the original library ID
         };
         transaction.set(newQuestHubRef, newHubData);
 

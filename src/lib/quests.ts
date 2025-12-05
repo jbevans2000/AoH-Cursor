@@ -41,6 +41,7 @@ export interface QuestHub {
     isActive?: boolean; // New field to control hub visibility
     hubType?: 'standard' | 'sidequest'; // New field for hub type
     guildId?: string; // ID of the guild this hub belongs to
+    libraryHubId?: string; // ID of the hub from the Royal Library
 }
 
 export interface LessonPart {
