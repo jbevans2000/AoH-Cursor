@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -405,17 +406,6 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                           </div>
                       </Button>
                   </Link>
-                  <Link href="/dashboard/guild-hall" passHref>
-                    <Button variant="outline" className="h-auto py-4 px-6 border-2 border-blue-600 bg-white hover:bg-gray-100 text-gray-900">
-                        <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
-                            <Briefcase className="h-12 w-12 text-blue-500" />
-                            <div>
-                                <h3 className="text-xl font-bold">The Guild Hall</h3>
-                                <p className="text-muted-foreground">Chat with your guild!</p>
-                            </div>
-                        </div>
-                    </Button>
-              </Link>
             <Button variant="outline" className="h-auto py-4 px-6 border-2 border-sky-600 bg-white hover:bg-gray-100 text-gray-900" onClick={() => setIsAvatarLogOpen(true)}>
                 <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
                     <ScrollText className="h-12 w-12 text-sky-500" />
@@ -425,6 +415,17 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                     </div>
                 </div>
             </Button>
+            <Link href="/dashboard/guild-hall" passHref>
+                <Button variant="outline" className="h-auto py-4 px-6 border-2 border-blue-600 bg-white hover:bg-gray-100 text-gray-900">
+                    <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
+                        <Briefcase className="h-12 w-12 text-blue-500" />
+                        <div>
+                            <h3 className="text-xl font-bold">The Guild Hall</h3>
+                            <p className="text-muted-foreground">Chat with your guild!</p>
+                        </div>
+                    </div>
+                </Button>
+            </Link>
           </div>
           </TooltipProvider>
 
