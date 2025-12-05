@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -9,6 +8,7 @@ import { db, auth } from '@/lib/firebase';
 import type { Student, PendingStudent, ClassType, Company, QuestHub, Chapter, Teacher } from '@/lib/data';
 import { TeacherHeader } from "@/components/teacher/teacher-header";
 import { StudentList } from "@/components/teacher/student-list";
+import { StudentListAsRows } from '@/components/teacher/student-list-as-rows'; // New Import
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import {
@@ -49,7 +49,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Star, Coins, UserX, Swords, BookOpen, Wrench, ChevronDown, Copy, Check, X, Bell, SortAsc, Trash2, DatabaseZap, BookHeart, Users, ShieldAlert, Gift, Gamepad2, School, Archive, Briefcase, Eye, EyeOff, MessageSquare, Heart, Zap as ZapIcon, Trophy, HeartPulse, Filter, Moon, UserCheck, LogOut, Save, BarChart, Search } from 'lucide-react';
+import { Loader2, Star, Coins, UserX, Swords, BookOpen, Wrench, ChevronDown, Copy, Check, X, Bell, SortAsc, Trash2, DatabaseZap, BookHeart, Users, ShieldAlert, Gift, Gamepad2, School, Archive, Briefcase, Eye, EyeOff, MessageSquare, Heart, Zap as ZapIcon, Trophy, HeartPulse, Filter, Moon, UserCheck, LogOut, Save, BarChart, Search, Rows, LayoutGrid } from 'lucide-react';
 import { logGameEvent } from '@/lib/gamelog';
 import { onAuthStateChanged, type User, signOut } from 'firebase/auth';
 import { setMeditationStatus, toggleStudentVisibility, setBulkMeditationStatus, releaseAllFromMeditation } from '@/ai/flows/manage-student';
@@ -83,6 +83,7 @@ interface TeacherData extends Teacher {
 }
 
 type SortOrder = 'studentName' | 'characterName' | 'xp' | 'class' | 'company' | 'inMeditation';
+type ViewMode = 'card' | 'list'; // New ViewMode type
 
 const isValidSortOrder = (value: any): value is SortOrder => {
   const validSortOrders: SortOrder[] = ['studentName', 'characterName', 'xp', 'class', 'company', 'inMeditation'];
@@ -119,6 +120,7 @@ export default function Dashboard() {
   const [showWelcomeDialog, setShowWelcomeDialog] = useState(false);
   const [showBetaWelcomeDialog, setShowBetaWelcomeDialog] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('card'); // New view mode state
   
   const [sortOrder, setSortOrder] = useState<SortOrder>(() => {
     if (typeof window !== 'undefined') {
@@ -166,6 +168,23 @@ export default function Dashboard() {
 
   // New state for search
   const [searchTerm, setSearchTerm] = useState('');
+  
+  // New useEffect to load view mode from localStorage
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const savedViewMode = localStorage.getItem('teacherDashboardViewMode') as ViewMode;
+            if (savedViewMode === 'list' || savedViewMode === 'card') {
+                setViewMode(savedViewMode);
+            }
+        }
+    }, []);
+
+    // New useEffect to save view mode to localStorage
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('teacherDashboardViewMode', viewMode);
+        }
+    }, [viewMode]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -1162,6 +1181,13 @@ export default function Dashboard() {
                                 {showHidden ? 'Showing Hidden Heroes' : 'Show Hidden Heroes'}
                             </Label>
                         </div>
+                        <div className="flex items-center space-x-2">
+                            <Label htmlFor="view-mode-toggle" className="font-semibold text-black text-lg">View Mode</Label>
+                            <div className="flex items-center rounded-md border border-black p-1">
+                                <Button variant={viewMode === 'card' ? 'secondary' : 'ghost'} size="icon" onClick={() => setViewMode('card')} className="h-8 w-8"><LayoutGrid/></Button>
+                                <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="icon" onClick={() => setViewMode('list')} className="h-8 w-8"><Rows/></Button>
+                            </div>
+                        </div>
                         <Dialog open={isBulkMeditationOpen} onOpenChange={setIsBulkMeditationOpen}>
                             <DialogContent>
                                 <DialogHeader>
@@ -1275,54 +1301,34 @@ export default function Dashboard() {
                                         <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
                                             <Briefcase /> {company?.name}
                                         </h2>
-                                        <StudentList
-                                            students={members}
-                                            selectedStudents={selectedStudents}
-                                            onSelectStudent={handleToggleStudentSelection}
-                                            teacherUid={teacherUidToUse!}
-                                            onSendMessage={handleOpenMessageCenter}
-                                            hubs={hubs}
-                                            chapters={chapters}
-                                            companies={companies}
-                                            onlineUids={onlineUids || []}
-                                        />
+                                        {viewMode === 'list' ? (
+                                            <StudentListAsRows students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                        ) : (
+                                            <StudentList students={members} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                                        )}
                                     </div>
                                 )
                             })}
                             {sortedStudents.freelancers.length > 0 && (
                                 <div>
                                     <h2 className="text-2xl font-bold mb-2">Freelancers</h2>
-                                    <StudentList
-                                        students={sortedStudents.freelancers}
-                                        selectedStudents={selectedStudents}
-                                        onSelectStudent={handleToggleStudentSelection}
-                                        teacherUid={teacherUidToUse!}
-                                        onSendMessage={handleOpenMessageCenter}
-                                        hubs={hubs}
-                                        chapters={chapters}
-                                        companies={companies}
-                                        onlineUids={onlineUids || []}
-                                    />
+                                    {viewMode === 'list' ? (
+                                        <StudentListAsRows students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids}/>
+                                    ) : (
+                                        <StudentList students={sortedStudents.freelancers} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                                    )}
                                 </div>
                             )}
                         </div>
                     ) : sortedStudents.type === 'flat' ? (
-                        <StudentList 
-                            students={sortedStudents.data} 
-                            selectedStudents={selectedStudents}
-                            onSelectStudent={handleToggleStudentSelection}
-                            teacherUid={teacherUidToUse!}
-                            onSendMessage={handleOpenMessageCenter}
-                            hubs={hubs}
-                            chapters={chapters}
-                            companies={companies}
-                            onlineUids={onlineUids}
-                        />
+                         viewMode === 'list' ? (
+                             <StudentListAsRows students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                         ) : (
+                             <StudentList students={sortedStudents.data} selectedStudents={selectedStudents} onSelectStudent={handleToggleStudentSelection} teacherUid={teacherUidToUse!} onSendMessage={handleOpenMessageCenter} hubs={hubs} chapters={chapters} companies={companies} onlineUids={onlineUids} />
+                         )
                     ) : null}
                 </main>
             </div>
         </div>
       );
 }
-
-    
