@@ -35,6 +35,9 @@ export type Teacher = {
     subjectsTaught?: string[]; // For Royal Library
     accountType?: 'main' | 'co-teacher'; // New field for co-teacher role
     mainTeacherUid?: string; // For co-teachers, the UID of the main teacher
+    // New Forum Settings
+    isForumEnabled?: boolean;
+    canStudentsCreateTopics?: boolean;
 }
 
 export type Student = {
@@ -59,7 +62,7 @@ export type Student = {
     completedChapters?: string[]; // New: Array of chapter UIDs for which rewards have been claimed.
     rewardedSideQuestChapters?: string[]; // For tracking one-time side quest rewards
     hubsCompleted: number; // The order number of the last hub completed
-    isNewlyApproved?: boolean;
+    isNewlyRegistered?: boolean;
     unseenLevelUp?: boolean; // New flag for level up notification
     lastChapterCompletion?: any; // Firestore ServerTimestamp
     lastDailyRegen?: any; // Firestore ServerTimestamp
@@ -160,6 +163,29 @@ export type PendingStudent = {
   requestedAt: any; // Firestore ServerTimestamp
 }
 
+export type ForumTopic = {
+    id: string;
+    title: string;
+    content: string;
+    creatorUid: string;
+    creatorName: string;
+    isTeacher: boolean;
+    createdAt: any;
+    isPinned?: boolean;
+    isLocked?: boolean;
+    replyCount?: number;
+    lastReplyAt?: any;
+}
+
+export type ForumReply = {
+    id: string;
+    content: string;
+    creatorUid: string;
+    creatorName: string;
+    isTeacher: boolean;
+    createdAt: any;
+}
+
 export const classData = {
   Guardian: {
     baseStats: { hp: 12, mp: 8 },
@@ -171,5 +197,3 @@ export const classData = {
     baseStats: { hp: 6, mp: 15 },
   },
 };
-
-    
