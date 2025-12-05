@@ -1,12 +1,12 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { Student, Company, QuestHub, Chapter } from '@/lib/data';
-import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound } from 'lucide-react';
+import { Star, Coins, User, Sword, Trophy, Heart, Zap, Loader2, Edit, Settings, Briefcase, MessageSquare, BookOpen, ShieldCheck, Moon, UserCheck, LogOut, AlertCircle, Check, KeyRound, FileText } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -224,8 +224,8 @@ export function StudentBar({ student, isSelected, onSelect, teacherUid, onSendMe
                     Add Shadow Mark
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => handleMark('remove')} disabled={isMarking === 'remove' || (student.shadowMarks || 0) <= 0} className="text-green-600 focus:text-green-700">
-                    {isMarking === 'remove' ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
-                    Remove Shadow Mark
+                           {isMarking === 'remove' ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
+                           Remove Shadow Mark
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {student.isInMeditationChamber ? (
