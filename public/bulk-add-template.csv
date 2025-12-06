@@ -1,1 +1,3 @@
-studentName,characterName,studentId,password,class
+studentName,characterName,studentId,password,class,guildId
+John Smith,Valerius,jsmith,pass123,Guardian,primary
+Jane Doe,Lyra,jdoe,pass456,Mage,xxxxxxxxxxxx

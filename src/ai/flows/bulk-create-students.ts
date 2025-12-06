@@ -17,6 +17,7 @@ export interface StudentData {
     studentId: string; // This will be the username for alias-based login
     password?: string; // Optional because it's client-provided
     class: ClassType;
+    guildId?: string; // New: To assign a guild on creation
 }
 
 interface BulkCreateInput {
@@ -46,7 +47,7 @@ export async function bulkCreateStudents(input: BulkCreateInput): Promise<BulkCr
 
   for (const student of students) {
     try {
-      const { studentName, characterName, studentId, password, class: studentClass } = student;
+      const { studentName, characterName, studentId, password, class: studentClass, guildId } = student;
 
       if (!studentName || !characterName || !studentId || !password || !studentClass) {
         failedDetails.push({ studentName: studentName || 'N/A', reason: 'Missing required fields.' });
@@ -79,6 +80,7 @@ export async function bulkCreateStudents(input: BulkCreateInput): Promise<BulkCr
         studentName: studentName,
         characterName: characterName,
         class: studentClass,
+        guildId: guildId || 'primary', // Assign guildId, default to primary
         avatarUrl: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FChatGPT%20Image%20Sep%2027%2C%202025%2C%2009_44_04%20AM.png?alt=media&token=0920ef19-d5d9-43b1-bab7-5ab134373ed3',
         xp: 0,
         gold: 0,
@@ -129,3 +131,4 @@ export async function bulkCreateStudents(input: BulkCreateInput): Promise<BulkCr
       return { success: false, createdCount: 0, failedCount: students.length, error: 'Failed to save student data to database.' };
   }
 }
+

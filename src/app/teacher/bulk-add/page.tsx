@@ -19,6 +19,8 @@ import Link from 'next/link';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { classData, type ClassType } from '@/lib/data';
+import { useGuild } from '@/context/GuildContext';
+
 
 export default function BulkAddPage() {
     const router = useRouter();
@@ -27,6 +29,7 @@ export default function BulkAddPage() {
     const [students, setStudents] = useState<StudentData[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [isParsing, setIsParsing] = useState(false);
+    const { guilds } = useGuild();
 
     // Manual Entry State
     const [manualStudentName, setManualStudentName] = useState('');
@@ -34,6 +37,7 @@ export default function BulkAddPage() {
     const [manualStudentId, setManualStudentId] = useState('');
     const [manualPassword, setManualPassword] = useState('');
     const [manualClass, setManualClass] = useState<ClassType>('');
+    const [manualGuildId, setManualGuildId] = useState<string>('primary');
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, user => {
@@ -65,6 +69,7 @@ export default function BulkAddPage() {
                         variant: 'destructive',
                         title: 'Invalid CSV Headers',
                         description: `CSV must contain the following headers: ${requiredHeaders.join(', ')}`,
+                        duration: 8000,
                     });
                     setIsParsing(false);
                     return;
@@ -76,6 +81,7 @@ export default function BulkAddPage() {
                     studentId: row.studentId?.trim() || '',
                     password: row.password?.trim() || '',
                     class: row.class?.trim() as ClassType,
+                    guildId: row.guildId?.trim() || 'primary',
                 })).filter(s => s.studentName && s.studentId && s.password && s.class);
                 
                 setStudents(parsedStudents);
@@ -99,6 +105,7 @@ export default function BulkAddPage() {
             studentId: manualStudentId,
             password: manualPassword,
             class: manualClass,
+            guildId: manualGuildId,
         };
         setStudents(prev => [...prev, newStudent]);
         // Reset form
@@ -107,6 +114,7 @@ export default function BulkAddPage() {
         setManualStudentId('');
         setManualPassword('');
         setManualClass('');
+        setManualGuildId('primary');
     };
 
     const handleRemoveStudent = (index: number) => {
@@ -146,6 +154,10 @@ export default function BulkAddPage() {
         } finally {
             setIsLoading(false);
         }
+    };
+    
+    const getGuildName = (guildId: string) => {
+        return guilds.find(g => g.id === guildId)?.name || 'Primary Guild';
     };
 
     return (
@@ -198,8 +210,19 @@ export default function BulkAddPage() {
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                        <div className="flex items-end">
-                                            <Button onClick={handleAddManualStudent} className="w-full">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="manual-guild">Assign to Guild</Label>
+                                            <Select onValueChange={setManualGuildId} value={manualGuildId}>
+                                                <SelectTrigger id="manual-guild"><SelectValue /></SelectTrigger>
+                                                <SelectContent>
+                                                    {guilds.map(g => (
+                                                        <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="md:col-span-2 flex justify-end">
+                                            <Button onClick={handleAddManualStudent}>
                                                 <PlusCircle className="mr-2 h-4 w-4" /> Add to List
                                             </Button>
                                         </div>
@@ -209,9 +232,9 @@ export default function BulkAddPage() {
                                     <div className="space-y-4">
                                         <div className="flex items-center gap-2">
                                             <Label htmlFor="csv-upload" className="font-semibold">Upload CSV File</Label>
-                                             <Link href="/bulk-add-template.csv" className="text-sm text-primary underline" download>
+                                             <a href="/bulk-add-template.csv" className="text-sm text-primary underline" download>
                                                 (Download Template)
-                                            </Link>
+                                            </a>
                                         </div>
                                         <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} disabled={isLoading} />
                                     </div>
@@ -237,6 +260,7 @@ export default function BulkAddPage() {
                                                 <TableHead>Character Name</TableHead>
                                                 <TableHead>Username</TableHead>
                                                 <TableHead>Class</TableHead>
+                                                <TableHead>Guild</TableHead>
                                                 <TableHead>Action</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -247,6 +271,7 @@ export default function BulkAddPage() {
                                                     <TableCell>{s.characterName}</TableCell>
                                                     <TableCell>{s.studentId}</TableCell>
                                                     <TableCell>{s.class}</TableCell>
+                                                    <TableCell>{getGuildName(s.guildId || 'primary')}</TableCell>
                                                     <TableCell>
                                                         <Button variant="ghost" size="icon" onClick={() => handleRemoveStudent(i)}>
                                                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -271,3 +296,4 @@ export default function BulkAddPage() {
         </div>
     );
 }
+
