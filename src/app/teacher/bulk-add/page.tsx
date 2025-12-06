@@ -313,5 +313,3 @@ export default function BulkAddPage() {
         </div>
     );
 }
-
-    
