@@ -68,21 +68,38 @@ export default function BulkAddPage() {
                     toast({
                         variant: 'destructive',
                         title: 'Invalid CSV Headers',
-                        description: `CSV must contain the following headers: ${requiredHeaders.join(', ')}`,
+                        description: `CSV must contain at least the following headers: ${requiredHeaders.join(', ')}`,
                         duration: 8000,
                     });
                     setIsParsing(false);
                     return;
                 }
 
-                const parsedStudents = results.data.map((row: any) => ({
-                    studentName: row.studentName?.trim() || '',
-                    characterName: row.characterName?.trim() || '',
-                    studentId: row.studentId?.trim() || '',
-                    password: row.password?.trim() || '',
-                    class: row.class?.trim() as ClassType,
-                    guildId: row.guildId?.trim() || 'primary',
-                })).filter(s => s.studentName && s.studentId && s.password && s.class);
+                const parsedStudents = results.data.map((row: any) => {
+                    const guildName = row.guildName?.trim();
+                    let guildId = 'primary';
+                    if (guildName) {
+                        const foundGuild = guilds.find(g => g.name.toLowerCase() === guildName.toLowerCase());
+                        if (foundGuild) {
+                            guildId = foundGuild.id;
+                        } else {
+                            toast({
+                                variant: 'warning',
+                                title: 'Guild Not Found',
+                                description: `Could not find a guild named "${guildName}" for student ${row.studentName}. Assigning to Primary Guild.`
+                            });
+                        }
+                    }
+
+                    return {
+                        studentName: row.studentName?.trim() || '',
+                        characterName: row.characterName?.trim() || '',
+                        studentId: row.studentId?.trim() || '',
+                        password: row.password?.trim() || '',
+                        class: row.class?.trim() as ClassType,
+                        guildId: guildId,
+                    }
+                }).filter(s => s.studentName && s.studentId && s.password && s.class);
                 
                 setStudents(parsedStudents);
                 setIsParsing(false);
@@ -297,3 +314,4 @@ export default function BulkAddPage() {
     );
 }
 
+    
