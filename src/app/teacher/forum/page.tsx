@@ -28,6 +28,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { clearAllForumTopics } from '@/ai/flows/manage-forum';
 
@@ -129,8 +130,18 @@ export default function TeacherForumPage() {
         if(!mainTeacherUid || !topicToDelete) return;
         setIsDeleting(true);
         try {
-            await deleteDoc(doc(db, 'teachers', mainTeacherUid, 'forumTopics', topicToDelete.id));
-            toast({ title: 'Topic Deleted', description: `"${topicToDelete.title}" has been removed.` });
+            const repliesRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics', topicToDelete.id, 'replies');
+            const repliesSnapshot = await getDocs(repliesRef);
+            
+            const batch = writeBatch(db);
+            repliesSnapshot.forEach(replyDoc => {
+                batch.delete(replyDoc.ref);
+            });
+            batch.delete(doc(db, 'teachers', mainTeacherUid, 'forumTopics', topicToDelete.id));
+
+            await batch.commit();
+
+            toast({ title: 'Topic Deleted', description: `"${topicToDelete.title}" and all its replies have been removed.` });
             setTopicToDelete(null);
         } catch (error) {
              toast({ variant: 'destructive', title: 'Error', description: 'Could not delete the topic.' });
@@ -298,3 +309,5 @@ export default function TeacherForumPage() {
         </div>
     )
 }
+
+    
