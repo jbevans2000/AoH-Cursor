@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useGuild } from '@/context/GuildContext';
+import { clearAllForumTopics } from '@/ai/flows/manage-forum';
 
 export default function TeacherForumPage() {
     const router = useRouter();
@@ -41,6 +42,8 @@ export default function TeacherForumPage() {
     const [isUpdating, setIsUpdating] = useState<string | null>(null);
     const [topicToDelete, setTopicToDelete] = useState<ForumTopic | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [isClearingAll, setIsClearingAll] = useState(false);
+    const [isClearAllConfirmOpen, setIsClearAllConfirmOpen] = useState(false);
     const { activeGuild } = useGuild();
     const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
 
@@ -135,6 +138,24 @@ export default function TeacherForumPage() {
             setIsDeleting(false);
         }
     }
+    
+    const handleClearAll = async () => {
+        if (!mainTeacherUid) return;
+        setIsClearingAll(true);
+        try {
+            const result = await clearAllForumTopics({ teacherUid: mainTeacherUid });
+            if (result.success) {
+                toast({ title: 'All Topics Cleared', description: 'The Hall of Whispers is now empty.' });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsClearingAll(false);
+            setIsClearAllConfirmOpen(false);
+        }
+    };
 
 
     if (isLoading || !teacher) {
@@ -163,16 +184,21 @@ export default function TeacherForumPage() {
                         <Button variant="outline" onClick={() => router.push('/teacher/dashboard')} className="bg-background/80">
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Podium
                         </Button>
-                         <Link href="/teacher/forum/new-topic" passHref>
-                            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                                <PlusCircle className="mr-2 h-4 w-4" /> Create New Topic
+                         <div className="flex gap-2">
+                             <Button variant="destructive" onClick={() => setIsClearAllConfirmOpen(true)} disabled={topics.length === 0}>
+                                <Trash2 className="mr-2 h-4 w-4" /> Clear All Topics
                             </Button>
-                        </Link>
+                             <Link href="/teacher/forum/new-topic" passHref>
+                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                                    <PlusCircle className="mr-2 h-4 w-4" /> Create New Topic
+                                </Button>
+                            </Link>
+                         </div>
                     </div>
 
                      <Card className="bg-card/80 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><BookHeart /> Forum Management for {activeGuild?.name}</CardTitle>
+                            <CardTitle className="flex items-center gap-2"><BookHeart /> Forum Management</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                              <div className="flex items-center space-x-2">
@@ -235,6 +261,21 @@ export default function TeacherForumPage() {
 
                 </div>
             </main>
+             <AlertDialog open={isClearAllConfirmOpen} onOpenChange={setIsClearAllConfirmOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription>This will permanently delete all topics and replies from the Hall of Whispers. This action cannot be undone.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleClearAll} disabled={isClearingAll} className="bg-destructive hover:bg-destructive/90">
+                            {isClearingAll && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                            Yes, Delete Everything
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
              <AlertDialog open={!!topicToDelete} onOpenChange={() => setTopicToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
