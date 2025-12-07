@@ -66,18 +66,6 @@ export default function TeacherForumPage() {
     useEffect(() => {
         if (!teacherUid) return;
 
-        const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
-        const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
-        const unsubTopics = onSnapshot(q, (snapshot) => {
-            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
-            setIsLoading(false);
-        }, (error) => {
-             console.error("Error fetching topics: ", error);
-             // Removed toast to prevent false errors on empty collections
-             setIsLoading(false);
-        });
-
-        // Also listen for changes to the teacher doc for settings
         const teacherRef = doc(db, 'teachers', teacherUid);
         const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
             if (docSnap.exists()) {
@@ -85,11 +73,21 @@ export default function TeacherForumPage() {
             }
         });
 
+        const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
+        const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
+        const unsubTopics = onSnapshot(q, (snapshot) => {
+            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+            setIsLoading(false);
+        }, (error) => {
+             console.error("Error fetching topics: ", error);
+             setIsLoading(false);
+        });
+        
         return () => {
             unsubTopics();
             unsubTeacher();
         };
-    }, [teacherUid, toast]);
+    }, [teacherUid]);
 
     const handleToggle = async (field: 'isForumEnabled' | 'canStudentsCreateTopics', value: boolean) => {
         if (!teacherUid) return;

@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, doc, onSnapshot, query, orderBy, addDoc, serverTimestamp, updateDoc, increment } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, orderBy, addDoc, serverTimestamp, updateDoc, increment, getDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic, ForumReply, Student, Teacher } from '@/lib/data';
 
@@ -75,7 +75,7 @@ export default function TopicPage() {
     
     useEffect(() => {
         if (!teacherUid || !topicId) return;
-
+    
         const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topicId);
         const unsubTopic = onSnapshot(topicRef, (docSnap) => {
             if (docSnap.exists()) {
@@ -84,45 +84,55 @@ export default function TopicPage() {
                 router.push('/dashboard/forum');
             }
         });
-
+    
         const repliesRef = collection(db, 'teachers', teacherUid, 'forumTopics', topicId, 'replies');
         const q = query(repliesRef, orderBy('createdAt', 'asc'));
-        const unsubReplies = onSnapshot(q, async (snapshot) => {
+        const unsubReplies = onSnapshot(q, (snapshot) => {
             const repliesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
             setReplies(repliesData);
+            setIsLoading(false); // Stop loading once we have replies, authors can load after.
+        });
+    
+        return () => {
+            unsubTopic();
+            unsubReplies();
+        };
+    
+    }, [teacherUid, topicId, router]);
+    
+    // New separate effect for fetching authors
+    useEffect(() => {
+        if (!teacherUid || (replies.length === 0 && !topic)) return;
 
-            // Fetch authors for all posts
-            const authorIds = [
+        const fetchAuthors = async () => {
+            const authorIdsToFetch = [
                 ...new Set([
-                    ...repliesData.map(r => r.creatorUid),
+                    ...replies.map(r => r.creatorUid),
                     topic?.creatorUid
-                ].filter(Boolean))
+                ].filter(Boolean).filter(id => !authors[id])) // Only fetch authors not already in state
             ] as string[];
-            
-            if (authorIds.length > 0) {
+    
+            if (authorIdsToFetch.length > 0) {
                 const newAuthors: Record<string, Student | Teacher> = {};
-                for (const id of authorIds) {
+                for (const id of authorIdsToFetch) {
                     let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id));
                     if (authorDoc.exists()) {
                         newAuthors[id] = authorDoc.data() as Student;
                     } else {
                         authorDoc = await getDoc(doc(db, 'teachers', id));
-                        if(authorDoc.exists()) {
+                        if (authorDoc.exists()) {
                             newAuthors[id] = authorDoc.data() as Teacher;
                         }
                     }
                 }
                 setAuthors(prev => ({ ...prev, ...newAuthors }));
             }
-            setIsLoading(false);
-        });
-
-        return () => {
-            unsubTopic();
-            unsubReplies();
         };
 
-    }, [teacherUid, topicId, router, topic?.creatorUid]);
+        fetchAuthors();
+
+    }, [replies, topic, teacherUid, authors]);
+
 
     const handleReply = async () => {
         if (!replyContent.trim() || !user || !teacherUid || !topic) return;
@@ -205,4 +215,3 @@ export default function TopicPage() {
         </div>
     )
 }
-
