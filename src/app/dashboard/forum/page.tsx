@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, getDoc, doc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { ForumTopic, Student } from '@/lib/data';
+import type { ForumTopic, Student, Teacher } from '@/lib/data';
 
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,7 @@ export default function ForumPage() {
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isForumEnabled, setIsForumEnabled] = useState(true);
+    const [canStudentsCreateTopics, setCanStudentsCreateTopics] = useState(true);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -54,12 +55,14 @@ export default function ForumPage() {
         const teacherRef = doc(db, 'teachers', teacherUid);
         const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
             if (docSnap.exists()) {
-                setIsForumEnabled(docSnap.data().isForumEnabled ?? true);
+                const data = docSnap.data() as Teacher;
+                setIsForumEnabled(data.isForumEnabled ?? true);
+                setCanStudentsCreateTopics(data.canStudentsCreateTopics ?? true);
             }
         });
 
         const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
-        const q = query(topicsRef, orderBy('lastReplyAt', 'desc'));
+        const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
         const unsubTopics = onSnapshot(q, (snapshot) => {
             setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
@@ -103,11 +106,13 @@ export default function ForumPage() {
                         <Button variant="outline" onClick={() => router.push('/dashboard')} className="bg-background/80">
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
                         </Button>
-                         <Link href="/dashboard/forum/new-topic" passHref>
-                            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                                <PlusCircle className="mr-2 h-4 w-4" /> Create New Topic
-                            </Button>
-                        </Link>
+                        {canStudentsCreateTopics && (
+                            <Link href="/dashboard/forum/new-topic" passHref>
+                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                                    <PlusCircle className="mr-2 h-4 w-4" /> Create New Topic
+                                </Button>
+                            </Link>
+                        )}
                     </div>
 
                     <Card className="bg-card/80 backdrop-blur-sm">
@@ -165,4 +170,3 @@ export default function ForumPage() {
         </div>
     );
 }
-

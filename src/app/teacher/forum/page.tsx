@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot, query, orderBy, getDoc, doc, updateDoc, deleteDoc, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, getDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic, Teacher } from '@/lib/data';
 
@@ -29,7 +29,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useGuild } from '@/context/GuildContext';
 import { clearAllForumTopics } from '@/ai/flows/manage-forum';
 
 export default function TeacherForumPage() {
@@ -37,6 +36,7 @@ export default function TeacherForumPage() {
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
+    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState<string | null>(null);
@@ -44,9 +44,6 @@ export default function TeacherForumPage() {
     const [isDeleting, setIsDeleting] = useState(false);
     const [isClearingAll, setIsClearingAll] = useState(false);
     const [isClearAllConfirmOpen, setIsClearAllConfirmOpen] = useState(false);
-    const { activeGuild } = useGuild();
-    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
-
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -57,11 +54,14 @@ export default function TeacherForumPage() {
                 if (teacherDocSnap.exists()) {
                     const data = teacherDocSnap.data() as Teacher;
                     setTeacher(data);
+                    // Determine the correct UID to use for fetching data
                     if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
                         setMainTeacherUid(data.mainTeacherUid);
                     } else {
                         setMainTeacherUid(currentUser.uid);
                     }
+                } else {
+                    router.push('/teacher/login');
                 }
             } else {
                 router.push('/teacher/login');
@@ -185,9 +185,26 @@ export default function TeacherForumPage() {
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Podium
                         </Button>
                          <div className="flex gap-2">
-                             <Button variant="destructive" onClick={() => setIsClearAllConfirmOpen(true)} disabled={topics.length === 0}>
-                                <Trash2 className="mr-2 h-4 w-4" /> Clear All Topics
-                            </Button>
+                             <AlertDialog open={isClearAllConfirmOpen} onOpenChange={setIsClearAllConfirmOpen}>
+                                <AlertDialogTrigger asChild>
+                                     <Button variant="destructive" onClick={() => setIsClearAllConfirmOpen(true)} disabled={topics.length === 0}>
+                                        <Trash2 className="mr-2 h-4 w-4" /> Clear All Topics
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                        <AlertDialogDescription>This will permanently delete all topics and replies from the Hall of Whispers. This action cannot be undone.</AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={handleClearAll} disabled={isClearingAll} className="bg-destructive hover:bg-destructive/90">
+                                            {isClearingAll && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            Yes, Delete Everything
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
                              <Link href="/teacher/forum/new-topic" passHref>
                                 <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
                                     <PlusCircle className="mr-2 h-4 w-4" /> Create New Topic
@@ -261,21 +278,6 @@ export default function TeacherForumPage() {
 
                 </div>
             </main>
-             <AlertDialog open={isClearAllConfirmOpen} onOpenChange={setIsClearAllConfirmOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                        <AlertDialogDescription>This will permanently delete all topics and replies from the Hall of Whispers. This action cannot be undone.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleClearAll} disabled={isClearingAll} className="bg-destructive hover:bg-destructive/90">
-                            {isClearingAll && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                            Yes, Delete Everything
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
              <AlertDialog open={!!topicToDelete} onOpenChange={() => setTopicToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
