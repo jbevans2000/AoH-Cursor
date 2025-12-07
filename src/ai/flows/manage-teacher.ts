@@ -90,7 +90,7 @@ export async function updateDailyRegen(input: UpdateRegenInput): Promise<ActionR
         await updateDoc(teacherRef, {
             dailyRegenPercentage: regenPercentage,
         });
-        await logGameEvent(teacherUid, 'GAMEMASTER', `Set daily HP/MP regeneration to ${'${regenPercentage}'}%.`);
+        await logGameEvent(teacherUid, 'GAMEMASTER', `Set daily HP/MP regeneration to ${regenPercentage}%.`);
         return { success: true, message: 'Daily regeneration rate updated!' };
     } catch (e: any) {
         console.error("Error in updateDailyRegen:", e);
