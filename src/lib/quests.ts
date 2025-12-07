@@ -103,9 +103,6 @@ export interface LibraryHub {
     originalTeacherAvatarUrl?: string;
     name: string;
     worldMapUrl: string;
-    coordinates: { x: number; y: number };
-    hubOrder: number;
-    storySummary?: string;
     subject: string;
     gradeLevels: string[];
     tags: string[];
@@ -116,9 +113,22 @@ export interface LibraryHub {
     createdAt: any; // Firestore ServerTimestamp
 }
 
-export interface LibraryChapter extends Omit<Chapter, 'id'> {
-    libraryHubId: string; // The ID of the document in the `library_hubs` collection
-    originalChapterId: string;
+export interface PendingLibraryHubSubmission {
+    id: string;
+    originalHubId: string;
     originalTeacherId: string;
-    createdAt: any; // Firestore ServerTimestamp
+    originalTeacherName: string;
+    originalTeacherAvatarUrl?: string;
+    name: string;
+    worldMapUrl: string;
+    subject: string;
+    gradeLevels: string[];
+    tags: string[];
+    sagaType: 'standalone' | 'ongoing';
+    sagaName?: string;
+    description: string;
+    status: 'pending';
+    submittedAt: any; // Firestore ServerTimestamp
+    chapters: Chapter[];
 }
+

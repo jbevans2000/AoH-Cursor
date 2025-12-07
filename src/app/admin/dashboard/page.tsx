@@ -65,6 +65,7 @@ import { Switch } from '@/components/ui/switch';
 import { AdminSdkTester } from '@/components/admin/admin-sdk-tester';
 import { deleteTeacher as deleteTeacherData, deleteStudentData as deleteStudentAuthAndData } from '@/ai/flows/admin-actions';
 import { impersonateTeacher } from '@/ai/flows/impersonate-teacher';
+import type { PendingLibraryHubSubmission } from '@/lib/quests';
 
 
 type SortDirection = 'asc' | 'desc';
@@ -196,6 +197,10 @@ export default function AdminDashboardPage() {
     // Impersonation state
     const [teacherToImpersonate, setTeacherToImpersonate] = useState<Teacher | null>(null);
     const [isImpersonating, setIsImpersonating] = useState(false);
+
+    // Library Submissions State
+    const [pendingSubmissions, setPendingSubmissions] = useState<PendingLibraryHubSubmission[]>([]);
+    const [isLoadingSubmissions, setIsLoadingSubmissions] = useState(true);
     
     const router = useRouter();
     const { toast } = useToast();
@@ -345,6 +350,21 @@ export default function AdminDashboardPage() {
             setIsSettingsLoading(false);
         }
     }, [toast]);
+
+    const fetchPendingSubmissions = useCallback(() => {
+        setIsLoadingSubmissions(true);
+        const submissionsQuery = query(collection(db, 'pending_library_hubs'), where('status', '==', 'pending'), orderBy('submittedAt', 'desc'));
+        const unsubscribe = onSnapshot(submissionsQuery, (snapshot) => {
+            const submissionsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PendingLibraryHubSubmission));
+            setPendingSubmissions(submissionsData);
+            setIsLoadingSubmissions(false);
+        }, (error) => {
+            console.error("Error fetching pending submissions:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not load pending library submissions.' });
+            setIsLoadingSubmissions(false);
+        });
+        return unsubscribe;
+    }, [toast]);
     
     const handleRefreshData = useCallback(async () => {
         setIsLoading(true);
@@ -369,7 +389,8 @@ export default function AdminDashboardPage() {
     }, [fetchTeacherData, fetchStudents, fetchSettings, fetchFeedback, fetchBroadcasts, fetchNotepad, fetchKnownBugs, fetchUpcomingFeatures, toast]);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+        let submissionUnsub: (() => void) | undefined;
+        const authUnsub = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
                 try {
                     const adminRef = doc(db, 'admins', currentUser.uid);
@@ -377,10 +398,9 @@ export default function AdminDashboardPage() {
 
                     if (adminSnap.exists()) {
                         setUser(currentUser);
-                        // Data fetching is now triggered here, only for admins
                         handleRefreshData();
+                        submissionUnsub = fetchPendingSubmissions(); // Start listening for submissions
                     } else {
-                        // Not an admin, redirect
                         router.push('/teacher/dashboard');
                     }
                 } catch (error) {
@@ -388,12 +408,16 @@ export default function AdminDashboardPage() {
                     router.push('/teacher/login');
                 }
             } else {
-                // Not logged in
                 router.push('/teacher/login');
             }
         });
 
-        return () => unsubscribe();
+        return () => {
+            authUnsub();
+            if (submissionUnsub) {
+                submissionUnsub();
+            }
+        };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [router]);
 
@@ -662,13 +686,10 @@ export default function AdminDashboardPage() {
         if (!broadcastToDelete) return;
         setIsDeletingBroadcast(true);
         try {
-            // Delete the specific broadcast document
             await deleteDoc(doc(db, 'settings', 'global', 'broadcasts', broadcastToDelete.id));
 
-            // Check if we are deleting the *current* broadcast
             const settings = await getGlobalSettings();
             if (settings.broadcastMessageId === broadcastToDelete.id) {
-                // Find the next latest message to set as current
                 const remainingBroadcasts = broadcasts.filter(b => b.id !== broadcastToDelete.id);
                 if (remainingBroadcasts.length > 0) {
                     await updateGlobalSettings({ 
@@ -676,7 +697,6 @@ export default function AdminDashboardPage() {
                         broadcastMessage: remainingBroadcasts[0].message
                     });
                 } else {
-                    // No messages left, clear the main setting
                     await updateGlobalSettings({ broadcastMessageId: '', broadcastMessage: '' });
                 }
             }
@@ -756,7 +776,6 @@ export default function AdminDashboardPage() {
             const result = await markAllAdminMessagesAsRead({ adminUid: user.uid });
             if (result.success) {
                 toast({ title: "Success", description: result.message });
-                // Optimistically update the UI while waiting for the listener to catch up
                 setTeachers(prev => prev.map(t => ({ ...t, hasUnreadAdminMessages: false })));
             } else {
                 throw new Error(result.error);
@@ -872,6 +891,47 @@ export default function AdminDashboardPage() {
                             </Button>
                         </CardContent>
                     </Card>
+                    
+                    {/* Library Submissions Card */}
+                    <Collapsible>
+                        <Card>
+                            <CollapsibleTrigger asChild>
+                                <div className="flex w-full cursor-pointer items-center justify-between p-6">
+                                    <div className="flex items-center gap-2">
+                                        <Archive className="h-6 w-6 text-primary" />
+                                        <div>
+                                            <CardTitle>Royal Library Submissions</CardTitle>
+                                            <CardDescription>
+                                                Review and approve quests shared by teachers.
+                                            </CardDescription>
+                                        </div>
+                                    </div>
+                                    <ChevronDown className="h-6 w-6 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+                                </div>
+                            </CollapsibleTrigger>
+                             <CollapsibleContent>
+                                <CardContent>
+                                    {isLoadingSubmissions ? <Loader2 className="animate-spin" /> :
+                                     pendingSubmissions.length === 0 ? <p className="text-muted-foreground">No pending submissions.</p> :
+                                    <div className="space-y-2">
+                                        {pendingSubmissions.map(sub => (
+                                            <div key={sub.id} className="flex justify-between items-center p-2 border rounded-md">
+                                                <div>
+                                                    <p className="font-semibold">{sub.name}</p>
+                                                    <p className="text-sm text-muted-foreground">by {sub.originalTeacherName}</p>
+                                                     <p className="text-xs text-muted-foreground">{format(new Date(sub.submittedAt.seconds * 1000), 'PPp')}</p>
+                                                </div>
+                                                <Link href={`/teacher/library/preview/${sub.id}?review=true`}>
+                                                    <Button variant="outline" size="sm">Review</Button>
+                                                </Link>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    }
+                                </CardContent>
+                             </CollapsibleContent>
+                        </Card>
+                    </Collapsible>
 
                     {/* Admin Notepad */}
                      <Card>

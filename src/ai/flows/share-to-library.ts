@@ -48,28 +48,26 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
 
             const hubData = hubSnap.data() as QuestHub;
 
-            // 1. Create Library Hub document
-            const newLibraryHubRef = doc(collection(db, 'library_hubs'));
-            const libraryHubData: Omit<LibraryHub, 'id'> = {
+            // 1. Create Pending Library Hub document
+            const newLibraryHubRef = doc(collection(db, 'pending_library_hubs'));
+            const pendingHubData = {
                 originalHubId: hubId,
                 originalTeacherId: teacherUid,
                 originalTeacherName: teacherName,
                 originalTeacherAvatarUrl: teacherAvatar,
                 name: hubData.name,
                 worldMapUrl: hubData.worldMapUrl,
-                coordinates: { x: 50, y: 50 }, // Use default coordinates for library view
-                hubOrder: 0, // Not relevant for library
-                storySummary: '', // Can be generated later
                 subject,
                 gradeLevels,
                 tags,
                 sagaType,
                 sagaName: sagaType === 'ongoing' ? sagaName : '',
                 description,
-                importCount: 0,
-                createdAt: serverTimestamp(),
+                status: 'pending',
+                submittedAt: serverTimestamp(),
+                // Store chapter content within the pending hub doc
+                chapters: [] as any[],
             };
-            batch.set(newLibraryHubRef, libraryHubData);
 
             // 2. Find and copy all chapters for this hub
             const chaptersQuery = query(collection(db, 'teachers', teacherUid, 'chapters'), where('hubId', '==', hubId));
@@ -77,7 +75,6 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
 
             for (const chapterDoc of chaptersSnapshot.docs) {
                 const chapterData = chapterDoc.data() as Chapter;
-                const newLibraryChapterRef = doc(collection(db, 'library_chapters'));
                 
                 let contentToSave = { ...chapterData };
 
@@ -89,15 +86,10 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
                     contentToSave.videoUrl = '';
                 }
 
-                const libraryChapterData: Omit<LibraryChapter, 'id'> = {
-                    ...contentToSave,
-                    libraryHubId: newLibraryHubRef.id,
-                    originalChapterId: chapterDoc.id,
-                    originalTeacherId: teacherUid,
-                    createdAt: serverTimestamp(),
-                };
-                batch.set(newLibraryChapterRef, libraryChapterData);
+                pendingHubData.chapters.push(contentToSave);
             }
+            
+            batch.set(newLibraryHubRef, pendingHubData);
             sharedCount++;
         }
         
@@ -106,7 +98,7 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
         return { success: true, sharedCount };
 
     } catch (error: any) {
-        console.error("Error sharing hubs to library:", error);
+        console.error("Error submitting hubs for review:", error);
         return { success: false, error: error.message || "An unknown error occurred while sharing." };
     }
 }
@@ -138,23 +130,11 @@ export async function unshareHubFromLibrary(input: UnshareHubInput): Promise<Uns
 
         const hubData = hubSnap.data() as LibraryHub;
         if (hubData.originalTeacherId !== teacherUid) {
+            // Admins should be able to delete too, add that logic if needed
             return { success: false, error: "You are not authorized to delete this hub." };
         }
 
-        const batch = writeBatch(db);
-
-        // Find and delete all associated chapters in the library
-        const chaptersQuery = query(collection(db, 'library_chapters'), where('libraryHubId', '==', hubId));
-        const chaptersSnapshot = await getDocs(chaptersQuery);
-
-        chaptersSnapshot.forEach(doc => {
-            batch.delete(doc.ref);
-        });
-
-        // Delete the main library hub document
-        batch.delete(hubRef);
-
-        await batch.commit();
+        await deleteDoc(hubRef);
 
         return { success: true };
 
