@@ -66,6 +66,9 @@ export default function ForumPage() {
         const unsubTopics = onSnapshot(q, (snapshot) => {
             setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
+        }, (error) => {
+             console.error("Error fetching topics: ", error);
+             setIsLoading(false);
         });
 
         return () => {
