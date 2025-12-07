@@ -1,11 +1,11 @@
 
 'use server';
 
-import { doc, updateDoc, increment } from 'firebase/firestore';
+import { doc, updateDoc, increment, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { logGameEvent } from '@/lib/gamelog';
 import { logAvatarEvent } from '@/lib/avatar-log';
-import type { Student } from '@/lib/data';
+import type { Student, Mission } from '@/lib/data';
 
 interface GradeSubmissionInput {
     teacherUid: string;
@@ -50,11 +50,17 @@ export async function gradeSubmission(input: GradeSubmissionInput): Promise<Acti
 
             if (Object.keys(studentUpdates).length > 0) {
                 await updateDoc(studentRef, studentUpdates);
+
+                // Fetch mission name for better logging
+                const missionRef = doc(db, 'teachers', teacherUid, 'missions', missionId);
+                const missionSnap = await getDoc(missionRef);
+                const missionName = missionSnap.exists() ? (missionSnap.data() as Mission).title : 'a special mission';
+
                 await logAvatarEvent(teacherUid, studentUid, {
                     source: 'Mission Completion',
                     xp: xpAward,
                     gold: goldAward,
-                    reason: `Graded for mission: ${missionId}`
+                    reason: `Graded for mission: ${missionName}`
                 });
             }
         } else { // 'resubmit'
