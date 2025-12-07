@@ -41,6 +41,12 @@ const nextConfig = {
         hostname: 'state.1keydata.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'transcode-v2.app.engoo.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
