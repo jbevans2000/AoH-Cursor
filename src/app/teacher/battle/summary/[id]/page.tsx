@@ -28,6 +28,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import Image from 'next/image';
 import type { Student } from '@/lib/data';
 import { cn } from '@/lib/utils';
+import { ClientOnlyTime } from '@/components/client-only-time';
 
 
 interface Question {
@@ -92,6 +93,9 @@ interface SavedBattle {
   martialSacrificeCasterUid?: string;
   arcaneSacrificeCasterUid?: string;
   divineSacrificeCasterUid?: string;
+  martialSacrificeCasterName?: string;
+  arcaneSacrificeCasterName?: string;
+  divineSacrificeCasterName?: string;
 }
 
 export default function TeacherBattleSummaryPage() {
@@ -141,7 +145,7 @@ export default function TeacherBattleSummaryPage() {
           const roundsRef = collection(db, 'teachers', teacher.uid, 'savedBattles', savedBattleId, 'rounds');
           const roundsQuery = query(roundsRef, orderBy('currentQuestionIndex'));
           const roundsSnapshot = await getDocs(roundsQuery);
-          setAllRounds(roundsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as RoundSnapshot));
+          setAllRounds(roundsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RoundSnapshot)));
           
           const studentsSnapshot = await getDocs(collection(db, 'teachers', teacher.uid, 'students'));
           setAllStudents(studentsSnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as Student)));
@@ -317,7 +321,6 @@ export default function TeacherBattleSummaryPage() {
           <Card className="shadow-lg">
             <CardHeader>
               <CardTitle className="text-3xl">Battle Summary: {summary.battleName}</CardTitle>
-              <CardDescription>A complete report of the battle session.</CardDescription>
             </CardHeader>
           </Card>
 
@@ -342,6 +345,22 @@ export default function TeacherBattleSummaryPage() {
                         <p className="text-sm font-medium">Total Damage Dealt</p>
                     </div>
                 </CardContent>
+                 {(summary.martialSacrificeCasterName || summary.arcaneSacrificeCasterName || summary.divineSacrificeCasterName) && (
+                    <CardContent>
+                        <Card className="bg-purple-100 dark:bg-purple-900/50 border border-purple-500">
+                            <CardHeader>
+                                <CardTitle className="flex items-center justify-center gap-2 text-2xl text-purple-800 dark:text-purple-200">
+                                    <Shield className="h-6 w-6"/> A Hero's Sacrifice
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="text-center text-purple-700 dark:text-purple-300 space-y-2">
+                                {summary.martialSacrificeCasterName && <p><strong className="text-purple-800 dark:text-purple-200">{summary.martialSacrificeCasterName}</strong> made the Martial Sacrifice, granting the party a 25% bonus to all XP and Gold earned!</p>}
+                                {summary.arcaneSacrificeCasterName && <p><strong className="text-purple-800 dark:text-purple-200">{summary.arcaneSacrificeCasterName}</strong> made the Arcane Sacrifice, granting the party a 25% XP bonus!</p>}
+                                {summary.divineSacrificeCasterName && <p><strong className="text-purple-800 dark:text-purple-200">{summary.divineSacrificeCasterName}</strong> made the Divine Sacrifice, granting the party a 25% XP bonus!</p>}
+                            </CardContent>
+                        </Card>
+                    </CardContent>
+                 )}
             </Card>
             
             <Card>
@@ -432,11 +451,11 @@ export default function TeacherBattleSummaryPage() {
                                                 </li>
                                             ))}
                                         </ul>
-                                        {(battleLogByRound[round.currentQuestionIndex + 1]) && (
+                                        {(battleLogByRound[parseInt(round.id) + 1]) && (
                                             <div className="mt-2 p-2 bg-blue-900/10 rounded-md">
                                                 <h4 className="font-semibold text-sm">Powers Used:</h4>
                                                 <ul className="text-xs text-muted-foreground list-disc list-inside">
-                                                    {battleLogByRound[round.currentQuestionIndex + 1].map((log, index) => (
+                                                    {battleLogByRound[parseInt(round.id) + 1].map((log, index) => (
                                                         <li key={index}>
                                                             <span className="font-bold">{log.casterName}</span> used <span className="font-semibold text-primary">{log.powerName}</span>. Effect: {log.description}
                                                         </li>

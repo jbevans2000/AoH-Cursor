@@ -390,6 +390,13 @@ export default function TeacherLiveBattlePage() {
         const powerUsageCount: { [uid: string]: number } = {};
         const participantUids = new Set<string>();
         
+        // Find the names of sacrificers now, while we have the student list.
+        const findSacrificerName = (uid: string | null | undefined) => allStudents.find(s => s.uid === uid)?.characterName || null;
+        
+        const martialSacrificeCasterName = findSacrificerName(finalLiveState.martialSacrificeCasterUid);
+        const arcaneSacrificeCasterName = findSacrificerName(finalLiveState.arcaneSacrificeCasterUid);
+        const divineSacrificeCasterName = findSacrificerName(finalLiveState.divineSacrificeCasterUid);
+        
         const wasMartialSacrificeUsed = !!finalLiveState.martialSacrificeCasterUid;
         const wasArcaneSacrificeUsed = !!finalLiveState.arcaneSacrificeCasterUid;
         const wasDivineSacrificeUsed = !!finalLiveState.divineSacrificeCasterUid;
@@ -546,6 +553,9 @@ export default function TeacherLiveBattlePage() {
             martialSacrificeCasterUid: finalLiveState.martialSacrificeCasterUid || null,
             arcaneSacrificeCasterUid: finalLiveState.arcaneSacrificeCasterUid || null,
             divineSacrificeCasterUid: finalLiveState.divineSacrificeCasterUid || null,
+            martialSacrificeCasterName,
+            arcaneSacrificeCasterName,
+            divineSacrificeCasterName,
         });
 
         
@@ -1504,7 +1514,7 @@ export default function TeacherLiveBattlePage() {
             <TeacherHeader />
             <main className="flex-1 p-4 md:p-6 lg:p-8">
                 <div className="max-w-4xl mx-auto space-y-4">
-                    <Skeleton className="w-1/3 h-10" />
+                    <Skeleton className="h-10 w-1/3" />
                     <Skeleton className="w-full h-64" />
                     <Skeleton className="w-full h-32" />
                 </div>
