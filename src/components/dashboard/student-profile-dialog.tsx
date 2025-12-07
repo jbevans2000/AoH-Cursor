@@ -93,6 +93,7 @@ export function StudentProfileDialog({
                     localHairstyleTransforms={student.equippedHairstyleTransforms}
                     localArmorTransforms={student.armorTransforms}
                     localArmorTransforms2={student.armorTransforms2}
+                    localPetTransforms={student.petTransforms}
                 />
             </div>
             <div className="grid grid-cols-3 gap-3">
