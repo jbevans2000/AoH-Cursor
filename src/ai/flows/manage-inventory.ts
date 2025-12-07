@@ -219,14 +219,20 @@ export async function adjustStudentInventory(input: AdjustInventoryInput): Promi
     if (!teacherUid || !studentUid || !boonId) return { success: false, error: 'Invalid input.' };
 
     const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
+    const boonRef = doc(db, 'teachers', teacherUid, 'boons', boonId);
 
     try {
-        const studentSnap = await getDoc(studentRef);
+        const [studentSnap, boonSnap] = await Promise.all([getDoc(studentRef), getDoc(boonRef)]);
+        
         if (!studentSnap.exists()) {
             return { success: false, error: 'Student not found.' };
         }
+        if (!boonSnap.exists()) {
+             return { success: false, error: 'Reward not found.' };
+        }
 
         const studentData = studentSnap.data();
+        const boonData = boonSnap.data();
         const currentQuantity = studentData.inventory?.[boonId] || 0;
         const newQuantity = Math.max(0, currentQuantity + change);
 
@@ -239,7 +245,8 @@ export async function adjustStudentInventory(input: AdjustInventoryInput): Promi
 
         await updateDoc(studentRef, updateData);
         
-        await logGameEvent(teacherUid, 'GAMEMASTER', `Manually adjusted ${studentData.characterName}'s inventory for item ID ${boonId} by ${change}.`);
+        const action = change > 0 ? 'added' : 'removed';
+        await logGameEvent(teacherUid, 'GAMEMASTER', `Manually ${action} "${boonData.name}" ${change > 0 ? 'to' : 'from'} ${studentData.characterName}'s inventory.`);
 
         return { success: true };
 
