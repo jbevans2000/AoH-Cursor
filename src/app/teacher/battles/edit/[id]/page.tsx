@@ -24,6 +24,8 @@ import { cn } from '@/lib/utils';
 import { MusicGallery } from '@/components/teacher/music-gallery';
 import { generateQuestions } from '@/ai/flows/question-generator';
 import { BossImageGallery } from '@/components/teacher/boss-image-gallery';
+import NextImage from 'next/image';
+import Papa from 'papaparse';
 
 
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
@@ -190,7 +192,7 @@ export default function EditBossBattlePage() {
             const storageRef = ref(storage, `battle-question-images/${teacher.uid}/${imageId}`);
             await uploadBytes(storageRef, file);
             const downloadUrl = await getDownloadURL(storageRef);
-            handleQuestionChange(questionId, 'imageUrl', downloadUrl);
+            handleQuestionChange(String(questionId), 'imageUrl', downloadUrl);
         } catch (error) {
             toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not upload the question image.' });
         } finally {
@@ -262,7 +264,6 @@ export default function EditBossBattlePage() {
             id: uuidv4(),
         }));
         
-        // Check if the first question is empty, if so, replace it, otherwise append.
         if (questions.length === 1 && questions[0].questionText === '' && questions[0].answers.every(a => a === '')) {
              setQuestions(newQuestions);
         } else {
@@ -335,6 +336,61 @@ export default function EditBossBattlePage() {
         setIsSaving(false);
     }
   }
+  
+    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        Papa.parse(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: (results) => {
+                const requiredHeaders = ['question', 'answer1', 'answer2', 'answer3', 'answer4', 'correct'];
+                const optionalHeaders = ['imageurl'];
+                const fileHeaders = results.meta.fields || [];
+
+                if (!requiredHeaders.every(h => fileHeaders.includes(h))) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Invalid CSV Headers',
+                        description: `CSV must contain the following headers: ${requiredHeaders.join(', ')}. 'imageurl' is optional.`,
+                        duration: 8000,
+                    });
+                    return;
+                }
+
+                const newQuestions: Question[] = results.data.map((row: any) => {
+                    const answers = [row.answer1, row.answer2, row.answer3, row.answer4];
+                    const correctAnswerIndex = answers.findIndex(ans => ans === row.correct);
+                    
+                    if (correctAnswerIndex === -1) {
+                         toast({ variant: 'warning', title: 'Skipped Row', description: `Correct answer "${row.correct}" not found in options for question: "${row.question}"` });
+                         return null;
+                    }
+
+                    return {
+                        id: uuidv4(),
+                        questionText: row.question || '',
+                        answers: answers,
+                        correctAnswerIndex: correctAnswerIndex,
+                        damage: 1, // Default damage
+                        imageUrl: row.imageurl || '',
+                    };
+                }).filter((q): q is Question => q !== null);
+                
+                if (newQuestions.length > 0) {
+                     setQuestions(prev => [...prev, ...newQuestions]);
+                     toast({ title: 'Upload Successful', description: `${newQuestions.length} questions have been added to the editor.` });
+                } else {
+                     toast({ variant: 'destructive', title: 'Upload Failed', description: 'No valid questions could be parsed from the file.' });
+                }
+
+            },
+            error: (error: any) => {
+                toast({ variant: 'destructive', title: 'CSV Parsing Error', description: error.message });
+            }
+        });
+    };
 
   if (isLoading) {
     return (
@@ -357,7 +413,7 @@ export default function EditBossBattlePage() {
     <div className="relative flex min-h-screen w-full flex-col">
        <div 
             className="fixed inset-0 -z-10 bg-cover bg-center" 
-            style={{ backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2Fenvato-labs-ai-5c865a8c-e16c-4e32-b822-164b15894c5b.jpg?alt=media&token=11c25a8d-193a-44cf-bdfd-a752d57ccade')`, backgroundAttachment: 'fixed' }}
+            style={{ backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.googleapis.com/o/Web%20Backgrounds%2Fenvato-labs-ai-5c865a8c-e16c-4e32-b822-164b15894c5b.jpg?alt=media&token=11c25a8d-193a-44cf-bdfd-a752d57ccade')`, backgroundAttachment: 'fixed' }}
         />
       <TeacherHeader />
       <main className="flex-1 p-4 md:p-6 lg:p-8">
@@ -421,11 +477,18 @@ export default function EditBossBattlePage() {
                     <Sparkles className="mr-2 h-4 w-4" />
                     Generate Image
                  </Button>
-                 {bossImageUrl && (
+                 {(isUploading || bossImageUrl) && (
                     <div className="pt-4">
                         <Label>Current Boss Image</Label>
                         <div className="mt-2 flex justify-center items-center p-4 border rounded-md bg-background/50 h-64">
-                            <img src={bossImageUrl} alt="Uploaded Boss" className="rounded-lg object-contain h-full" />
+                            {isUploading ? (
+                                <div className="text-center">
+                                    <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-2" />
+                                    <p className="text-muted-foreground">Uploading Image...</p>
+                                </div>
+                            ) : bossImageUrl ? (
+                                <NextImage src={bossImageUrl} alt="Uploaded Boss" width={250} height={250} className="rounded-lg object-contain h-full" />
+                            ) : null}
                         </div>
                     </div>
                  )}
@@ -474,6 +537,19 @@ export default function EditBossBattlePage() {
                      )}
                 </div>
 
+                <div className="space-y-4 p-6 border rounded-lg bg-background/30">
+                    <h3 className="text-xl font-semibold flex items-center gap-2"><Upload className="text-primary" /> Upload Questions via CSV</h3>
+                    <div className="flex items-center gap-2">
+                        <Label htmlFor="csv-upload" className={cn(buttonVariants({ variant: 'default' }), "cursor-pointer")}>
+                            <Upload className="mr-2 h-4 w-4" />
+                            Upload CSV File
+                        </Label>
+                        <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
+                         <a href="/bulk-add-questions-template.csv" className={cn(buttonVariants({ variant: 'link' }))} download>
+                            Download Template
+                        </a>
+                    </div>
+                </div>
 
               <div className="space-y-4 p-6 border rounded-lg bg-background/30">
                 <h3 className="text-xl font-semibold flex items-center gap-2"><Sparkles className="text-primary" /> Generate Questions with the Oracle</h3>
@@ -554,7 +630,7 @@ export default function EditBossBattlePage() {
                             />
                              {uploadingQuestionImage === q.id && <Loader2 className="h-5 w-5 animate-spin" />}
                         </div>
-                        {q.imageUrl && <img src={q.imageUrl} alt="Question preview" width={100} height={100} className="rounded-md border mt-2" />}
+                        {q.imageUrl && <NextImage src={q.imageUrl} alt="Question preview" width={100} height={100} className="rounded-md border mt-2" />}
                       </div>
                       <div>
                         <Label htmlFor={`q-damage-${q.id}`} className="text-base">Damage for Incorrect Answer</Label>
@@ -605,8 +681,12 @@ export default function EditBossBattlePage() {
               </div>
 
               <div className="flex justify-end gap-4 pt-4 border-t">
+                <Button variant="outline" size="lg" onClick={() => router.push(`/teacher/battles/preview/${battleId}`)} disabled={isSaving}>
+                    <Eye className="mr-2" />
+                    Preview Boss Battle
+                </Button>
                 <Button size="lg" onClick={handleSaveChanges} disabled={isSaving}>
-                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2" />}
                     Save Changes
                 </Button>
               </div>
@@ -618,3 +698,4 @@ export default function EditBossBattlePage() {
     </>
   );
 }
+
