@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot, query, orderBy, getDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, getDoc, doc, updateDoc, deleteDoc, where } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic, Teacher } from '@/lib/data';
 
