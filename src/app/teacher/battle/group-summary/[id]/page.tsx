@@ -143,9 +143,10 @@ export default function GroupBattleSummaryPage() {
                     ))}
                 </ul>
                 <Separator className="my-4" />
-                <h4 className="font-bold">Rewards Awarded to {presentStudents.length} Present Students:</h4>
-                <p><strong>Participation Bonus:</strong> {summary.xpParticipation} XP and {summary.goldParticipation} Gold each.</p>
-                <p><strong>Correct Answer Bonus:</strong> {summary.xpPerAnswer} XP and {summary.goldPerAnswer} Gold for each of the {summary.score} correct answers.</p>
+                <div className="p-4 bg-blue-100 dark:bg-blue-900/50 rounded-lg text-center">
+                    <h4 className="font-bold text-blue-800 dark:text-blue-200">All present students also received a participation bonus of {summary.xpParticipation} XP and {summary.goldParticipation} Gold.</h4>
+                </div>
+                <p className="mt-2 text-sm text-center"><strong>Correct Answer Bonus:</strong> {summary.xpPerAnswer} XP and {summary.goldPerAnswer} Gold for each of the {summary.score} correct answers.</p>
             </CardContent>
         </Card>
     );
@@ -183,7 +184,9 @@ export default function GroupBattleSummaryPage() {
                     </Card>
                 ))}
                 <Separator />
-                <h4 className="font-bold text-center">All present students also received a participation bonus of {summary.xpParticipation} XP and {summary.goldParticipation} Gold.</h4>
+                <div className="p-4 bg-blue-100 dark:bg-blue-900/50 rounded-lg text-center">
+                    <h4 className="font-bold text-blue-800 dark:text-blue-200">All present students also received a participation bonus of {summary.xpParticipation} XP and {summary.goldParticipation} Gold.</h4>
+                </div>
             </div>
         );
     };
@@ -206,7 +209,9 @@ export default function GroupBattleSummaryPage() {
                     })}
                 </ul>
                 <Separator className="my-4" />
-                <h4 className="font-bold text-center">All present students also received a participation bonus of {summary.xpParticipation} XP and {summary.goldParticipation} Gold.</h4>
+                <div className="p-4 bg-blue-100 dark:bg-blue-900/50 rounded-lg text-center">
+                    <h4 className="font-bold text-blue-800 dark:text-blue-200">All present students also received a participation bonus of {summary.xpParticipation} XP and {summary.goldParticipation} Gold.</h4>
+                </div>
             </CardContent>
         </Card>
     );
