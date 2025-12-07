@@ -10,7 +10,7 @@ import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Swords, CheckCircle, XCircle, Trophy, Loader2, Save, Users, Shield, Music, VolumeX, Volume1, Volume2 as VolumeIcon, MessageSquareOff, LayoutDashboard } from 'lucide-react';
+import { ArrowLeft, Swords, CheckCircle, XCircle, Trophy, Loader2, Save, Users, Shield, Music, VolumeX, Volume1, Volume2 as VolumeIcon, MessageSquareOff, LayoutDashboard, Maximize } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { logGameEvent } from '@/lib/gamelog';
@@ -20,12 +20,14 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { updateStudentStats } from '@/ai/flows/manage-student-stats';
 import { logAvatarEvent } from '@/lib/avatar-log';
+import { Dialog, DialogTrigger, DialogContent } from '@/components/ui/dialog';
 
 interface Question {
   questionText: string;
   answers: string[];
   correctAnswerIndex: number;
   damage: number;
+  imageUrl?: string;
 }
 
 interface Battle {
@@ -503,7 +505,22 @@ export default function GroupBattlePage() {
                         <CardHeader className="text-center">
                             {activeParticipantDisplay || <Swords className="h-12 w-12 mx-auto text-primary" />}
                             <CardTitle className="text-2xl font-semibold">Question {currentQuestionIndex + 1} / {battle.questions.length}</CardTitle>
-                            <CardTitle className="text-4xl font-bold">{currentQuestion.questionText}</CardTitle>
+                             {currentQuestion.imageUrl && (
+                                <Dialog>
+                                    <DialogTrigger asChild>
+                                        <div className="mt-4 relative group cursor-pointer w-fit mx-auto">
+                                            <Image src={currentQuestion.imageUrl} alt="Question" width={300} height={150} className="rounded-md object-contain border" />
+                                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <Maximize className="h-8 w-8 text-white" />
+                                            </div>
+                                        </div>
+                                    </DialogTrigger>
+                                    <DialogContent className="max-w-4xl h-auto">
+                                        <Image src={currentQuestion.imageUrl} alt="Question enlarged" width={800} height={600} className="w-full h-auto object-contain rounded-md" />
+                                    </DialogContent>
+                                </Dialog>
+                            )}
+                            <h2 className="text-4xl font-bold text-white pt-2">{currentQuestion.questionText}</h2>
                         </CardHeader>
                         <CardContent className="mt-6">
                             {isSubmitted ? (
