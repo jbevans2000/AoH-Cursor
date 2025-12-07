@@ -68,6 +68,9 @@ export default function NewBossBattlePage() {
 
   // AI Image Generation State
   const [aiImagePrompt, setAiImagePrompt] = useState('');
+  
+  // State for question image uploads
+  const [uploadingQuestionImage, setUploadingQuestionImage] = useState<string | number | null>(null);
 
   const { activeGuild } = useGuild();
 
@@ -162,6 +165,24 @@ export default function NewBossBattlePage() {
       questions.map((q) => (q.id === id ? { ...q, [field]: value } : q))
     );
   };
+  
+    const handleQuestionImageUpload = async (questionId: string | number, file: File) => {
+        if (!teacher) return;
+        setUploadingQuestionImage(questionId);
+        try {
+            const storage = getStorage(app);
+            const imageId = uuidv4();
+            const storageRef = ref(storage, `battle-question-images/${teacher.uid}/${imageId}`);
+            await uploadBytes(storageRef, file);
+            const downloadUrl = await getDownloadURL(storageRef);
+            handleQuestionChange(String(questionId), 'imageUrl', downloadUrl);
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not upload the question image.' });
+        } finally {
+            setUploadingQuestionImage(null);
+        }
+    };
+
 
   const handleAnswerChange = (qId: number | string, aIndex: number, value: string) => {
     setQuestions(
@@ -201,7 +222,6 @@ export default function NewBossBattlePage() {
             id: uuidv4(),
         }));
         
-        // Check if the first question is empty, if so, replace it, otherwise append.
         if (questions.length === 1 && questions[0].questionText === '' && questions[0].answers.every(a => a === '')) {
              setQuestions(newQuestions);
         } else {
@@ -484,7 +504,7 @@ export default function NewBossBattlePage() {
                                 className="hidden"
                                 onChange={(e) => {
                                     if(e.target.files && e.target.files[0]){
-                                        // handleQuestionImageUpload(q.id, e.target.files[0])
+                                        handleQuestionImageUpload(q.id, e.target.files[0])
                                     }
                                 }}
                                 disabled={uploadingQuestionImage === q.id}
@@ -559,3 +579,5 @@ export default function NewBossBattlePage() {
     </>
   );
 }
+
+    
