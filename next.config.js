@@ -35,6 +35,12 @@ const nextConfig = {
         hostname: 'thumbs.dreamstime.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'state.1keydata.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
