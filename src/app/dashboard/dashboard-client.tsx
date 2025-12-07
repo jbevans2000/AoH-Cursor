@@ -324,7 +324,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                 <Button size="lg" className="w-full py-8 text-lg" onClick={() => setIsChallengeDialogOpen(true)}>
                     <div className="flex items-center justify-center">
                         <Swords className="mr-4 h-8 w-8" />
-                        <span>Training Grounds</span>
+                        <span>Duel Arena</span>
                     </div>
                 </Button>
                 <Button size="lg" className="w-full py-8 text-lg" onClick={handleReadyForBattle}>
