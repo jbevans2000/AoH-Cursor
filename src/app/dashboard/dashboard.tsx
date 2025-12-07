@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot, getDoc, updateDoc, serverTimestamp, Timestamp, collection, query, where, getDocs, deleteField } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
-import type { Student, Company, ClassType } from '@/lib/data';
+import type { Student, Company, ClassType, Teacher } from '@/lib/data';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { DashboardClient } from './dashboard-client';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { MeditationChamber } from '@/components/dashboard/meditation-chamber';
 import { calculateHpGain, calculateMpGain } from '@/lib/game-mechanics';
+import { InstantBroadcastListener } from '@/components/dashboard/InstantBroadcastListener';
 
 
 const isSameDay = (d1: Date, d2: Date) => {
@@ -326,6 +326,7 @@ export default function Dashboard() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <InstantBroadcastListener student={student} />
       <DashboardHeader characterName={student.characterName}/>
       <main className="flex-1 bg-background/50 backdrop-blur-sm">
         <DashboardClient student={student} />

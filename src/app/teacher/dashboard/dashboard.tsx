@@ -49,7 +49,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Star, Coins, UserX, Swords, BookOpen, Wrench, ChevronDown, Copy, Check, X, Bell, SortAsc, Trash2, DatabaseZap, BookHeart, Users, ShieldAlert, Gift, Gamepad2, School, Archive, Briefcase, Eye, EyeOff, MessageSquare, Heart, Zap as ZapIcon, Trophy, HeartPulse, Filter, Moon, UserCheck, LogOut, Save, BarChart, Search, Rows, LayoutGrid, MessagesSquare } from 'lucide-react';
+import { Loader2, Star, Coins, UserX, Swords, BookOpen, Wrench, ChevronDown, Copy, Check, X, Bell, SortAsc, Trash2, DatabaseZap, BookHeart, Users, ShieldAlert, Gift, Gamepad2, School, Archive, Briefcase, Eye, EyeOff, MessageSquare, Heart, Zap as ZapIcon, Trophy, HeartPulse, Filter, Moon, UserCheck, LogOut, Save, BarChart, Search, Rows, LayoutGrid, MessagesSquare, Send } from 'lucide-react';
 import { logGameEvent } from '@/lib/gamelog';
 import { onAuthStateChanged, type User, signOut } from 'firebase/auth';
 import { setMeditationStatus, toggleStudentVisibility, setBulkMeditationStatus, releaseAllFromMeditation } from '@/ai/flows/manage-student';
@@ -67,6 +67,7 @@ import { HpMpDialog } from '@/components/teacher/hp-mp-dialog';
 import { ImpersonationBanner } from '@/components/dashboard/impersonation-banner';
 import type { Permissions } from '@/app/teacher/profile/page';
 import { useGuild } from '@/context/GuildContext';
+import { InstantBroadcastDialog } from '@/components/teacher/instant-broadcast-dialog';
 
 interface TeacherData extends Teacher {
     classCode: string;
@@ -150,8 +151,9 @@ export default function Dashboard() {
   const [regenPercentage, setRegenPercentage] = useState<number | string>(0);
   const [isSavingRegen, setIsSavingRegen] = useState(false);
   
-  const [broadcastMessage, setBroadcastMessage] = useState('');
   const [isBroadcastDialogOpen, setIsBroadcastDialogOpen] = useState(false);
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  const [isBroadcastDialogOpenV2, setIsBroadcastDialogOpenV2] = useState(false);
   
   const [isBulkMeditationOpen, setIsBulkMeditationOpen] = useState(false);
   const [bulkMeditationMessage, setBulkMeditationMessage] = useState('');
@@ -848,7 +850,7 @@ export default function Dashboard() {
                             <AlertDialogHeader>
                                 <AlertDialogTitle className="text-3xl">Welcome, Guild Leader!</AlertDialogTitle>
                                 <AlertDialogDescription asChild>
-                                <div className="text-base text-foreground space-y-4">
+                                <div className="text-base text-black space-y-4">
                                     <p>Your guild is ready! To get your students started, give them your unique Guild Code and instruct them to follow these steps:</p>
                                     <ol className="list-decimal list-inside space-y-2 pt-2 text-lg">
                                         <li>Go to the main login page.</li>
@@ -1007,6 +1009,10 @@ export default function Dashboard() {
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">
+                                <DropdownMenuItem onClick={() => setIsBroadcastDialogOpenV2(true)}>
+                                    <Send className="mr-2 h-4 w-4" />
+                                    <span>Instant Broadcast</span>
+                                </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => router.push('/teacher/forum')}>
                                     <MessagesSquare className="mr-2 h-4 w-4" />
                                     <span>The Hall of Whispers</span>
@@ -1426,6 +1432,13 @@ export default function Dashboard() {
                     teacherUid={teacherUidToUse!}
                     hubs={guildSpecificHubs}
                     chapters={guildSpecificChapters}
+                />
+                 <InstantBroadcastDialog
+                    isOpen={isBroadcastDialogOpenV2}
+                    onOpenChange={setIsBroadcastDialogOpenV2}
+                    teacherUid={teacherUidToUse!}
+                    companies={companies}
+                    activeGuildId={activeGuild?.id || 'primary'}
                 />
             </div>
         </div>

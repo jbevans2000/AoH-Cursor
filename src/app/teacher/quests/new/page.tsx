@@ -713,11 +713,11 @@ function NewQuestForm() {
     }, [companies, activeGuild]);
 
 
-    if (isLoading) {
-        return (
-             <div className="flex min-h-screen w-full flex-col bg-muted/40"><TeacherHeader /><main className="flex-1 p-4 md:p-6 lg:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></main></div>
-        )
-    }
+  if (isLoading) {
+    return (
+         <div className="flex min-h-screen w-full flex-col bg-muted/40"><TeacherHeader /><main className="flex-1 p-4 md:p-6 lg:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></main></div>
+    )
+  }
 
   return (
     <>
@@ -943,7 +943,7 @@ function NewQuestForm() {
                               </div>
                               <div className="space-y-2">
                                   <Label htmlFor="chapter-number">Chapter Number</Label>
-                                  <Input id="chapter-number" type="number" placeholder="e.g., 1" value={chapterNumber} onChange={e => setChapterNumber(e.target.value === '' ? '' : Number(e.target.value))} disabled={isSaving} />
+                                  <Input id="chapter-number" type="number" placeholder="e.g., 1" value={chapterNumber} onChange={e => setChapterNumber(e.target.value === '' ? '' : Number(e.target.value))} disabled={isSaving || selectedHub?.hubType === 'sidequest'} />
                               </div>
                           </div>
                            <div className="flex items-center space-x-2">
@@ -1226,3 +1226,4 @@ export default function NewQuestPage() {
         </Suspense>
     )
 }
+ 
