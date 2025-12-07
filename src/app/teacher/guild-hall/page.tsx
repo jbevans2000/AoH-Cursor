@@ -7,6 +7,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, doc, getDoc, updateDoc, writeBatch, Timestamp, serverTimestamp, getDocs, where, addDoc } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
+import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
