@@ -90,7 +90,9 @@ export default function TopicPage() {
         const unsubReplies = onSnapshot(q, (snapshot) => {
             const repliesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
             setReplies(repliesData);
-            setIsLoading(false); // Stop loading once we have replies, authors can load after.
+            // This is the key change: move loading state change here
+            // It ensures we don't get stuck if author fetching has an issue or is slow.
+            setIsLoading(false);
         });
     
         return () => {
@@ -100,29 +102,33 @@ export default function TopicPage() {
     
     }, [teacherUid, topicId, router]);
     
-    // New separate effect for fetching authors
+    // New separate effect for fetching authors efficiently
     useEffect(() => {
         if (!teacherUid || (replies.length === 0 && !topic)) return;
 
         const fetchAuthors = async () => {
-            const authorIdsToFetch = [
-                ...new Set([
-                    ...replies.map(r => r.creatorUid),
-                    topic?.creatorUid
-                ].filter(Boolean).filter(id => !authors[id])) // Only fetch authors not already in state
-            ] as string[];
+            const authorIdsInView = new Set([
+                ...replies.map(r => r.creatorUid),
+                topic?.creatorUid
+            ].filter(Boolean));
+            
+            const authorsToFetch = Array.from(authorIdsInView).filter(id => !authors[id]);
     
-            if (authorIdsToFetch.length > 0) {
+            if (authorsToFetch.length > 0) {
                 const newAuthors: Record<string, Student | Teacher> = {};
-                for (const id of authorIdsToFetch) {
-                    let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id));
-                    if (authorDoc.exists()) {
-                        newAuthors[id] = authorDoc.data() as Student;
-                    } else {
-                        authorDoc = await getDoc(doc(db, 'teachers', id));
+                for (const id of authorsToFetch) {
+                    try {
+                        let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id));
                         if (authorDoc.exists()) {
-                            newAuthors[id] = authorDoc.data() as Teacher;
+                            newAuthors[id] = authorDoc.data() as Student;
+                        } else {
+                            authorDoc = await getDoc(doc(db, 'teachers', id));
+                            if (authorDoc.exists()) {
+                                newAuthors[id] = authorDoc.data() as Teacher;
+                            }
                         }
+                    } catch (e) {
+                        console.error("Failed to fetch author document for ID:", id, e);
                     }
                 }
                 setAuthors(prev => ({ ...prev, ...newAuthors }));
@@ -147,7 +153,6 @@ export default function TopicPage() {
                 createdAt: serverTimestamp(),
             });
             
-            // Update topic metadata
             const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topicId);
             await updateDoc(topicRef, {
                 replyCount: increment(1),
