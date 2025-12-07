@@ -56,7 +56,7 @@ export default function GuildHallPage() {
     const [newMessage, setNewMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
-    const [teacherData, setTeacherData] = useState<Teacher | null>(null);
+    const [teacherData, setTeacherData] = useState<(Teacher & {id: string}) | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [allStudents, setAllStudents] = useState<Student[]>([]);
@@ -115,11 +115,11 @@ export default function GuildHallPage() {
 
         const unsubs: (() => void)[] = [];
         
-        const teacherRef = doc(db, 'teachers', mainTeacherUid);
-        unsubs.push(onSnapshot(teacherRef, (docSnap) => {
+        const mainTeacherRef = doc(db, 'teachers', mainTeacherUid);
+        unsubs.push(onSnapshot(mainTeacherRef, (docSnap) => {
             if (docSnap.exists()) {
-                const data = docSnap.data() as Teacher;
-                setTeacherData(data);
+                const mainTeacherData = { id: docSnap.id, ...docSnap.data() } as Teacher & {id: string};
+                setTeacherData(mainTeacherData);
 
                 const studentsQuery = query(collection(db, 'teachers', mainTeacherUid, 'students'));
                 const unsubStudents = onSnapshot(studentsQuery, (studentsSnapshot) => {
@@ -136,8 +136,8 @@ export default function GuildHallPage() {
                             const presentStudent = studentsData.find(s => s.uid === uid);
                             if (presentStudent) {
                                 presentUsersData.push(presentStudent);
-                            } else if (data && mainTeacherUid === uid) {
-                                presentUsersData.push(data);
+                            } else if (mainTeacherData && mainTeacherData.id === uid) {
+                                presentUsersData.push(mainTeacherData);
                             }
                         }
                         setPresentUsers(presentUsersData);
