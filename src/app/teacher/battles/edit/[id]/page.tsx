@@ -74,10 +74,6 @@ export default function EditBossBattlePage() {
   const [aiNumQuestions, setAiNumQuestions] = useState<number | string>(5);
   const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
 
-
-  // AI Image Generation State
-  const [aiImagePrompt, setAiImagePrompt] = useState('');
-
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
       if (user) {
@@ -341,7 +337,7 @@ export default function EditBossBattlePage() {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        Papa.parse(file, {
+        Papa.parse<any>(file, {
             header: true,
             skipEmptyLines: true,
             complete: (results) => {
@@ -413,7 +409,7 @@ export default function EditBossBattlePage() {
     <div className="relative flex min-h-screen w-full flex-col">
        <div 
             className="fixed inset-0 -z-10 bg-cover bg-center" 
-            style={{ backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.googleapis.com/o/Web%20Backgrounds%2Fenvato-labs-ai-5c865a8c-e16c-4e32-b822-164b15894c5b.jpg?alt=media&token=11c25a8d-193a-44cf-bdfd-a752d57ccade')`, backgroundAttachment: 'fixed' }}
+            style={{ backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2Fenvato-labs-ai-5c865a8c-e16c-4e32-b822-164b15894c5b.jpg?alt=media&token=11c25a8d-193a-44cf-bdfd-a752d57ccade')`, backgroundAttachment: 'fixed' }}
         />
       <TeacherHeader />
       <main className="flex-1 p-4 md:p-6 lg:p-8">
@@ -469,14 +465,6 @@ export default function EditBossBattlePage() {
                     </div>
                      {imageFile && <p className="text-sm text-muted-foreground">Selected: {imageFile.name}</p>}
                 </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="ai-image-prompt">Or, request an image from the Court Artist</Label>
-                    <Textarea id="ai-image-prompt" placeholder="e.g., A giant three-headed dragon made of crystal, fantasy art" value={aiImagePrompt} onChange={(e) => setAiImagePrompt(e.target.value)} disabled />
-                 </div>
-                 <Button disabled>
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Generate Image
-                 </Button>
                  {(isUploading || bossImageUrl) && (
                     <div className="pt-4">
                         <Label>Current Boss Image</Label>
@@ -698,4 +686,3 @@ export default function EditBossBattlePage() {
     </>
   );
 }
-
