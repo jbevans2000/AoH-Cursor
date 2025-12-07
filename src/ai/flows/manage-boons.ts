@@ -2,7 +2,7 @@
 
 'use server';
 
-import { doc, addDoc, updateDoc, deleteDoc, collection, serverTimestamp, writeBatch, setDoc, runTransaction, getDocs } from 'firebase/firestore';
+import { doc, addDoc, updateDoc, deleteDoc, collection, serverTimestamp, writeBatch, setDoc, runTransaction, getDocs, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Boon, BoonEffect } from '@/lib/boons';
 import { logGameEvent } from '@/lib/gamelog';
@@ -143,8 +143,12 @@ export async function updateBoonVisibility(teacherUid: string, boonId: string, i
     const boonRef = doc(db, 'teachers', teacherUid, 'boons', boonId);
 
     try {
+        const boonSnap = await getDoc(boonRef);
+        const boonName = boonSnap.exists() ? boonSnap.data().name : `Reward ID: ${boonId}`;
+        
         await setDoc(boonRef, { isVisibleToStudents: isVisible }, { merge: true });
-        await logGameEvent(teacherUid, 'GAMEMASTER', `Set boon ${boonId} visibility to ${isVisible}.`);
+        
+        await logGameEvent(teacherUid, 'GAMEMASTER', `Set visibility for "${boonName}" to ${isVisible ? 'Visible' : 'Hidden'}.`);
         return { success: true };
     } catch (error: any) {
         console.error("Error updating boon visibility:", error);
@@ -157,8 +161,12 @@ export async function deleteBoon(teacherUid: string, boonId: string): Promise<Ac
 
   try {
     const boonRef = doc(db, 'teachers', teacherUid, 'boons', boonId);
+    const boonSnap = await getDoc(boonRef);
+    const boonName = boonSnap.exists() ? boonSnap.data().name : `Reward ID: ${boonId}`;
+
     await deleteDoc(boonRef);
-    await logGameEvent(teacherUid, 'GAMEMASTER', `Deleted boon with ID: ${boonId}.`);
+
+    await logGameEvent(teacherUid, 'GAMEMASTER', `Deleted boon: "${boonName}".`);
     return { success: true, message: 'Boon deleted successfully.' };
   } catch (error: any) {
     console.error("Error deleting boon: ", error);
@@ -225,9 +233,17 @@ export async function denyBoonRequest(teacherUid: string, requestId: string): Pr
 
     try {
         const requestRef = doc(db, 'teachers', teacherUid, 'pendingBoonRequests', requestId);
+        const requestSnap = await getDoc(requestRef);
+        const requestData = requestSnap.exists() ? requestSnap.data() : null;
+
         await deleteDoc(requestRef);
 
-        await logGameEvent(teacherUid, 'GAMEMASTER', `Denied and deleted boon request ${requestId}.`);
+        if (requestData) {
+            await logGameEvent(teacherUid, 'GAMEMASTER', `Denied boon request from ${requestData.characterName} for "${requestData.boonName}".`);
+        } else {
+            await logGameEvent(teacherUid, 'GAMEMASTER', `Denied and deleted boon request with ID: ${requestId}.`);
+        }
+
         return { success: true, message: 'Request denied.' };
     } catch (error: any) {
         console.error("Error denying boon request:", error);

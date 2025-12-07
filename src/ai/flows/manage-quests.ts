@@ -529,6 +529,10 @@ export async function deleteQuestHub(input: DeleteHubInput): Promise<ActionRespo
 
     try {
         const batch = writeBatch(db);
+        const hubRef = doc(db, 'teachers', teacherUid, 'questHubs', hubId);
+        const hubSnap = await getDoc(hubRef);
+        const hubName = hubSnap.exists() ? hubSnap.data().name : 'an unknown hub';
+        
         const studentsRef = collection(db, 'teachers', teacherUid, 'students');
 
         const chaptersQuery = firestoreQuery(collection(db, 'teachers', teacherUid, 'chapters'), where('hubId', '==', hubId));
@@ -541,7 +545,6 @@ export async function deleteQuestHub(input: DeleteHubInput): Promise<ActionRespo
             });
         }
 
-        const hubRef = doc(db, 'teachers', teacherUid, 'questHubs', hubId);
         batch.delete(hubRef);
 
         if (deletedChapterIds.length > 0) {
@@ -566,7 +569,7 @@ export async function deleteQuestHub(input: DeleteHubInput): Promise<ActionRespo
 
         await batch.commit();
         
-        await logGameEvent(teacherUid, 'GAMEMASTER', `Deleted Quest Hub with ID: ${hubId} and its ${chaptersSnapshot.size} chapter(s).`);
+        await logGameEvent(teacherUid, 'GAMEMASTER', `Deleted Quest Hub "${hubName}" and its ${chaptersSnapshot.size} chapter(s).`);
 
         return { success: true, message: 'Hub and all its chapters have been deleted. Student records have been cleaned up.' };
 
@@ -595,6 +598,9 @@ export async function deleteChapter(input: DeleteChapterInput): Promise<ActionRe
         }
         const deletedChapter = chapterSnap.data() as Chapter;
         const hubId = deletedChapter.hubId;
+        const hubRef = doc(db, 'teachers', teacherUid, 'questHubs', hubId);
+        const hubSnap = await getDoc(hubRef);
+        const hubName = hubSnap.exists() ? hubSnap.data().name : 'an unknown hub';
         const deletedChapterNumber = deletedChapter.chapterNumber;
 
         batch.delete(chapterRef);
@@ -635,7 +641,7 @@ export async function deleteChapter(input: DeleteChapterInput): Promise<ActionRe
 
         await batch.commit();
 
-        await logGameEvent(teacherUid, 'GAMEMASTER', `Deleted Chapter ${deletedChapter.chapterNumber}: "${deletedChapter.title}".`);
+        await logGameEvent(teacherUid, 'GAMEMASTER', `Deleted Chapter ${deletedChapter.chapterNumber}: "${deletedChapter.title}" from hub "${hubName}".`);
         return { success: true, message: 'Chapter has been deleted and student progress has been adjusted.' };
 
     } catch (error: any) {

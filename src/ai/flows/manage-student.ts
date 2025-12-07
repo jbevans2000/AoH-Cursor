@@ -1,3 +1,4 @@
+
 /**
  * SACROSANCT: DO NOT TOUCH
  * This file uses the Firebase Admin SDK and its logic has been confirmed to be correct.
@@ -16,6 +17,7 @@
 import { doc, updateDoc, collection, getDocs, writeBatch, getDoc, runTransaction, arrayUnion, arrayRemove, setDoc, deleteField, query, where, Timestamp, increment, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin';
+import { logGameEvent } from '@/lib/gamelog';
 
 
 interface ActionResponse {
@@ -357,6 +359,10 @@ interface InitiateStudentDeletionInput {
 export async function initiateStudentDeletion(input: InitiateStudentDeletionInput): Promise<ActionResponse> {
     try {
         const adminDb = getAdminDb(); // Get DB instance
+        const studentRef = doc(db, 'teachers', input.teacherUid, 'students', input.studentUid);
+        const studentSnap = await getDoc(studentRef);
+        const studentName = studentSnap.exists() ? studentSnap.data().studentName : 'an unknown student';
+
         // Flag the user for deletion
         await setDoc(doc(adminDb, 'deleted-users', input.studentUid), { 
             deletionRequested: true,
@@ -364,9 +370,10 @@ export async function initiateStudentDeletion(input: InitiateStudentDeletionInpu
         });
 
         // Also delete their final record from the teacher's subcollection
-        const studentRef = doc(db, 'teachers', input.teacherUid, 'students', input.studentUid);
         await deleteDoc(studentRef);
         
+        await logGameEvent(input.teacherUid, 'ACCOUNT', `Retired the hero account for ${studentName}.`);
+
         return { success: true };
     } catch (e: any) {
         console.error("Error flagging student for deletion:", e);
