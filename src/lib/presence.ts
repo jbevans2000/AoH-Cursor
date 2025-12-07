@@ -17,7 +17,7 @@ import { db } from './firebase';
 export async function updatePresence(
     teacherUid: string, 
     studentUid: string,
-    status: 'online' | 'offline'
+    status: 'online' | 'offline' | 'In the Guild Hall'
 ): Promise<void> {
     if (!teacherUid || !studentUid) {
         console.error("Failed to update presence: teacherUid or studentUid is missing.");
