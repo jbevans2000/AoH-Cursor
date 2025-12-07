@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -115,7 +115,7 @@ const ImageUploader = ({ label, onUploadSuccess, teacherUid, storagePath, onGall
 };
 
 
-export default function EditQuestPage() {
+function EditQuestPageComponent() {
   const router = useRouter();
   const params = useParams();
   const chapterId = params.id as string;
@@ -611,6 +611,7 @@ export default function EditQuestPage() {
                   backgroundSize: 'cover',
                   backgroundPosition: 'center',
                   opacity: 0.5,
+                  backgroundAttachment: 'fixed',
               }}
             />
         )}
@@ -753,7 +754,6 @@ export default function EditQuestPage() {
                                               left: `${chapterCoordinates.x}%`,
                                               top: `${chapterCoordinates.y}%`,
                                           }}
-                                          onMouseDown={(e) => handleMapDrag(e, 'chapter')}
                                       >
                                           <div className="w-5 h-5 bg-yellow-400 rounded-full ring-2 ring-white shadow-xl animate-pulse-glow"></div>
                                       </div>
@@ -941,7 +941,7 @@ export default function EditQuestPage() {
                       </TabsContent>
                       </Tabs>
                   </div>
-                )}
+                
 
                 <div className="flex justify-between items-center pt-4 border-t">
                   {prevChapter ? (
@@ -980,7 +980,7 @@ export default function EditQuestPage() {
 export default function EditQuestPage() {
     return (
         <Suspense fallback={<div className="flex min-h-screen w-full flex-col bg-muted/40"><TeacherHeader /><main className="flex-1 p-4 md:p-6 lg:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></main></div>}>
-            <EditQuestPage />
+            <EditQuestPageComponent />
         </Suspense>
     )
 }
