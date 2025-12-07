@@ -10,7 +10,7 @@ import type { ForumTopic, ForumReply, Student, Teacher } from '@/lib/data';
 
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -90,8 +90,6 @@ export default function TopicPage() {
         const unsubReplies = onSnapshot(q, (snapshot) => {
             const repliesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
             setReplies(repliesData);
-            // This is the key change: move loading state change here
-            // It ensures we don't get stuck if author fetching has an issue or is slow.
             setIsLoading(false);
         });
     
@@ -102,7 +100,6 @@ export default function TopicPage() {
     
     }, [teacherUid, topicId, router]);
     
-    // New separate effect for fetching authors efficiently
     useEffect(() => {
         if (!teacherUid || (replies.length === 0 && !topic)) return;
 
@@ -112,19 +109,19 @@ export default function TopicPage() {
                 topic?.creatorUid
             ].filter(Boolean));
             
-            const authorsToFetch = Array.from(authorIdsInView).filter(id => !authors[id]);
+            const authorsToFetch = Array.from(authorIdsInView).filter(id => !authors[id as string]);
     
             if (authorsToFetch.length > 0) {
                 const newAuthors: Record<string, Student | Teacher> = {};
                 for (const id of authorsToFetch) {
                     try {
-                        let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id));
+                        let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id as string));
                         if (authorDoc.exists()) {
-                            newAuthors[id] = authorDoc.data() as Student;
+                            newAuthors[id as string] = authorDoc.data() as Student;
                         } else {
-                            authorDoc = await getDoc(doc(db, 'teachers', id));
+                            authorDoc = await getDoc(doc(db, 'teachers', id as string));
                             if (authorDoc.exists()) {
-                                newAuthors[id] = authorDoc.data() as Teacher;
+                                newAuthors[id as string] = authorDoc.data() as Teacher;
                             }
                         }
                     } catch (e) {
