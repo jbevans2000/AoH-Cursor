@@ -43,6 +43,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import type { Editor as TinyMCEEditor } from 'tinymce';
 import { useGuild } from '@/context/GuildContext';
+import Papa from 'papaparse';
 
 
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
@@ -491,6 +492,71 @@ function NewQuestForm() {
         }
     }
 
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    Papa.parse<any>(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+            const requiredHeaders = ['questiontype', 'question', 'answer1', 'answer2', 'answer3', 'answer4', 'correct'];
+            const optionalHeaders = ['imageurl'];
+            const fileHeaders = results.meta.fields || [];
+
+            if (!requiredHeaders.every(h => fileHeaders.includes(h))) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Invalid CSV Headers',
+                    description: `CSV must contain the following headers: ${requiredHeaders.join(', ')}.`,
+                    duration: 8000,
+                });
+                return;
+            }
+
+            const newQuestions: QuizQuestion[] = results.data.map((row: any) => {
+                const questionType = (row.questiontype || 'single').toLowerCase();
+                const answers = [row.answer1, row.answer2, row.answer3, row.answer4].filter(Boolean);
+                const correctAnswersText = (row.correct || '').split(',').map((s: string) => s.trim());
+                
+                let correctAnswerIndexes: number[] = [];
+                if (questionType === 'true-false') {
+                    const correctBool = correctAnswersText[0].toLowerCase() === 'true';
+                    correctAnswerIndexes = [answers.findIndex(a => a.toLowerCase() === String(correctBool))];
+                } else {
+                    correctAnswerIndexes = correctAnswersText.map(correctText => 
+                        answers.findIndex(ans => ans.trim().toLowerCase() === correctText.toLowerCase())
+                    ).filter(index => index !== -1);
+                }
+
+                if (correctAnswerIndexes.length === 0) {
+                     toast({ variant: 'warning', title: 'Skipped Row', description: `Correct answer(s) for "${row.question}" not found in options.` });
+                     return null;
+                }
+
+                return {
+                    id: uuidv4(),
+                    text: row.question || '',
+                    answers: answers,
+                    correctAnswer: correctAnswerIndexes.sort((a,b) => a-b),
+                    questionType: questionType as 'single' | 'multiple' | 'true-false',
+                    imageUrl: row.imageurl || '',
+                };
+            }).filter((q): q is QuizQuestion => q !== null);
+            
+            if (newQuestions.length > 0) {
+                 setQuizQuestions(prev => [...prev, ...newQuestions]);
+                 toast({ title: 'Upload Successful', description: `${newQuestions.length} questions have been added.` });
+            } else {
+                 toast({ variant: 'destructive', title: 'Upload Failed', description: 'No valid questions could be parsed.' });
+            }
+        },
+        error: (error: any) => {
+            toast({ variant: 'destructive', title: 'CSV Parsing Error', description: error.message });
+        }
+    });
+};
+
 
   const validateInputs = () => {
     if (isHubOnlyMode) {
@@ -836,7 +902,7 @@ function NewQuestForm() {
                   )}
                 </div>
                 
-                {mainTeacherUid && !isHubOnlyMode && (
+                {!isHubOnlyMode && (
                   <div className="space-y-6 p-6 border rounded-lg">
                       <div className="flex justify-between items-center">
                           <h3 className="text-xl font-semibold">Phase 2: Chapter Content</h3>
@@ -984,6 +1050,19 @@ function NewQuestForm() {
                           )}
                       </TabsContent>
                       <TabsContent value="quiz" className="mt-6 space-y-6">
+                            <div className="space-y-4 p-6 border rounded-lg bg-background/30">
+                                <h3 className="text-xl font-semibold flex items-center gap-2"><Upload className="text-primary" /> Upload Questions via CSV</h3>
+                                <div className="flex items-center gap-2">
+                                    <Label htmlFor="csv-upload" className={cn(buttonVariants({ variant: 'default' }), "cursor-pointer")}>
+                                        <Upload className="mr-2 h-4 w-4" />
+                                        Upload CSV File
+                                    </Label>
+                                    <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
+                                    <a href="/bulk-add-quest-questions-template.csv" className={cn(buttonVariants({ variant: 'link' }))} download>
+                                        Download Template
+                                    </a>
+                                </div>
+                            </div>
                             <div className="space-y-4 p-6 border rounded-lg bg-background/30">
                                 <h3 className="text-xl font-semibold flex items-center gap-2"><Sparkles className="text-primary" /> Generate Questions with the Oracle</h3>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

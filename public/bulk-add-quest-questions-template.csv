@@ -1,0 +1,4 @@
+questiontype,question,answer1,answer2,answer3,answer4,imageurl,correct
+single,"What is the capital of France?",Paris,London,Berlin,Madrid,,Paris
+multiple,"Which of the following are primary colors?","Red","Green","Blue","Yellow",,"Red,Blue,Yellow"
+true-false,"The Earth is flat.",True,False,,,False
