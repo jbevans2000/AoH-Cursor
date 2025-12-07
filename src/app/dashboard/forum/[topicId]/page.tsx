@@ -79,7 +79,12 @@ export default function TopicPage() {
         const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topicId);
         const unsubTopic = onSnapshot(topicRef, (docSnap) => {
             if (docSnap.exists()) {
-                setTopic({ id: docSnap.id, ...docSnap.data() } as ForumTopic);
+                const topicData = { id: docSnap.id, ...docSnap.data() } as ForumTopic;
+                setTopic(topicData);
+                // Fetch topic author if not already fetched
+                if (topicData.creatorUid && !authors[topicData.creatorUid]) {
+                    fetchAuthors([topicData.creatorUid]);
+                }
             } else {
                 router.push('/dashboard/forum');
             }
@@ -90,6 +95,16 @@ export default function TopicPage() {
         const unsubReplies = onSnapshot(q, (snapshot) => {
             const repliesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
             setReplies(repliesData);
+            
+            // Fetch authors for new replies
+            const newAuthorIds = repliesData
+                .map(r => r.creatorUid)
+                .filter(uid => uid && !authors[uid]);
+            
+            if (newAuthorIds.length > 0) {
+                fetchAuthors([...new Set(newAuthorIds)]);
+            }
+
             setIsLoading(false);
         });
     
@@ -98,43 +113,29 @@ export default function TopicPage() {
             unsubReplies();
         };
     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [teacherUid, topicId, router]);
     
-    useEffect(() => {
-        if (!teacherUid || (replies.length === 0 && !topic)) return;
-
-        const fetchAuthors = async () => {
-            const authorIdsInView = new Set([
-                ...replies.map(r => r.creatorUid),
-                topic?.creatorUid
-            ].filter(Boolean));
-            
-            const authorsToFetch = Array.from(authorIdsInView).filter(id => !authors[id as string]);
-    
-            if (authorsToFetch.length > 0) {
-                const newAuthors: Record<string, Student | Teacher> = {};
-                for (const id of authorsToFetch) {
-                    try {
-                        let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id as string));
-                        if (authorDoc.exists()) {
-                            newAuthors[id as string] = authorDoc.data() as Student;
-                        } else {
-                            authorDoc = await getDoc(doc(db, 'teachers', id as string));
-                            if (authorDoc.exists()) {
-                                newAuthors[id as string] = authorDoc.data() as Teacher;
-                            }
-                        }
-                    } catch (e) {
-                        console.error("Failed to fetch author document for ID:", id, e);
+    const fetchAuthors = async (authorIds: string[]) => {
+        if (!teacherUid) return;
+        const newAuthors: Record<string, Student | Teacher> = {};
+        for (const id of authorIds) {
+            try {
+                let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id));
+                if (authorDoc.exists()) {
+                    newAuthors[id] = authorDoc.data() as Student;
+                } else {
+                    authorDoc = await getDoc(doc(db, 'teachers', id));
+                    if (authorDoc.exists()) {
+                        newAuthors[id] = authorDoc.data() as Teacher;
                     }
                 }
-                setAuthors(prev => ({ ...prev, ...newAuthors }));
+            } catch (e) {
+                console.error("Failed to fetch author document for ID:", id, e);
             }
-        };
-
-        fetchAuthors();
-
-    }, [replies, topic, teacherUid, authors]);
+        }
+        setAuthors(prev => ({ ...prev, ...newAuthors }));
+    };
 
 
     const handleReply = async () => {

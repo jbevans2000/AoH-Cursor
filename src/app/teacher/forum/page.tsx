@@ -68,23 +68,25 @@ export default function TeacherForumPage() {
     }, [router]);
 
     useEffect(() => {
-        if (!mainTeacherUid || !activeGuild) return;
+        if (!mainTeacherUid) return;
 
+        let unsubTopics: (() => void) | undefined;
         const teacherRef = doc(db, 'teachers', mainTeacherUid);
+        
         const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
             if (docSnap.exists()) {
                 setTeacher(prev => ({ ...prev, ...docSnap.data() } as Teacher));
             }
         });
 
+        // This query now correctly fetches all topics for the main teacher account.
         const topicsRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics');
         const q = query(
-            topicsRef, 
-            where('guildId', '==', activeGuild.id),
-            orderBy('isPinned', 'desc'), 
+            topicsRef,
+            orderBy('isPinned', 'desc'),
             orderBy('lastReplyAt', 'desc')
         );
-        const unsubTopics = onSnapshot(q, (snapshot) => {
+        unsubTopics = onSnapshot(q, (snapshot) => {
             setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
         }, (error) => {
@@ -93,10 +95,10 @@ export default function TeacherForumPage() {
         });
         
         return () => {
-            unsubTopics();
+            if (unsubTopics) unsubTopics();
             unsubTeacher();
         };
-    }, [mainTeacherUid, activeGuild]);
+    }, [mainTeacherUid]);
 
     const handleToggle = async (field: 'isForumEnabled' | 'canStudentsCreateTopics', value: boolean) => {
         if (!mainTeacherUid) return;
