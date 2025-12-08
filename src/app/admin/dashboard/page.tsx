@@ -21,7 +21,7 @@ import { getAdminNotepadContent, updateAdminNotepadContent } from '@/ai/flows/ma
 import { getKnownBugsContent, updateKnownBugsContent } from '@/ai/flows/manage-known-bugs';
 import { getUpcomingFeaturesContent, updateUpcomingFeaturesContent } from '@/ai/flows/manage-upcoming-features';
 import { markAllAdminMessagesAsRead } from '@/ai/flows/manage-admin-messages';
-import { Loader2, ToggleLeft, ToggleRight, RefreshCw, Star, Bug, Lightbulb, Trash2, Diamond, Wrench, ChevronDown, Upload, TestTube2, CheckCircle, XCircle, Box, ArrowUpDown, Send, MessageCircle, HelpCircle, Edit, Reply, FileText, Save, CreditCard, View, Power, Users, Archive, DatabaseZap, CornerDownRight, UserCheck } from 'lucide-react';
+import { Loader2, ToggleLeft, ToggleRight, RefreshCw, Star, Bug, Lightbulb, Trash2, Diamond, Wrench, ChevronDown, Upload, TestTube2, CheckCircle, XCircle, Box, ArrowUpDown, Send, MessageCircle, HelpCircle, Edit, Reply, FileText, Save, CreditCard, View, Power, Users, Archive, DatabaseZap, CornerDownRight, UserCheck, ShieldQuestion } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -66,6 +66,7 @@ import { AdminSdkTester } from '@/components/admin/admin-sdk-tester';
 import { deleteTeacher as deleteTeacherData, deleteStudentData as deleteStudentAuthAndData } from '@/ai/flows/admin-actions';
 import { impersonateTeacher } from '@/ai/flows/impersonate-teacher';
 import type { PendingLibraryHubSubmission } from '@/lib/quests';
+import { manuallyVerifyTeacherEmail } from '@/ai/flows/manage-teacher-verification';
 
 
 type SortDirection = 'asc' | 'desc';
@@ -76,6 +77,7 @@ interface Teacher {
     id: string;
     name: string;
     email: string; // Auth email
+    emailVerified: boolean;
     contactEmail?: string; // Firestore contact email
     address?: string;
     className: string;
@@ -205,6 +207,31 @@ export default function AdminDashboardPage() {
     const router = useRouter();
     const { toast } = useToast();
 
+    // State for manual verification
+    const [teacherToVerify, setTeacherToVerify] = useState<Teacher | null>(null);
+    const [isVerifying, setIsVerifying] = useState(false);
+
+    const handleVerifyTeacher = async () => {
+        if (!teacherToVerify) return;
+        setIsVerifying(true);
+        try {
+            const result = await manuallyVerifyTeacherEmail(teacherToVerify.id);
+            if (result.success) {
+                toast({ title: 'Success!', description: result.message });
+                // Optimistically update the UI
+                setTeachers(prev => prev.map(t => t.id === teacherToVerify.id ? { ...t, emailVerified: true } : t));
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Verification Failed', description: error.message });
+        } finally {
+            setIsVerifying(false);
+            setTeacherToVerify(null);
+        }
+    };
+
+
     // Client-side data deletion functions
     const deleteStudentData = async (teacherUid: string, studentUid: string) => {
         // This function is being replaced by the backend version for consistency
@@ -231,6 +258,7 @@ export default function AdminDashboardPage() {
                 hasUnreadAdminMessages: teacherInfo.hasUnreadAdminMessages || false,
                 accountType: teacherInfo.accountType,
                 mainTeacherUid: teacherInfo.mainTeacherUid,
+                emailVerified: teacherInfo.emailVerified ?? false, // Default to false if not set
             });
         }
         setTeachers(teachersData);
@@ -1163,6 +1191,7 @@ export default function AdminDashboardPage() {
                                                 <TableRow>
                                                     <TableHead><Button variant="ghost" onClick={() => requestSort('className', 'teacher')}>Guild Name <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>
                                                     <TableHead><Button variant="ghost" onClick={() => requestSort('name', 'teacher')}>Leader (Teacher) <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>
+                                                    <TableHead>Auth Status</TableHead>
                                                     {columnVisibility.teacherUid && <TableHead>Teacher UID</TableHead>}
                                                     {columnVisibility.authEmail && <TableHead><Button variant="ghost" onClick={() => requestSort('email', 'teacher')}>Auth Email (from profile) <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>}
                                                     {columnVisibility.contactEmail && <TableHead><Button variant="ghost" onClick={() => requestSort('contactEmail', 'teacher')}>Contact Email <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>}
@@ -1182,6 +1211,13 @@ export default function AdminDashboardPage() {
                                                                 </Link>
                                                             </TableCell>
                                                             <TableCell>{teacher.name}</TableCell>
+                                                             <TableCell>
+                                                                {teacher.emailVerified ? (
+                                                                    <span className="flex items-center text-green-600 font-semibold"><CheckCircle className="mr-2 h-4 w-4" /> Verified</span>
+                                                                ) : (
+                                                                    <span className="flex items-center text-yellow-600 font-semibold"><ShieldQuestion className="mr-2 h-4 w-4" /> Unverified</span>
+                                                                )}
+                                                            </TableCell>
                                                             {columnVisibility.teacherUid && <TableCell className="font-mono text-xs">{teacher.id}</TableCell>}
                                                             {columnVisibility.authEmail && <TableCell>{teacher.email}</TableCell>}
                                                             {columnVisibility.contactEmail && <TableCell>{teacher.contactEmail}</TableCell>}
@@ -1189,6 +1225,11 @@ export default function AdminDashboardPage() {
                                                             {columnVisibility.studentCount && <TableCell>{teacher.studentCount}</TableCell>}
                                                             {columnVisibility.createdAt && <TableCell>{teacher.createdAt ? format(teacher.createdAt, 'PP') : 'N/A'}</TableCell>}
                                                             <TableCell className="flex gap-1">
+                                                                {!teacher.emailVerified && (
+                                                                    <Button variant="outline" size="sm" onClick={() => setTeacherToVerify(teacher)}>
+                                                                        <UserCheck className="mr-2 h-4 w-4" /> Verify
+                                                                    </Button>
+                                                                )}
                                                                 <Button variant="outline" size="sm" onClick={() => setTeacherToImpersonate(teacher)}>
                                                                     <UserCheck className="mr-2 h-4 w-4" /> Impersonate
                                                                 </Button>
@@ -1205,6 +1246,13 @@ export default function AdminDashboardPage() {
                                                                         <span className="font-medium text-muted-foreground">{coTeacher.name} (Co-Teacher)</span>
                                                                     </div>
                                                                 </TableCell>
+                                                                <TableCell>
+                                                                    {coTeacher.emailVerified ? (
+                                                                        <span className="flex items-center text-green-600 font-semibold"><CheckCircle className="mr-2 h-4 w-4" /> Verified</span>
+                                                                    ) : (
+                                                                        <span className="flex items-center text-yellow-600 font-semibold"><ShieldQuestion className="mr-2 h-4 w-4" /> Unverified</span>
+                                                                    )}
+                                                                </TableCell>
                                                                 {columnVisibility.teacherUid && <TableCell className="font-mono text-xs">{coTeacher.id}</TableCell>}
                                                                 {columnVisibility.authEmail && <TableCell>{coTeacher.email}</TableCell>}
                                                                 {columnVisibility.contactEmail && <TableCell>{coTeacher.contactEmail}</TableCell>}
@@ -1212,6 +1260,11 @@ export default function AdminDashboardPage() {
                                                                 {columnVisibility.studentCount && <TableCell></TableCell>}
                                                                 {columnVisibility.createdAt && <TableCell>{coTeacher.createdAt ? format(coTeacher.createdAt, 'PP') : 'N/A'}</TableCell>}
                                                                 <TableCell>
+                                                                     {!coTeacher.emailVerified && (
+                                                                        <Button variant="outline" size="sm" onClick={() => setTeacherToVerify(coTeacher)}>
+                                                                            <UserCheck className="mr-2 h-4 w-4" /> Verify
+                                                                        </Button>
+                                                                    )}
                                                                     <Button variant="ghost" size="icon" onClick={() => setUserToDelete({ type: 'teacher', data: coTeacher })}>
                                                                         <Trash2 className="h-4 w-4 text-destructive"/>
                                                                     </Button>
@@ -1495,6 +1548,22 @@ export default function AdminDashboardPage() {
                                 <AlertDialogCancel disabled={isImpersonating}>Cancel</AlertDialogCancel>
                                 <AlertDialogAction onClick={handleImpersonateTeacher} disabled={isImpersonating}>
                                     {isImpersonating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Yes, Impersonate'}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                     <AlertDialog open={!!teacherToVerify} onOpenChange={() => setTeacherToVerify(null)}>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Manually Verify Teacher?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will mark the email for <strong>{teacherToVerify?.name} ({teacherToVerify?.email})</strong> as verified, allowing them to log in immediately. This should only be used if they cannot access their verification email.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel disabled={isVerifying}>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleVerifyTeacher} disabled={isVerifying}>
+                                    {isVerifying ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Yes, Manually Verify'}
                                 </AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
