@@ -120,83 +120,66 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
 
             let message = `You have used ${boon.name}.`;
             const updates: { [key: string]: any } = {};
-            let itemConsumed = boon.isConsumable; // Default to consuming if it's a consumable
-            let effectsApplied = false;
-
+            let specialLogicConsumed = false; // For items like Shadow Mark removal that might not be consumed
+            
             if (boon.isConsumable) {
                 const effect = boon.effect;
-                
-                // Shadow Mark Removal has special logic
                 if (effect.removesShadowMark) {
                     if ((student.shadowMarks || 0) > 0) {
                         updates.shadowMarks = increment(-1);
                         message += ` A Shadow Mark has been removed!`;
-                        effectsApplied = true;
+                        specialLogicConsumed = true;
                     } else {
-                        itemConsumed = false; // Do not consume the item
-                        message = `${boon.name} had no effect, as you have no Shadow Marks. The item was not consumed.`;
+                        // Do not consume if no effect
+                        return { success: false, error: `${boon.name} had no effect, as you have no Shadow Marks. The item was not consumed.` };
                     }
                 }
                 
-                // Only apply other effects if the item was meant to be consumed
-                if (itemConsumed) {
-                    if (effect.hpPercent && effect.hpPercent > 0) {
-                        const hpToRestore = Math.ceil(student.maxHp * (effect.hpPercent / 100));
-                        updates.hp = Math.min(student.maxHp, student.hp + hpToRestore);
-                        message += ` Restored ${hpToRestore} HP.`;
-                        effectsApplied = true;
-                    }
-                    if (effect.mpPercent && effect.mpPercent > 0) {
-                        const mpToRestore = Math.ceil(student.maxMp * (effect.mpPercent / 100));
-                        updates.mp = Math.min(student.maxMp, student.mp + mpToRestore);
-                        message += ` Restored ${mpToRestore} MP.`;
-                        effectsApplied = true;
-                    }
-                    if (effect.xp && effect.xp > 0) {
-                        const newXp = (student.xp || 0) + effect.xp;
-                        const levelUpdates = handleLevelChange(student, newXp, levelingTable);
-                        Object.assign(updates, levelUpdates);
-                        message += ` Gained ${effect.xp} XP.`;
-                        effectsApplied = true;
-                    }
-                    if (effect.resetsDuelCount) {
-                        updates.dailyDuelCount = 0;
-                        message += ` Your daily duel limit has been reset!`;
-                        effectsApplied = true;
-                    }
-                    if (effect.resetsDailyTraining) {
-                        updates.lastDailyTraining = deleteField();
-                        message += ` You can now complete Daily Training again!`;
-                        effectsApplied = true;
-                    }
-                     if (effect.goldBonusMinPercent !== undefined && effect.goldBonusMaxPercent !== undefined) {
-                        const min = effect.goldBonusMinPercent;
-                        const max = effect.goldBonusMaxPercent;
-                        const randomPercent = Math.random() * (max - min) + min;
-                        const goldGained = Math.ceil(boon.cost * (randomPercent / 100));
-                        updates.gold = increment(goldGained);
-                        message += ` You found ${goldGained} Gold!`;
-                        effectsApplied = true;
-                    }
+                // Other consumable effects
+                if (effect.hpPercent && effect.hpPercent > 0) {
+                    const hpToRestore = Math.ceil(student.maxHp * (effect.hpPercent / 100));
+                    updates.hp = Math.min(student.maxHp, student.hp + hpToRestore);
+                    message += ` Restored ${hpToRestore} HP.`;
                 }
-            } else { // Not a consumable, just a real-world perk
-                effectsApplied = true; // Mark as "used" for logging purposes
+                if (effect.mpPercent && effect.mpPercent > 0) {
+                    const mpToRestore = Math.ceil(student.maxMp * (effect.mpPercent / 100));
+                    updates.mp = Math.min(student.maxMp, student.mp + mpToRestore);
+                    message += ` Restored ${mpToRestore} MP.`;
+                }
+                if (effect.xp && effect.xp > 0) {
+                    const newXp = (student.xp || 0) + effect.xp;
+                    const levelUpdates = handleLevelChange(student, newXp, levelingTable);
+                    Object.assign(updates, levelUpdates);
+                    message += ` Gained ${effect.xp} XP.`;
+                }
+                if (effect.resetsDuelCount) {
+                    updates.dailyDuelCount = 0;
+                    message += ` Your daily duel limit has been reset!`;
+                }
+                if (effect.resetsDailyTraining) {
+                    updates.lastDailyTraining = deleteField();
+                    message += ` You can now complete Daily Training again!`;
+                }
+                 if (effect.goldBonusMinPercent !== undefined && effect.goldBonusMaxPercent !== undefined) {
+                    const min = effect.goldBonusMinPercent;
+                    const max = effect.goldBonusMaxPercent;
+                    const randomPercent = Math.random() * (max - min) + min;
+                    const goldGained = Math.ceil(boon.cost * (randomPercent / 100));
+                    updates.gold = increment(goldGained);
+                    message += ` You found ${goldGained} Gold!`;
+                }
             }
             
-            // If any effect was applied or if it's a non-consumable being used
-            if (effectsApplied) {
-                if (itemConsumed) {
-                    const newQuantity = currentQuantity - 1;
-                    updates[`inventory.${boonId}`] = newQuantity > 0 ? newQuantity : deleteField();
-                }
-                
-                if (Object.keys(updates).length > 0) {
-                    transaction.update(studentRef, updates);
-                }
+            // This is the core logic change: ALWAYS reduce quantity by 1 upon use.
+            const newQuantity = currentQuantity - 1;
+            updates[`inventory.${boonId}`] = newQuantity > 0 ? newQuantity : deleteField();
             
-                await logGameEvent(teacherUid, 'GAMEMASTER', `${student.characterName} used the reward: ${boon.name}.`);
-                await logBoonTransaction(teacherUid, studentUid, student.characterName, boon.name, 'use', undefined, instructions);
+            if (Object.keys(updates).length > 0) {
+                transaction.update(studentRef, updates);
             }
+        
+            await logGameEvent(teacherUid, 'GAMEMASTER', `${student.characterName} used the reward: ${boon.name}.`);
+            await logBoonTransaction(teacherUid, studentUid, student.characterName, boon.name, 'use', undefined, instructions);
             
             return { success: true, message: message };
         });
