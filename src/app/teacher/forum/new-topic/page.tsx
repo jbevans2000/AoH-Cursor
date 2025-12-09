@@ -82,9 +82,18 @@ export default function NewTeacherTopicPage() {
 
     return (
          <div 
-            className="flex min-h-screen w-full flex-col bg-cover bg-center"
-            style={{ backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2Fenvato-labs-ai-a78eccd5-9dd1-4ce7-bad4-44d11234177c.jpg?alt=media&token=bfe048b0-1e6c-4281-9d4e-523263132966')`}}
+            className="relative flex min-h-screen w-full flex-col"
         >
+            <div 
+                className="absolute inset-0 -z-10"
+                style={{
+                    backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FHallof%20Whispers.png?alt=media&token=bc37b9b7-8b04-4191-b917-3a89ae1d1fe6')`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                    backgroundAttachment: 'fixed',
+                }}
+            />
+            <div className="absolute inset-0 -z-10 bg-black/25" />
             <TeacherHeader />
             <main className="flex-1 p-4 md:p-6 lg:p-8">
                 <div className="max-w-2xl mx-auto space-y-6">
