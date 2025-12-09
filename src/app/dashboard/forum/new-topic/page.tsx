@@ -57,8 +57,8 @@ export default function NewStudentTopicPage() {
     }, [router]);
 
     const handleSave = async () => {
-        if (!title.trim() || !content.trim() || !user || !teacherUid || !student) {
-            toast({ variant: 'destructive', title: 'Missing Content', description: 'Please provide a title and content for your topic.' });
+        if (!title.trim() || !user || !teacherUid || !student) {
+            toast({ variant: 'destructive', title: 'Missing Content', description: 'Please provide a title for your topic.' });
             return;
         }
 
@@ -142,7 +142,7 @@ export default function NewStudentTopicPage() {
                             </div>
                         </CardContent>
                         <CardFooter className="justify-end">
-                            <Button onClick={handleSave} disabled={isSaving || !title.trim() || !content.trim()}>
+                            <Button onClick={handleSave} disabled={isSaving || !title.trim()}>
                                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
                                 Post Topic
                             </Button>
