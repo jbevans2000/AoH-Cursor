@@ -26,6 +26,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 export default function TeacherForumPage() {
@@ -55,9 +56,7 @@ export default function TeacherForumPage() {
                         setTeacherUidToUse(currentUser.uid);
                     }
                 } else {
-                    // Fallback or error, maybe they're an admin previewing?
-                    // For now, assume a direct teacher login.
-                    // If issues persist for co-teachers, this part might need more context.
+                    // Fallback for cases where teacher doc might not exist yet or other scenarios
                     setTeacherUidToUse(currentUser.uid);
                 }
             } else {
@@ -227,7 +226,7 @@ export default function TeacherForumPage() {
                                                     </h3>
                                                 </Link>
                                                 <p className="text-sm text-muted-foreground">
-                                                    Started by {topic.creatorName} &bull; {topic.replyCount || 0} replies
+                                                    Started by {topic.creatorName} • {topic.replyCount || 0} replies
                                                 </p>
                                             </div>
                                             <div className="flex items-center gap-2 shrink-0">
