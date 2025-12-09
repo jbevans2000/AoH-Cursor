@@ -9,6 +9,7 @@ import type { Boon } from '@/lib/boons';
 import { logGameEvent } from '@/lib/gamelog';
 import { logBoonTransaction } from '@/lib/transactions';
 import { handleLevelChange } from '@/lib/game-mechanics';
+import { logAvatarEvent } from '@/lib/avatar-log';
 
 
 interface ActionResponse {
@@ -120,22 +121,23 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
 
             let message = `You have used ${boon.name}.`;
             const updates: { [key: string]: any } = {};
-            let specialLogicConsumed = false; // For items like Shadow Mark removal that might not be consumed
             
             if (boon.isConsumable) {
                 const effect = boon.effect;
+                
+                // --- Handle all effects first, then log at the end ---
+                let xpToLog: number | undefined = undefined;
+                let goldToLog: number | undefined = undefined;
+
                 if (effect.removesShadowMark) {
                     if ((student.shadowMarks || 0) > 0) {
                         updates.shadowMarks = increment(-1);
                         message += ` A Shadow Mark has been removed!`;
-                        specialLogicConsumed = true;
                     } else {
-                        // Do not consume if no effect
                         return { success: false, error: `${boon.name} had no effect, as you have no Shadow Marks. The item was not consumed.` };
                     }
                 }
                 
-                // Other consumable effects
                 if (effect.hpPercent && effect.hpPercent > 0) {
                     const hpToRestore = Math.ceil(student.maxHp * (effect.hpPercent / 100));
                     updates.hp = Math.min(student.maxHp, student.hp + hpToRestore);
@@ -151,6 +153,7 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                     const levelUpdates = handleLevelChange(student, newXp, levelingTable);
                     Object.assign(updates, levelUpdates);
                     message += ` Gained ${effect.xp} XP.`;
+                    xpToLog = effect.xp; // Prepare for logging
                 }
                 if (effect.resetsDuelCount) {
                     updates.dailyDuelCount = 0;
@@ -167,10 +170,20 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                     const goldGained = Math.ceil(boon.cost * (randomPercent / 100));
                     updates.gold = increment(goldGained);
                     message += ` You found ${goldGained} Gold!`;
+                    goldToLog = goldGained; // Prepare for logging
+                }
+
+                // Log XP/Gold event if applicable
+                if (xpToLog || goldToLog) {
+                    await logAvatarEvent(teacherUid, studentUid, {
+                        source: boon.name as any, // Cast to any to allow dynamic source names
+                        xp: xpToLog,
+                        gold: goldToLog,
+                        reason: `Used consumable item.`,
+                    });
                 }
             }
             
-            // This is the core logic change: ALWAYS reduce quantity by 1 upon use.
             const newQuantity = currentQuantity - 1;
             updates[`inventory.${boonId}`] = newQuantity > 0 ? newQuantity : deleteField();
             
