@@ -185,17 +185,18 @@ export type ForumTopic = {
     isLocked?: boolean;
     replyCount?: number;
     lastReplyAt?: any;
-    isApproved?: boolean; // New field
+    isApproved?: boolean;
 }
 
 export type ForumReply = {
     id: string;
+    parentId: string; // ID of the topic or another reply
     content: string;
     creatorUid: string;
     creatorName: string;
     isTeacher: boolean;
     createdAt: any;
-    isApproved?: boolean; // New field
+    isApproved?: boolean;
 }
 
 export const classData = {

@@ -11,15 +11,11 @@ import type { ForumTopic, ForumReply, Student, Teacher } from '@/lib/data';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, ArrowLeft, Send } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
+import { Loader2, ArrowLeft } from 'lucide-react';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { cn } from '@/lib/utils';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-
+import { TopicReplies } from '@/app/teacher/forum/topic-replies';
 
 export default function StudentTopicPage() {
     const router = useRouter();
@@ -31,11 +27,8 @@ export default function StudentTopicPage() {
     const [student, setStudent] = useState<Student | null>(null);
     const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
     const [topic, setTopic] = useState<ForumTopic | null>(null);
-    const [replies, setReplies] = useState<ForumReply[]>([]);
-    const [newReply, setNewReply] = useState('');
+    const [teacherData, setTeacherData] = useState<Partial<Teacher> | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [isReplying, setIsReplying] = useState(false);
-    const messagesEndRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -49,8 +42,16 @@ export default function StudentTopicPage() {
                     
                     const studentRef = doc(db, 'teachers', foundTeacherUid, 'students', currentUser.uid);
                     const unsubStudent = onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
+
+                    const teacherRef = doc(db, 'teachers', foundTeacherUid);
+                    const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
+                         if(docSnap.exists()) setTeacherData(docSnap.data());
+                    });
                     
-                    return () => unsubStudent();
+                    return () => {
+                        unsubStudent();
+                        unsubTeacher();
+                    };
                 } else {
                     router.push('/dashboard');
                 }
@@ -76,59 +77,13 @@ export default function StudentTopicPage() {
             setIsLoading(false);
         });
 
-        const repliesQuery = query(collection(topicRef, 'replies'), orderBy('createdAt', 'asc'));
-        const unsubReplies = onSnapshot(repliesQuery, (snapshot) => {
-            const allReplies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
-             setReplies(allReplies.filter(reply => reply.isTeacher || reply.isApproved));
-        });
-
         return () => {
             unsubTopic();
-            unsubReplies();
         };
 
     }, [mainTeacherUid, topicId, router, toast]);
 
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    };
-
-    useEffect(scrollToBottom, [replies]);
-
-    const handleReply = async () => {
-        if (!newReply.trim() || !mainTeacherUid || !user || !student) return;
-        setIsReplying(true);
-        try {
-            const topicRef = doc(db, 'teachers', mainTeacherUid, 'forumTopics', topicId);
-            const repliesRef = collection(topicRef, 'replies');
-            
-            const mainTeacherRef = doc(db, 'teachers', mainTeacherUid);
-            const mainTeacherSnap = await getDoc(mainTeacherRef);
-            const requireApproval = mainTeacherSnap.exists() && mainTeacherSnap.data().requireApproval;
-
-            await addDoc(repliesRef, {
-                content: newReply,
-                creatorUid: user.uid,
-                creatorName: student.characterName,
-                isTeacher: false,
-                createdAt: serverTimestamp(),
-                isApproved: !requireApproval,
-            });
-            
-            await updateDoc(topicRef, {
-                replyCount: increment(1),
-                lastReplyAt: serverTimestamp()
-            });
-
-            setNewReply('');
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not post your reply.' });
-        } finally {
-            setIsReplying(false);
-        }
-    };
-
-    if (isLoading || !topic) {
+    if (isLoading || !topic || !student) {
         return (
             <div className="flex items-center justify-center min-h-screen">
                 <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -148,55 +103,23 @@ export default function StudentTopicPage() {
                         <ArrowLeft className="mr-2 h-4 w-4" /> Back to All Topics
                     </Button>
 
-                    <Card className="bg-blue-100/50 dark:bg-blue-900/30 backdrop-blur-sm border-blue-300">
+                    <Card className={cn("backdrop-blur-sm", topic.isTeacher ? 'bg-blue-100/50 dark:bg-blue-900/30 border-blue-300' : 'bg-card/80')}>
                         <CardHeader>
                             <CardTitle className="text-3xl">{topic.title}</CardTitle>
                             <CardDescription>
                                 Started by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''} about <ClientOnlyTime date={new Date(topic.createdAt.seconds * 1000)} />
                             </CardDescription>
                         </CardHeader>
-                        {topic.content && (
-                            <CardContent>
-                                <p className="whitespace-pre-wrap text-lg">{topic.content}</p>
-                            </CardContent>
-                        )}
-                    </Card>
-                    
-                     <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-4">
-                        {replies.map(reply => (
-                            <Card key={reply.id} className={cn("bg-card/80", reply.isTeacher ? 'border-primary' : '')}>
-                                <CardHeader className="p-4 flex flex-row items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <p className="font-semibold">{reply.creatorName} {reply.isTeacher && '(Guild Leader)'}</p>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground"><ClientOnlyTime date={new Date(reply.createdAt.seconds * 1000)} /></p>
-                                </CardHeader>
-                                <CardContent className="p-4 pt-0">
-                                    <p className="whitespace-pre-wrap">{reply.content}</p>
-                                </CardContent>
-                            </Card>
-                        ))}
-                        <div ref={messagesEndRef} />
-                    </div>
-
-                    <Card className="bg-card/90">
-                        <CardHeader>
-                            <CardTitle>Post a Reply</CardTitle>
-                        </CardHeader>
                         <CardContent>
-                            <Textarea 
-                                value={newReply}
-                                onChange={e => setNewReply(e.target.value)}
-                                placeholder="Share your thoughts..."
-                                rows={4}
+                           <TopicReplies
+                                teacherUid={mainTeacherUid!}
+                                topic={topic}
+                                user={user}
+                                isTeacher={false}
+                                characterName={student.characterName}
+                                requireApproval={teacherData?.requireApproval}
                             />
                         </CardContent>
-                        <CardFooter className="flex justify-end">
-                            <Button onClick={handleReply} disabled={isReplying || !newReply.trim()}>
-                                {isReplying ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
-                                Post Reply
-                            </Button>
-                        </CardFooter>
                     </Card>
                 </div>
             </main>
