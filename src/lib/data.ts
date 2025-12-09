@@ -46,6 +46,7 @@ export type Teacher = {
     // New Forum Settings
     isForumEnabled?: boolean;
     canStudentsCreateTopics?: boolean;
+    requireApproval?: boolean; // New setting for moderation
 }
 
 export type Student = {
@@ -184,6 +185,7 @@ export type ForumTopic = {
     isLocked?: boolean;
     replyCount?: number;
     lastReplyAt?: any;
+    isApproved?: boolean; // New field
 }
 
 export type ForumReply = {
@@ -193,6 +195,7 @@ export type ForumReply = {
     creatorName: string;
     isTeacher: boolean;
     createdAt: any;
+    isApproved?: boolean; // New field
 }
 
 export const classData = {
