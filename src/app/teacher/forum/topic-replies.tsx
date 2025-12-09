@@ -9,7 +9,7 @@ import type { ForumTopic, ForumReply } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Send, Check, X } from 'lucide-react';
+import { Loader2, Send, Check, X, CheckCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -42,13 +42,13 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
             if (isTeacher) {
                 setReplies(allReplies);
             } else {
-                setReplies(allReplies.filter(reply => reply.isTeacher || reply.isApproved));
+                setReplies(allReplies.filter(reply => reply.isTeacher || reply.isApproved || reply.creatorUid === user?.uid));
             }
             setIsLoading(false);
         });
 
         return () => unsubscribe();
-    }, [teacherUid, topic.id, isTeacher]);
+    }, [teacherUid, topic.id, isTeacher, user]);
     
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -107,7 +107,7 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
     };
 
     return (
-        <div className="space-y-4 p-4 bg-secondary/30 rounded-md">
+        <div className="space-y-4">
             {topic.content && (
                  <div className="p-4 border-b">
                     <p className="font-semibold">{topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''} said:</p>
@@ -121,12 +121,13 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
             ) : (
                 <div className="space-y-3">
                     {replies.map(reply => (
-                         <div key={reply.id} className={cn("p-3 rounded-lg", reply.isTeacher ? "bg-primary/10" : "bg-background/50", !reply.isApproved && "border-2 border-dashed border-yellow-500")}>
+                         <div key={reply.id} className={cn("p-3 rounded-lg", reply.isTeacher ? "bg-primary/10" : "bg-background/50", !reply.isApproved && !reply.isTeacher && "border-2 border-dashed border-yellow-500")}>
                             <div className="flex justify-between items-start">
                                 <div>
                                     <div className="font-semibold text-sm flex items-center gap-2">
                                       <span>{reply.creatorName} {reply.isTeacher && '(Guild Leader)'}</span>
-                                      {!reply.isApproved && !reply.isTeacher && <span className="text-xs text-yellow-600 font-bold">(Pending Approval)</span>}
+                                      {!reply.isApproved && !reply.isTeacher && <span className="text-xs text-yellow-600 font-bold">(Pending)</span>}
+                                      {reply.isApproved && !reply.isTeacher && reply.creatorUid === user?.uid && <CheckCircle className="h-4 w-4 text-green-500" title="Approved"/>}
                                     </div>
                                     <p className="text-xs text-muted-foreground">
                                         {reply.createdAt ? <ClientOnlyTime date={new Date(reply.createdAt.seconds * 1000)} /> : 'Just now'}

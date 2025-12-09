@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, query, orderBy, onSnapshot, doc, getDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, getDoc, where } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic, Student, Teacher } from '@/lib/data';
 
@@ -12,13 +12,15 @@ import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, MessageSquare, ShieldAlert, Edit } from 'lucide-react';
+import { ArrowLeft, PlusCircle, MessageSquare, ShieldAlert, Edit, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { TopicReplies } from '@/app/teacher/forum/topic-replies';
 import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+
 
 export default function StudentForumPage() {
     const router = useRouter();
@@ -159,10 +161,17 @@ export default function StudentForumPage() {
                                 <Accordion type="multiple" className="w-full">
                                     {visibleTopics.map(topic => (
                                         <AccordionItem value={topic.id} key={topic.id}>
-                                            <div className="flex items-center w-full">
+                                            <div className={cn("flex items-center w-full", topic.creatorUid === user?.uid && !topic.isApproved ? "bg-yellow-100/10" : "")}>
                                                 <AccordionTrigger className="text-lg flex-grow hover:no-underline">
                                                     <div className="text-left">
-                                                        <p className="font-bold">{topic.title}</p>
+                                                        <p className="font-bold flex items-center gap-2">
+                                                            {topic.title}
+                                                            {topic.creatorUid === user?.uid && !topic.isTeacher && (
+                                                                topic.isApproved 
+                                                                    ? <CheckCircle className="h-4 w-4 text-green-500" title="Approved" />
+                                                                    : <span className="text-xs text-yellow-600 font-bold">(Pending Approval)</span>
+                                                            )}
+                                                        </p>
                                                         <p className="text-sm text-muted-foreground">
                                                             by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}
                                                             <span className="mx-2">|</span>
@@ -173,20 +182,22 @@ export default function StudentForumPage() {
                                                     </div>
                                                 </AccordionTrigger>
                                                  {user?.uid === topic.creatorUid && (
-                                                    <Button variant="ghost" size="icon" className="mr-2" onClick={() => router.push(`/dashboard/forum/edit/${topic.id}`)}>
+                                                    <Button variant="ghost" size="icon" className="mr-2" onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/forum/edit/${topic.id}`); }}>
                                                         <Edit className="h-4 w-4" />
                                                     </Button>
                                                 )}
                                             </div>
                                             <AccordionContent>
-                                                 <TopicReplies
-                                                    teacherUid={mainTeacherUid!}
-                                                    topic={topic}
-                                                    user={user}
-                                                    isTeacher={false}
-                                                    characterName={student?.characterName || 'Hero'}
-                                                    requireApproval={requireApproval}
-                                                />
+                                                <div className={cn(topic.isTeacher ? 'bg-blue-100/50 dark:bg-blue-900/30 border-blue-300' : 'bg-secondary/30', "p-4 border rounded-b-md")}>
+                                                    <TopicReplies
+                                                        teacherUid={mainTeacherUid!}
+                                                        topic={topic}
+                                                        user={user}
+                                                        isTeacher={false}
+                                                        characterName={student?.characterName || 'Hero'}
+                                                        requireApproval={requireApproval}
+                                                    />
+                                                </div>
                                             </AccordionContent>
                                         </AccordionItem>
                                     ))}

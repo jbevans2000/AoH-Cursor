@@ -33,6 +33,7 @@ import { deleteForumTopic, clearAllForumTopics } from '@/ai/flows/manage-forum';
 import { format } from 'date-fns';
 import { TopicReplies } from './topic-replies';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { cn } from '@/lib/utils';
 
 export default function TeacherForumPage() {
     const router = useRouter();
@@ -176,7 +177,7 @@ export default function TeacherForumPage() {
 
     return (
         <div className="relative flex min-h-screen w-full flex-col">
-            <div 
+             <div 
                 className="absolute inset-0 -z-10"
                 style={{
                     backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FHallof%20Whispers.png?alt=media&token=bc37b9b7-8b04-4191-b917-3a89ae1d1fe6')`,
@@ -185,7 +186,7 @@ export default function TeacherForumPage() {
                     backgroundAttachment: 'fixed',
                 }}
             />
-            <div className="absolute inset-0 -z-10 bg-black/25" />
+             <div className="absolute inset-0 -z-10 bg-black/25" />
             <TeacherHeader />
             <main className="flex-1 p-4 md:p-6 lg:p-8">
                 <div className="max-w-4xl mx-auto space-y-6">
@@ -264,12 +265,12 @@ export default function TeacherForumPage() {
                                 <Accordion type="multiple" className="w-full">
                                     {topics.map(topic => (
                                         <AccordionItem value={topic.id} key={topic.id}>
-                                            <div className="flex items-center w-full">
+                                            <div className={cn("flex items-center w-full", !topic.isApproved && !topic.isTeacher && "bg-yellow-100 dark:bg-yellow-900/50")}>
                                                 <AccordionTrigger className="text-lg flex-grow hover:no-underline">
                                                     <div className="text-left">
                                                         <p className="font-bold flex items-center gap-2">
                                                             {topic.title}
-                                                            {!topic.isApproved && !topic.isTeacher && <span className="text-xs text-yellow-600 font-bold">(Pending)</span>}
+                                                            {!topic.isApproved && !topic.isTeacher && <span className="text-xs text-yellow-600 font-bold">(Pending Approval)</span>}
                                                         </p>
                                                         <p className="text-sm text-muted-foreground">
                                                             by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}
@@ -283,11 +284,11 @@ export default function TeacherForumPage() {
                                                 <div className="flex items-center gap-2 pr-4">
                                                      {!topic.isApproved && !topic.isTeacher && (
                                                          <>
-                                                            <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => handleApproval(`teachers/${mainTeacherUid}/forumTopics`, topic.id, true)} disabled={isProcessing === topic.id}>
-                                                                <Check className="h-4 w-4" />
+                                                            <Button size="icon" className="h-7 w-7 bg-green-600 hover:bg-green-700" onClick={() => handleApproval(`teachers/${mainTeacherUid}/forumTopics`, topic.id, true)} disabled={isProcessing === topic.id}>
+                                                                {isProcessing === topic.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <Check className="h-4 w-4" />}
                                                             </Button>
-                                                            <Button size="sm" variant="destructive" onClick={() => handleApproval(`teachers/${mainTeacherUid}/forumTopics`, topic.id, false)} disabled={isProcessing === topic.id}>
-                                                                <X className="h-4 w-4" />
+                                                            <Button size="icon" variant="destructive" className="h-7 w-7" onClick={() => handleApproval(`teachers/${mainTeacherUid}/forumTopics`, topic.id, false)} disabled={isProcessing === topic.id}>
+                                                                {isProcessing === topic.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <X className="h-4 w-4" />}
                                                             </Button>
                                                         </>
                                                     )}
@@ -299,7 +300,7 @@ export default function TeacherForumPage() {
                                                     </Button>
                                                 </div>
                                             </div>
-                                            <AccordionContent>
+                                            <AccordionContent className={cn(topic.isTeacher ? 'bg-blue-100/50 dark:bg-blue-900/30 border-blue-300' : 'bg-secondary/30', "p-4 border-b")}>
                                                  <TopicReplies
                                                     teacherUid={mainTeacherUid!}
                                                     topic={topic}
