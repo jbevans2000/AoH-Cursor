@@ -57,7 +57,7 @@ export default function NewStudentTopicPage() {
     }, [router]);
 
     const handleSave = async () => {
-        if (!title.trim() && !content.trim()) {
+        if (!title.trim()) {
             toast({ variant: 'destructive', title: 'Missing Title', description: 'Please provide a title for your topic.' });
             return;
         }
@@ -78,7 +78,6 @@ export default function NewStudentTopicPage() {
                 createdAt: serverTimestamp(),
                 lastReplyAt: serverTimestamp(),
                 replyCount: 0,
-                guildId: student.guildId || 'primary',
             });
             toast({ title: 'Topic Posted!', description: 'Your topic is now live in the Hall of Whispers.' });
             router.push('/dashboard/forum');
@@ -147,7 +146,7 @@ export default function NewStudentTopicPage() {
                             </div>
                         </CardContent>
                         <CardFooter className="justify-end">
-                            <Button onClick={handleSave} disabled={isSaving || (!title.trim() && !content.trim())}>
+                            <Button onClick={handleSave} disabled={isSaving || !title.trim()}>
                                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
                                 Post Topic
                             </Button>
