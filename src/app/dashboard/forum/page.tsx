@@ -75,10 +75,7 @@ export default function ForumPage() {
 
     }, [teacherUid]);
 
-    const isForumEnabled = teacherData?.isForumEnabled ?? true;
-    const canStudentsCreateTopics = teacherData?.canStudentsCreateTopics ?? true;
-
-    if (isLoading) {
+    if (isLoading || !teacherData) {
         return (
              <div className="flex min-h-screen w-full flex-col">
                 <DashboardHeader />
@@ -88,6 +85,9 @@ export default function ForumPage() {
             </div>
         )
     }
+
+    const isForumEnabled = teacherData?.isForumEnabled ?? true;
+    const canStudentsCreateTopics = teacherData?.canStudentsCreateTopics ?? true;
 
     if (!isForumEnabled) {
         return (
