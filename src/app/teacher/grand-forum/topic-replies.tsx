@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, updateDoc, doc, increment, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { User } from 'firebase/auth';
@@ -20,7 +20,7 @@ interface TopicRepliesProps {
     teacherName: string;
 }
 
-const Reply = ({ reply, level, onReply, onEdit }: {
+const Reply = ({ reply, level, onReply, onEdit, user }: {
     reply: ForumReply & { children: any[] },
     level: number,
     onReply: (parentId: string, content: string) => Promise<void>,
@@ -104,7 +104,7 @@ const Reply = ({ reply, level, onReply, onEdit }: {
                 )}
             </div>
             {reply.children.map(childReply => (
-                <Reply key={childReply.id} reply={childReply} level={level + 1} onReply={onReply} user={user} onEdit={onEdit} />
+                <Reply key={childReply.id} reply={childReply} level={level + 1} onReply={onReply} onEdit={onEdit} user={user} />
             ))}
         </div>
     )
