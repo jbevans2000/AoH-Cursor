@@ -12,12 +12,12 @@ import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, MessageSquare, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, PlusCircle, MessageSquare, ShieldAlert, Edit } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { TopicReplies } from '@/app/teacher/forum/topic-replies'; 
+import { TopicReplies } from '@/app/teacher/forum/topic-replies';
 import { format } from 'date-fns';
 
 export default function StudentForumPage() {
@@ -41,9 +41,22 @@ export default function StudentForumPage() {
                     setMainTeacherUid(uid);
                     
                     const studentRef = doc(db, 'teachers', uid, 'students', currentUser.uid);
-                    onSnapshot(studentRef, (doc) => {
+                    const unsubStudent = onSnapshot(studentRef, (doc) => {
                         setStudent(doc.data() as Student);
                     });
+
+                    // Set up listener for teacher data
+                    const teacherRef = doc(db, 'teachers', uid);
+                    const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
+                        if (docSnap.exists()) {
+                            setTeacherData(docSnap.data());
+                        }
+                    });
+
+                    return () => {
+                        unsubStudent();
+                        unsubTeacher();
+                    };
                 } else {
                     toast({ variant: 'destructive', title: 'Error', description: 'Could not identify your guild.' });
                     router.push('/dashboard');
@@ -58,41 +71,19 @@ export default function StudentForumPage() {
     useEffect(() => {
         if (!mainTeacherUid) return;
 
-        let unsubTopics: (() => void) | undefined;
-        let unsubTeacher: (() => void) | undefined;
-
-        const setupListeners = async () => {
-            setIsLoading(true);
-            try {
-                // Listener for topics
-                const topicsQuery = query(collection(db, 'teachers', mainTeacherUid, 'forumTopics'), orderBy('lastReplyAt', 'desc'));
-                unsubTopics = onSnapshot(topicsQuery, (snapshot) => {
-                    setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
-                }, (error) => {
-                    console.error("Error fetching topics:", error);
-                    toast({ variant: 'destructive', title: 'Error', description: "Could not load topics from the Hall of Whispers." });
-                });
-                
-                // Listener for teacher settings
-                const teacherRef = doc(db, 'teachers', mainTeacherUid);
-                unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
-                    if (docSnap.exists()) {
-                        setTeacherData(docSnap.data());
-                    }
-                });
-
-            } catch (error) {
-                console.error("Error setting up listeners:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        setupListeners();
+        setIsLoading(true);
+        const topicsQuery = query(collection(db, 'teachers', mainTeacherUid, 'forumTopics'), orderBy('lastReplyAt', 'desc'));
+        const unsubTopics = onSnapshot(topicsQuery, (snapshot) => {
+            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching topics:", error);
+            toast({ variant: 'destructive', title: 'Error', description: "Could not load topics from the Hall of Whispers." });
+            setIsLoading(false);
+        });
         
         return () => {
-            unsubTopics?.();
-            unsubTeacher?.();
+            unsubTopics();
         };
 
     }, [mainTeacherUid, toast]);
@@ -168,18 +159,25 @@ export default function StudentForumPage() {
                                 <Accordion type="multiple" className="w-full">
                                     {visibleTopics.map(topic => (
                                         <AccordionItem value={topic.id} key={topic.id}>
-                                            <AccordionTrigger className="text-lg hover:no-underline">
-                                                 <div className="text-left">
-                                                    <p className="font-bold">{topic.title}</p>
-                                                    <p className="text-sm text-muted-foreground">
-                                                        by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}
-                                                        <span className="mx-2">|</span>
-                                                        {topic.replyCount || 0} replies
-                                                        <span className="mx-2">|</span>
-                                                        Last Activity: {topic.lastReplyAt ? format(new Date(topic.lastReplyAt.seconds * 1000), 'Pp') : 'N/A'}
-                                                    </p>
-                                                </div>
-                                            </AccordionTrigger>
+                                            <div className="flex items-center w-full">
+                                                <AccordionTrigger className="text-lg flex-grow hover:no-underline">
+                                                    <div className="text-left">
+                                                        <p className="font-bold">{topic.title}</p>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}
+                                                            <span className="mx-2">|</span>
+                                                            {topic.replyCount || 0} replies
+                                                            <span className="mx-2">|</span>
+                                                            Last Activity: {topic.lastReplyAt ? format(new Date(topic.lastReplyAt.seconds * 1000), 'Pp') : 'N/A'}
+                                                        </p>
+                                                    </div>
+                                                </AccordionTrigger>
+                                                 {user?.uid === topic.creatorUid && (
+                                                    <Button variant="ghost" size="icon" className="mr-2" onClick={() => router.push(`/dashboard/forum/edit/${topic.id}`)}>
+                                                        <Edit className="h-4 w-4" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <AccordionContent>
                                                  <TopicReplies
                                                     teacherUid={mainTeacherUid!}

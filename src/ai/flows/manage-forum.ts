@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, getDocs, writeBatch, doc, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, writeBatch, doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 interface ActionResponse {
@@ -61,5 +61,24 @@ export async function deleteForumTopic({ teacherUid, topicId }: { teacherUid: st
     } catch (error: any) {
         console.error("Error deleting forum topic:", error);
         return { success: false, error: 'Failed to delete the topic.' };
+    }
+}
+
+
+export async function updateForumTopic({ teacherUid, topicId, title, content }: { teacherUid: string, topicId: string, title: string, content: string }): Promise<ActionResponse> {
+    if (!teacherUid || !topicId || !title.trim()) {
+        return { success: false, error: 'Missing required information.' };
+    }
+
+    try {
+        const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topicId);
+        await updateDoc(topicRef, {
+            title,
+            content,
+        });
+        return { success: true, message: 'Topic updated successfully.' };
+    } catch (error: any) {
+        console.error("Error updating topic:", error);
+        return { success: false, error: error.message || 'Could not update the topic.' };
     }
 }

@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, query, orderBy, onSnapshot, doc, getDoc, updateDoc, writeBatch, getDocs } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, getDoc, updateDoc, writeBatch, getDocs, deleteDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic, Teacher, ForumReply } from '@/lib/data';
 
@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, MessageSquare, Trash2, Loader2, ShieldAlert, Check, X } from 'lucide-react';
+import { ArrowLeft, PlusCircle, MessageSquare, Trash2, Loader2, ShieldAlert, Check, X, Edit } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -267,7 +267,10 @@ export default function TeacherForumPage() {
                                             <div className="flex items-center w-full">
                                                 <AccordionTrigger className="text-lg flex-grow hover:no-underline">
                                                     <div className="text-left">
-                                                        <p className="font-bold">{topic.title}</p>
+                                                        <p className="font-bold flex items-center gap-2">
+                                                            {topic.title}
+                                                            {!topic.isApproved && !topic.isTeacher && <span className="text-xs text-yellow-600 font-bold">(Pending)</span>}
+                                                        </p>
                                                         <p className="text-sm text-muted-foreground">
                                                             by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}
                                                             <span className="mx-2">|</span>
@@ -288,13 +291,16 @@ export default function TeacherForumPage() {
                                                             </Button>
                                                         </>
                                                     )}
+                                                    <Button variant="ghost" size="icon" onClick={() => router.push(`/teacher/forum/edit/${topic.id}`)}>
+                                                        <Edit className="h-4 w-4" />
+                                                    </Button>
                                                      <Button variant="ghost" size="icon" onClick={() => handleDeleteTopic(topic.id)} disabled={isDeleting === topic.id}>
                                                         {isDeleting === topic.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <Trash2 className="h-4 w-4 text-destructive" />}
                                                     </Button>
                                                 </div>
                                             </div>
                                             <AccordionContent>
-                                                <TopicReplies
+                                                 <TopicReplies
                                                     teacherUid={mainTeacherUid!}
                                                     topic={topic}
                                                     user={user}
