@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, updateDoc, doc, increment } from 'firebase/firestore';
+import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, updateDoc, doc, increment, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { User } from 'firebase/auth';
 import type { ForumTopic, ForumReply } from '@/lib/data';
@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 interface TopicRepliesProps {
     teacherUid: string;
@@ -19,9 +20,10 @@ interface TopicRepliesProps {
     user: User | null;
     isTeacher: boolean;
     characterName: string;
+    requireApproval?: boolean;
 }
 
-export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName }: TopicRepliesProps) {
+export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName, requireApproval }: TopicRepliesProps) {
     const { toast } = useToast();
     const [replies, setReplies] = useState<ForumReply[]>([]);
     const [newReply, setNewReply] = useState('');
@@ -58,9 +60,6 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
             const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topic.id);
             const repliesRef = collection(topicRef, 'replies');
             
-            const teacherDoc = await getDoc(doc(db, 'teachers', teacherUid));
-            const requireApproval = teacherDoc.data()?.requireApproval ?? false;
-
             await addDoc(repliesRef, {
                 content: newReply,
                 creatorUid: user.uid,
@@ -101,9 +100,12 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
             ) : (
                 <div className="space-y-3">
                     {replies.map(reply => (
-                         <div key={reply.id} className={cn("p-3 rounded-lg", reply.isTeacher ? "bg-primary/10" : "bg-background/50")}>
+                         <div key={reply.id} className={cn("p-3 rounded-lg", reply.isTeacher ? "bg-primary/10" : "bg-background/50", !reply.isApproved && "border-2 border-dashed border-yellow-500")}>
                             <div className="flex justify-between items-baseline">
-                                <p className="font-semibold text-sm">{reply.creatorName} {reply.isTeacher && '(Guild Leader)'}</p>
+                                <div className="font-semibold text-sm flex items-center gap-2">
+                                  <span>{reply.creatorName} {reply.isTeacher && '(Guild Leader)'}</span>
+                                  {!reply.isApproved && <span className="text-xs text-yellow-600">(Pending)</span>}
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                     {reply.createdAt ? <ClientOnlyTime date={new Date(reply.createdAt.seconds * 1000)} /> : 'Just now'}
                                 </p>
@@ -127,6 +129,13 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
                         Post Reply
                     </Button>
                 </div>
+                 {requireApproval && !isTeacher && (
+                    <Alert variant="default" className="text-sm">
+                        <AlertDescription>
+                            Your posts require approval from the Guild Leader and will not be visible to other students until approved.
+                        </AlertDescription>
+                    </Alert>
+                )}
             </div>
         </div>
     )

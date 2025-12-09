@@ -98,11 +98,17 @@ export default function StudentForumPage() {
     }, [mainTeacherUid, toast]);
 
     const visibleTopics = useMemo(() => {
-        return topics.filter(topic => topic.isTeacher || topic.isApproved);
-    }, [topics]);
+        if (!user) return [];
+        return topics.filter(topic => {
+            if (topic.isTeacher) return true;
+            if (topic.creatorUid === user.uid) return true;
+            return topic.isApproved === true;
+        });
+    }, [topics, user]);
 
     const isForumEnabled = teacherData?.isForumEnabled ?? false;
     const canStudentsCreateTopics = teacherData?.canStudentsCreateTopics ?? false;
+    const requireApproval = teacherData?.requireApproval ?? false;
 
     return (
         <div className="relative flex min-h-screen w-full flex-col">
@@ -181,6 +187,7 @@ export default function StudentForumPage() {
                                                     user={user}
                                                     isTeacher={false}
                                                     characterName={student?.characterName || 'Hero'}
+                                                    requireApproval={requireApproval}
                                                 />
                                             </AccordionContent>
                                         </AccordionItem>
