@@ -23,7 +23,6 @@ export default function NewTopicPage() {
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
-    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
 
     const [title, setTitle] = useState('');
     const [content, setContent] = useState('');
@@ -36,13 +35,7 @@ export default function NewTopicPage() {
                 const teacherDocRef = doc(db, 'teachers', currentUser.uid);
                 const teacherDocSnap = await getDoc(teacherDocRef);
                 if (teacherDocSnap.exists()) {
-                    const data = teacherDocSnap.data() as Teacher;
-                    setTeacher(data);
-                    if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
-                        setMainTeacherUid(data.mainTeacherUid);
-                    } else {
-                        setMainTeacherUid(currentUser.uid);
-                    }
+                    setTeacher(teacherDocSnap.data() as Teacher);
                 }
             } else {
                 router.push('/teacher/login');
@@ -56,11 +49,11 @@ export default function NewTopicPage() {
             toast({ variant: 'destructive', title: 'Missing Title', description: 'Please provide a title for your topic.' });
             return;
         }
-        if (!user || !mainTeacherUid) return;
+        if (!user) return;
 
         setIsSaving(true);
         try {
-            const topicsRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics');
+            const topicsRef = collection(db, 'forumTopics');
             await addDoc(topicsRef, {
                 title,
                 content,

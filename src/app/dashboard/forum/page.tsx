@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, getDoc, doc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { ForumTopic, Teacher } from '@/lib/data';
+import type { ForumTopic } from '@/lib/data';
 
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
@@ -20,85 +20,42 @@ import { Badge } from '@/components/ui/badge';
 export default function ForumPage() {
     const router = useRouter();
     const [user, setUser] = useState<User | null>(null);
-    const [teacherUid, setTeacherUid] = useState<string | null>(null);
-    const [teacherData, setTeacherData] = useState<Teacher | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            if (currentUser) {
-                setUser(currentUser);
-                const studentMetaRef = doc(db, 'students', currentUser.uid);
-                const metaSnap = await getDoc(studentMetaRef);
-                if (metaSnap.exists()) {
-                    setTeacherUid(metaSnap.data().teacherUid);
-                } else {
-                    router.push('/dashboard');
-                }
-            } else {
+            if (!currentUser) {
                 router.push('/');
+                return;
             }
+            setUser(currentUser);
+
+            // Fetch topics from the global collection
+            setIsLoading(true);
+            const topicsRef = collection(db, 'forumTopics');
+            const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
+            
+            const unsubTopics = onSnapshot(q, (snapshot) => {
+                setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+                setIsLoading(false);
+            }, (error) => {
+                console.error("Error fetching topics: ", error);
+                setIsLoading(false);
+            });
+
+            return () => unsubTopics();
         });
         return () => unsubscribe();
     }, [router]);
 
-    useEffect(() => {
-        if (!teacherUid) return;
 
-        setIsLoading(true);
-        const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
-        const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
-            setIsLoading(false);
-        }, (error) => {
-             console.error("Error fetching topics: ", error);
-             setIsLoading(false);
-        });
-
-        const teacherRef = doc(db, 'teachers', teacherUid);
-        const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
-            if (docSnap.exists()) {
-                setTeacherData(docSnap.data() as Teacher);
-            }
-        });
-
-        return () => {
-            unsubscribe();
-            unsubTeacher();
-        };
-
-    }, [teacherUid]);
-
-    if (isLoading || !teacherData) {
+    if (isLoading) {
         return (
              <div className="flex min-h-screen w-full flex-col">
                 <DashboardHeader />
                 <main className="flex-1 p-4 md:p-6 lg:p-8 flex items-center justify-center">
                     <Loader2 className="h-12 w-12 animate-spin" />
-                </main>
-            </div>
-        )
-    }
-
-    const isForumEnabled = teacherData?.isForumEnabled ?? true;
-    const canStudentsCreateTopics = teacherData?.canStudentsCreateTopics ?? true;
-
-    if (!isForumEnabled) {
-        return (
-             <div className="flex min-h-screen w-full flex-col">
-                <DashboardHeader />
-                 <main className="flex-1 p-4 md:p-6 lg:p-8 flex items-center justify-center">
-                    <Card className="text-center">
-                        <CardHeader>
-                            <CardTitle>The Hall of Whispers is Closed</CardTitle>
-                            <CardDescription>Your Guild Leader has currently disabled the forum.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                             <Button onClick={() => router.push('/dashboard')}>Return to Dashboard</Button>
-                        </CardContent>
-                    </Card>
                 </main>
             </div>
         )
@@ -116,13 +73,11 @@ export default function ForumPage() {
                         <Button variant="outline" onClick={() => router.push('/dashboard')} className="bg-background/80">
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
                         </Button>
-                        {canStudentsCreateTopics && (
-                            <Link href="/dashboard/forum/new-topic" passHref>
-                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                                    <PlusCircle className="mr-2 h-4 w-4" /> Create New Topic
-                                </Button>
-                            </Link>
-                        )}
+                        <Link href="/dashboard/forum/new-topic" passHref>
+                            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                                <PlusCircle className="mr-2 h-4 w-4" /> Create New Topic
+                            </Button>
+                        </Link>
                     </div>
 
                     <Card className="bg-card/80 backdrop-blur-sm">

@@ -30,14 +30,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { clearAllForumTopics } from '@/ai/flows/manage-forum';
 
 export default function TeacherForumPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
-    const [teacherData, setTeacherData] = useState<Teacher | null>(null);
-    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState<string | null>(null);
@@ -48,75 +45,37 @@ export default function TeacherForumPage() {
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            if (currentUser) {
-                setUser(currentUser);
-                const teacherDocRef = doc(db, 'teachers', currentUser.uid);
-                const teacherDocSnap = await getDoc(teacherDocRef);
-                if (teacherDocSnap.exists()) {
-                    const data = teacherDocSnap.data() as Teacher;
-                    setTeacherData(data);
-                    if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
-                        setMainTeacherUid(data.mainTeacherUid);
-                    } else {
-                        setMainTeacherUid(currentUser.uid);
-                    }
-                } else {
-                    // This could be an admin or a user whose doc hasn't been created yet
-                    setMainTeacherUid(currentUser.uid);
-                }
-            } else {
+            if (!currentUser) {
                 router.push('/teacher/login');
+                return;
             }
+            setUser(currentUser);
+
+            // Fetch topics from the global collection
+            setIsLoading(true);
+            const topicsRef = collection(db, 'forumTopics');
+            const q = query(
+                topicsRef,
+                orderBy('isPinned', 'desc'),
+                orderBy('lastReplyAt', 'desc')
+            );
+            
+            const unsubTopics = onSnapshot(q, (snapshot) => {
+                setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+                setIsLoading(false);
+            }, (error) => {
+                console.error("Error fetching topics: ", error);
+                setIsLoading(false);
+            });
+
+            return () => unsubTopics();
         });
         return () => unsubscribe();
     }, [router]);
 
-    useEffect(() => {
-        if (!mainTeacherUid) return;
-
-        setIsLoading(true);
-        const topicsRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics');
-        const q = query(
-            topicsRef,
-            orderBy('isPinned', 'desc'),
-            orderBy('lastReplyAt', 'desc')
-        );
-        
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
-            setIsLoading(false);
-        }, (error) => {
-             console.error("Error fetching topics: ", error);
-             setIsLoading(false);
-        });
-        
-        // Also listen for changes to the teacher document for settings
-        const teacherRef = doc(db, 'teachers', mainTeacherUid);
-        const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
-            if(docSnap.exists()) {
-                setTeacherData(docSnap.data() as Teacher);
-            }
-        });
-
-        return () => {
-            unsubscribe();
-            unsubTeacher();
-        };
-    }, [mainTeacherUid]);
-    
-
-    const handleToggle = async (field: 'isForumEnabled' | 'canStudentsCreateTopics', value: boolean) => {
-        if (!mainTeacherUid) return;
-        const teacherRef = doc(db, 'teachers', mainTeacherUid);
-        await updateDoc(teacherRef, { [field]: value });
-        const feature = field === 'isForumEnabled' ? 'Forum' : 'Student Topic Creation';
-        toast({ title: 'Setting Updated', description: `${feature} is now ${value ? 'ENABLED' : 'DISABLED'}.` });
-    };
-
     const handleTopicToggle = async (topicId: string, field: 'isPinned' | 'isLocked', value: boolean) => {
-        if (!mainTeacherUid) return;
         setIsUpdating(topicId);
-        const topicRef = doc(db, 'teachers', mainTeacherUid, 'forumTopics', topicId);
+        const topicRef = doc(db, 'forumTopics', topicId);
         try {
             await updateDoc(topicRef, { [field]: value });
         } catch (error) {
@@ -128,17 +87,17 @@ export default function TeacherForumPage() {
     };
     
     const handleDeleteTopic = async () => {
-        if(!mainTeacherUid || !topicToDelete) return;
+        if(!topicToDelete) return;
         setIsDeleting(true);
         try {
-            const repliesRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics', topicToDelete.id, 'replies');
+            const repliesRef = collection(db, 'forumTopics', topicToDelete.id, 'replies');
             const repliesSnapshot = await getDocs(repliesRef);
             
             const batch = writeBatch(db);
             repliesSnapshot.forEach(replyDoc => {
                 batch.delete(replyDoc.ref);
             });
-            batch.delete(doc(db, 'teachers', mainTeacherUid, 'forumTopics', topicToDelete.id));
+            batch.delete(doc(db, 'forumTopics', topicToDelete.id));
 
             await batch.commit();
 
@@ -152,17 +111,21 @@ export default function TeacherForumPage() {
     }
     
     const handleClearAll = async () => {
-        if (!mainTeacherUid) return;
         setIsClearingAll(true);
         try {
-            const result = await clearAllForumTopics({ teacherUid: mainTeacherUid });
-            if (result.success) {
-                toast({ title: 'All Topics Cleared', description: 'The Hall of Whispers is now empty.' });
-            } else {
-                throw new Error(result.error);
+            const topicsSnapshot = await getDocs(collection(db, 'forumTopics'));
+            if (topicsSnapshot.empty) {
+                toast({ title: 'No topics to clear.' });
+                return;
             }
+            const batch = writeBatch(db);
+            topicsSnapshot.forEach(topicDoc => {
+                batch.delete(topicDoc.ref);
+            });
+            await batch.commit();
+            toast({ title: 'All Topics Cleared', description: 'The Hall of Whispers is now empty.' });
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not clear all topics.' });
         } finally {
             setIsClearingAll(false);
             setIsClearAllConfirmOpen(false);
@@ -170,7 +133,7 @@ export default function TeacherForumPage() {
     };
 
 
-    if (isLoading || !teacherData) {
+    if (isLoading) {
         return (
              <div className="flex min-h-screen w-full flex-col">
                 <TeacherHeader />
@@ -181,9 +144,6 @@ export default function TeacherForumPage() {
         );
     }
     
-    const isForumEnabled = teacherData.isForumEnabled ?? true;
-    const canStudentsCreateTopics = teacherData.canStudentsCreateTopics ?? true;
-
     return (
         <div 
             className="flex min-h-screen w-full flex-col bg-cover bg-center"
@@ -224,22 +184,6 @@ export default function TeacherForumPage() {
                             </Link>
                          </div>
                     </div>
-
-                     <Card className="bg-card/80 backdrop-blur-sm">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><BookHeart /> Forum Management</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                             <div className="flex items-center space-x-2">
-                                <Switch id="forum-enabled" checked={isForumEnabled} onCheckedChange={(c) => handleToggle('isForumEnabled', c)} />
-                                <Label htmlFor="forum-enabled">Forum is {isForumEnabled ? 'Enabled' : 'Disabled'}</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <Switch id="student-topics" checked={canStudentsCreateTopics} onCheckedChange={(c) => handleToggle('canStudentsCreateTopics', c)} />
-                                <Label htmlFor="student-topics">Students can {canStudentsCreateTopics ? 'create new topics' : 'only reply'}</Label>
-                            </div>
-                        </CardContent>
-                    </Card>
 
                     <Card className="bg-card/80 backdrop-blur-sm">
                         <CardHeader>

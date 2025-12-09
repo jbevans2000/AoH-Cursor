@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, doc, onSnapshot, query, orderBy, addDoc, serverTimestamp, updateDoc, increment, deleteDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, orderBy, addDoc, serverTimestamp, updateDoc, increment, deleteDoc, getDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic, ForumReply, Student, Teacher } from '@/lib/data';
 
@@ -12,7 +12,7 @@ import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Send, Trash2, Pin, PinOff, Lock, Unlock } from 'lucide-react';
+import { ArrowLeft, Loader2, Send, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { ClientOnlyTime } from '@/components/client-only-time';
@@ -85,7 +85,6 @@ export default function TeacherTopicPage() {
 
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
-    const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [topic, setTopic] = useState<ForumTopic | null>(null);
     const [replies, setReplies] = useState<ForumReply[]>([]);
     const [authors, setAuthors] = useState<Record<string, Student | Teacher>>({});
@@ -102,11 +101,6 @@ export default function TeacherTopicPage() {
                 const teacherSnap = await getDoc(teacherRef);
                 if (teacherSnap.exists()) {
                     setTeacher(teacherSnap.data() as Teacher);
-                    if (teacherSnap.data().accountType === 'co-teacher') {
-                        setTeacherUid(teacherSnap.data().mainTeacherUid);
-                    } else {
-                        setTeacherUid(currentUser.uid);
-                    }
                 }
             } else {
                 router.push('/teacher/login');
@@ -116,9 +110,9 @@ export default function TeacherTopicPage() {
     }, [router]);
     
     useEffect(() => {
-        if (!teacherUid || !topicId) return;
+        if (!topicId) return;
 
-        const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topicId);
+        const topicRef = doc(db, 'forumTopics', topicId);
         const unsubTopic = onSnapshot(topicRef, (docSnap) => {
             if (docSnap.exists()) {
                 setTopic({ id: docSnap.id, ...docSnap.data() } as ForumTopic);
@@ -127,7 +121,7 @@ export default function TeacherTopicPage() {
             }
         });
 
-        const repliesRef = collection(db, 'teachers', teacherUid, 'forumTopics', topicId, 'replies');
+        const repliesRef = collection(db, 'forumTopics', topicId, 'replies');
         const q = query(repliesRef, orderBy('createdAt', 'asc'));
         const unsubReplies = onSnapshot(q, async (snapshot) => {
             const repliesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
@@ -143,12 +137,20 @@ export default function TeacherTopicPage() {
             if (authorIds.length > 0) {
                 const newAuthors: Record<string, Student | Teacher> = {};
                 for (const id of authorIds) {
-                     let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id));
-                     if (!authorDoc.exists()) {
-                         authorDoc = await getDoc(doc(db, 'teachers', id));
-                     }
-                     if (authorDoc.exists()) {
-                         newAuthors[id] = authorDoc.data() as Student | Teacher;
+                     // Need to check both students and teachers collections
+                     const studentDocRef = doc(db, 'students', id);
+                     const studentDocSnap = await getDoc(studentDocRef);
+                     if (studentDocSnap.exists()){
+                         const teacherUid = studentDocSnap.data().teacherUid;
+                         if (teacherUid) {
+                            const fullStudentRef = doc(db, 'teachers', teacherUid, 'students', id);
+                            const fullStudentSnap = await getDoc(fullStudentRef);
+                            if(fullStudentSnap.exists()) newAuthors[id] = fullStudentSnap.data() as Student;
+                         }
+                     } else {
+                        const teacherDocRef = doc(db, 'teachers', id);
+                        const teacherDocSnap = await getDoc(teacherDocRef);
+                        if (teacherDocSnap.exists()) newAuthors[id] = teacherDocSnap.data() as Teacher;
                      }
                 }
                 setAuthors(prev => ({ ...prev, ...newAuthors }));
@@ -161,22 +163,22 @@ export default function TeacherTopicPage() {
             unsubReplies();
         };
 
-    }, [teacherUid, topicId, router, topic?.creatorUid]);
+    }, [topicId, router, topic?.creatorUid]);
 
     const handleReply = async () => {
-        if (!replyContent.trim() || !user || !teacherUid || !topic) return;
+        if (!replyContent.trim() || !user || !topic) return;
         setIsReplying(true);
         try {
-            const repliesRef = collection(db, 'teachers', teacherUid, 'forumTopics', topicId, 'replies');
+            const repliesRef = collection(db, 'forumTopics', topicId, 'replies');
             await addDoc(repliesRef, {
                 content: replyContent,
                 creatorUid: user.uid,
-                creatorName: teacher?.name,
+                creatorName: teacher?.name || 'Guild Leader',
                 isTeacher: true,
                 createdAt: serverTimestamp(),
             });
             
-            const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topicId);
+            const topicRef = doc(db, 'forumTopics', topicId);
             await updateDoc(topicRef, {
                 replyCount: increment(1),
                 lastReplyAt: serverTimestamp(),
@@ -191,10 +193,9 @@ export default function TeacherTopicPage() {
     };
     
     const handleDeleteReply = async (replyId: string) => {
-        if (!teacherUid) return;
         try {
-            await deleteDoc(doc(db, 'teachers', teacherUid, 'forumTopics', topicId, 'replies', replyId));
-            await updateDoc(doc(db, 'teachers', teacherUid, 'forumTopics', topicId), {
+            await deleteDoc(doc(db, 'forumTopics', topicId, 'replies', replyId));
+            await updateDoc(doc(db, 'forumTopics', topicId), {
                 replyCount: increment(-1),
             });
              toast({ title: 'Reply Deleted' });
@@ -257,4 +258,3 @@ export default function TeacherTopicPage() {
         </div>
     )
 }
-

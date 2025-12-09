@@ -46,7 +46,7 @@ export default function TopicPage() {
     const topicId = params.topicId as string;
 
     const [user, setUser] = useState<User | null>(null);
-    const [teacherUid, setTeacherUid] = useState<string | null>(null);
+    const [student, setStudent] = useState<Student | null>(null);
     const [topic, setTopic] = useState<ForumTopic | null>(null);
     const [replies, setReplies] = useState<ForumReply[]>([]);
     const [authors, setAuthors] = useState<Record<string, Student | Teacher>>({});
@@ -62,7 +62,9 @@ export default function TopicPage() {
                 const metaRef = doc(db, 'students', currentUser.uid);
                 const metaSnap = await getDoc(metaRef);
                 if (metaSnap.exists()) {
-                    setTeacherUid(metaSnap.data().teacherUid);
+                    const studentRef = doc(db, 'teachers', metaSnap.data().teacherUid, 'students', currentUser.uid);
+                    const unsubStudent = onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
+                    return () => unsubStudent();
                 } else {
                     router.push('/dashboard');
                 }
@@ -74,35 +76,51 @@ export default function TopicPage() {
     }, [router]);
     
     useEffect(() => {
-        if (!teacherUid || !topicId) return;
+        if (!topicId) return;
     
-        const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topicId);
+        const topicRef = doc(db, 'forumTopics', topicId);
         const unsubTopic = onSnapshot(topicRef, (docSnap) => {
             if (docSnap.exists()) {
                 const topicData = { id: docSnap.id, ...docSnap.data() } as ForumTopic;
                 setTopic(topicData);
-                // Fetch topic author if not already fetched
-                if (topicData.creatorUid && !authors[topicData.creatorUid]) {
-                    fetchAuthors([topicData.creatorUid]);
-                }
             } else {
                 router.push('/dashboard/forum');
             }
         });
     
-        const repliesRef = collection(db, 'teachers', teacherUid, 'forumTopics', topicId, 'replies');
+        const repliesRef = collection(db, 'forumTopics', topicId, 'replies');
         const q = query(repliesRef, orderBy('createdAt', 'asc'));
-        const unsubReplies = onSnapshot(q, (snapshot) => {
+        const unsubReplies = onSnapshot(q, async (snapshot) => {
             const repliesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
             setReplies(repliesData);
             
-            // Fetch authors for new replies
-            const newAuthorIds = repliesData
-                .map(r => r.creatorUid)
-                .filter(uid => uid && !authors[uid]);
+            const authorIds = [
+                ...new Set([
+                    ...repliesData.map(r => r.creatorUid),
+                    topic?.creatorUid
+                ].filter(Boolean))
+            ] as string[];
             
-            if (newAuthorIds.length > 0) {
-                fetchAuthors([...new Set(newAuthorIds)]);
+             if (authorIds.length > 0) {
+                const newAuthors: Record<string, Student | Teacher> = {};
+                for (const id of authorIds) {
+                     // Need to check both students and teachers collections
+                     const studentDocRef = doc(db, 'students', id);
+                     const studentDocSnap = await getDoc(studentDocRef);
+                     if (studentDocSnap.exists()){
+                         const teacherUid = studentDocSnap.data().teacherUid;
+                         if (teacherUid) {
+                            const fullStudentRef = doc(db, 'teachers', teacherUid, 'students', id);
+                            const fullStudentSnap = await getDoc(fullStudentRef);
+                            if(fullStudentSnap.exists()) newAuthors[id] = fullStudentSnap.data() as Student;
+                         }
+                     } else {
+                        const teacherDocRef = doc(db, 'teachers', id);
+                        const teacherDocSnap = await getDoc(teacherDocRef);
+                        if (teacherDocSnap.exists()) newAuthors[id] = teacherDocSnap.data() as Teacher;
+                     }
+                }
+                setAuthors(prev => ({ ...prev, ...newAuthors }));
             }
 
             setIsLoading(false);
@@ -113,45 +131,23 @@ export default function TopicPage() {
             unsubReplies();
         };
     
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [teacherUid, topicId, router]);
+    }, [topicId, router, topic?.creatorUid]);
     
-    const fetchAuthors = async (authorIds: string[]) => {
-        if (!teacherUid) return;
-        const newAuthors: Record<string, Student | Teacher> = {};
-        for (const id of authorIds) {
-            try {
-                let authorDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', id));
-                if (authorDoc.exists()) {
-                    newAuthors[id] = authorDoc.data() as Student;
-                } else {
-                    authorDoc = await getDoc(doc(db, 'teachers', id));
-                    if (authorDoc.exists()) {
-                        newAuthors[id] = authorDoc.data() as Teacher;
-                    }
-                }
-            } catch (e) {
-                console.error("Failed to fetch author document for ID:", id, e);
-            }
-        }
-        setAuthors(prev => ({ ...prev, ...newAuthors }));
-    };
-
 
     const handleReply = async () => {
-        if (!replyContent.trim() || !user || !teacherUid || !topic) return;
+        if (!replyContent.trim() || !user || !student || !topic) return;
         setIsReplying(true);
         try {
-            const repliesRef = collection(db, 'teachers', teacherUid, 'forumTopics', topicId, 'replies');
+            const repliesRef = collection(db, 'forumTopics', topicId, 'replies');
             await addDoc(repliesRef, {
                 content: replyContent,
                 creatorUid: user.uid,
-                creatorName: user.displayName,
-                isTeacher: false, // Student replying
+                creatorName: student.characterName,
+                isTeacher: false,
                 createdAt: serverTimestamp(),
             });
             
-            const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topicId);
+            const topicRef = doc(db, 'forumTopics', topicId);
             await updateDoc(topicRef, {
                 replyCount: increment(1),
                 lastReplyAt: serverTimestamp(),
@@ -203,11 +199,12 @@ export default function TopicPage() {
                                 onChange={(e) => setReplyContent(e.target.value)}
                                 placeholder="Share your thoughts..."
                                 rows={5}
-                                disabled={isReplying}
+                                disabled={isReplying || topic.isLocked}
                             />
+                             {topic.isLocked && <p className="text-sm text-destructive mt-2">This topic has been locked and no longer accepts replies.</p>}
                         </CardContent>
                         <CardFooter className="justify-end">
-                            <Button onClick={handleReply} disabled={isReplying || !replyContent.trim()}>
+                            <Button onClick={handleReply} disabled={isReplying || !replyContent.trim() || topic.isLocked}>
                                 {isReplying ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4"/>}
                                 Post Reply
                             </Button>
