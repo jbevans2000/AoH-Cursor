@@ -11,18 +11,20 @@ import type { ForumTopic, Student, Teacher } from '@/lib/data';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, MessageSquare, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { TopicReplies } from '@/app/teacher/forum/topic-replies'; // Re-using the teacher component
 import { format } from 'date-fns';
 
 export default function StudentForumPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
+    const [student, setStudent] = useState<Student | null>(null);
     const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [teacherData, setTeacherData] = useState<Partial<Teacher> | null>(null);
@@ -37,6 +39,11 @@ export default function StudentForumPage() {
                 if (studentMetaSnap.exists()) {
                     const uid = studentMetaSnap.data().teacherUid;
                     setMainTeacherUid(uid);
+                    
+                    const studentRef = doc(db, 'teachers', uid, 'students', currentUser.uid);
+                    onSnapshot(studentRef, (doc) => {
+                        setStudent(doc.data() as Student);
+                    });
                 } else {
                     toast({ variant: 'destructive', title: 'Error', description: 'Could not identify your guild.' });
                     router.push('/dashboard');
@@ -140,29 +147,33 @@ export default function StudentForumPage() {
                                     <p className="text-muted-foreground">The Hall of Whispers is quiet. Be the first to start a conversation!</p>
                                 </div>
                             ) : (
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Topic</TableHead>
-                                            <TableHead className="w-[100px] text-center">Replies</TableHead>
-                                            <TableHead className="w-[200px] text-right">Last Activity</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {topics.map(topic => (
-                                            <TableRow key={topic.id}>
-                                                <TableCell>
+                                <Accordion type="multiple" className="w-full">
+                                    {topics.map(topic => (
+                                        <AccordionItem value={topic.id} key={topic.id}>
+                                            <AccordionTrigger className="text-lg hover:no-underline">
+                                                 <div className="text-left">
                                                     <p className="font-bold">{topic.title}</p>
-                                                    <p className="text-sm text-muted-foreground">by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}</p>
-                                                </TableCell>
-                                                <TableCell className="text-center">{topic.replyCount || 0}</TableCell>
-                                                <TableCell className="text-right text-sm text-muted-foreground">
-                                                    {topic.lastReplyAt ? format(new Date(topic.lastReplyAt.seconds * 1000), 'MMM d, h:mm a') : topic.createdAt ? format(new Date(topic.createdAt.seconds * 1000), 'MMM d, h:mm a') : 'Just now'}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                                                    <p className="text-sm text-muted-foreground">
+                                                        by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}
+                                                        <span className="mx-2">|</span>
+                                                        {topic.replyCount || 0} replies
+                                                        <span className="mx-2">|</span>
+                                                        Last Activity: {topic.lastReplyAt ? format(new Date(topic.lastReplyAt.seconds * 1000), 'Pp') : 'N/A'}
+                                                    </p>
+                                                </div>
+                                            </AccordionTrigger>
+                                            <AccordionContent>
+                                                 <TopicReplies
+                                                    teacherUid={mainTeacherUid!}
+                                                    topic={topic}
+                                                    user={user}
+                                                    isTeacher={false}
+                                                    characterName={student?.characterName || 'Hero'}
+                                                />
+                                            </AccordionContent>
+                                        </AccordionItem>
+                                    ))}
+                                </Accordion>
                             )}
                         </CardContent>
                     </Card>

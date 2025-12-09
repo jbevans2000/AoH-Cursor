@@ -6,12 +6,11 @@ import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, query, orderBy, onSnapshot, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { ForumTopic, Teacher } from '@/lib/data';
+import type { ForumTopic, Teacher, ForumReply } from '@/lib/data';
 
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -29,8 +28,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { deleteForumTopic, clearAllForumTopics } from '@/ai/flows/manage-forum';
 import { format } from 'date-fns';
+import { TopicReplies } from './topic-replies';
 
 export default function TeacherForumPage() {
     const router = useRouter();
@@ -57,6 +58,8 @@ export default function TeacherForumPage() {
                     } else {
                         setMainTeacherUid(currentUser.uid);
                     }
+                } else {
+                     router.push('/teacher/login');
                 }
             } else {
                 router.push('/teacher/login');
@@ -163,7 +166,7 @@ export default function TeacherForumPage() {
 
                     <Card className="bg-card/80 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle className="text-3xl">Hall of Whispers Settings</CardTitle>
+                            <CardTitle>Hall of Whispers Settings</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="flex items-center space-x-2">
@@ -216,38 +219,43 @@ export default function TeacherForumPage() {
                                 </div>
                             ) : topics.length === 0 ? (
                                 <div className="text-center py-10">
-                                    <p className="text-muted-foreground">The forum is empty. Create the first topic to start a discussion!</p>
+                                    <p className="text-muted-foreground">The Hall of Whispers is quiet. Be the first to start a conversation!</p>
                                 </div>
                             ) : (
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Topic</TableHead>
-                                            <TableHead className="w-[100px] text-center">Replies</TableHead>
-                                            <TableHead className="w-[200px] text-right">Last Activity</TableHead>
-                                            <TableHead className="w-[100px] text-right">Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {topics.map(topic => (
-                                            <TableRow key={topic.id}>
-                                                <TableCell>
-                                                    <p className="font-bold">{topic.title}</p>
-                                                    <p className="text-sm text-muted-foreground">by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}</p>
-                                                </TableCell>
-                                                <TableCell className="text-center">{topic.replyCount || 0}</TableCell>
-                                                <TableCell className="text-right text-sm text-muted-foreground">
-                                                    {topic.lastReplyAt ? format(new Date(topic.lastReplyAt.seconds * 1000), 'MMM d, h:mm a') : topic.createdAt ? format(new Date(topic.createdAt.seconds * 1000), 'MMM d, h:mm a') : 'Just now'}
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteTopic(topic.id)} disabled={isDeleting === topic.id}>
+                                <Accordion type="multiple" className="w-full">
+                                    {topics.map(topic => (
+                                        <AccordionItem value={topic.id} key={topic.id}>
+                                            <div className="flex items-center w-full">
+                                                <AccordionTrigger className="text-lg flex-grow hover:no-underline">
+                                                    <div className="text-left">
+                                                        <p className="font-bold">{topic.title}</p>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}
+                                                            <span className="mx-2">|</span>
+                                                            {topic.replyCount || 0} replies
+                                                            <span className="mx-2">|</span>
+                                                            Last Activity: {topic.lastReplyAt ? format(new Date(topic.lastReplyAt.seconds * 1000), 'Pp') : 'N/A'}
+                                                        </p>
+                                                    </div>
+                                                </AccordionTrigger>
+                                                <div className="pl-4">
+                                                     <Button variant="ghost" size="icon" onClick={() => handleDeleteTopic(topic.id)} disabled={isDeleting === topic.id}>
                                                         {isDeleting === topic.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <Trash2 className="h-4 w-4 text-destructive" />}
                                                     </Button>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                                                </div>
+                                            </div>
+                                            <AccordionContent>
+                                                <TopicReplies
+                                                    teacherUid={mainTeacherUid!}
+                                                    topic={topic}
+                                                    user={user}
+                                                    isTeacher={true}
+                                                    characterName={teacherData?.characterName || teacherData?.name || 'Guild Leader'}
+                                                />
+                                            </AccordionContent>
+                                        </AccordionItem>
+                                    ))}
+                                </Accordion>
                             )}
                         </CardContent>
                     </Card>

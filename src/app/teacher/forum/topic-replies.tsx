@@ -1,0 +1,120 @@
+
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, updateDoc, doc, increment } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { User } from 'firebase/auth';
+import type { ForumTopic, ForumReply } from '@/lib/data';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2, Send } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { ClientOnlyTime } from '@/components/client-only-time';
+
+interface TopicRepliesProps {
+    teacherUid: string;
+    topic: ForumTopic;
+    user: User | null;
+    isTeacher: boolean;
+    characterName: string;
+}
+
+export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName }: TopicRepliesProps) {
+    const { toast } = useToast();
+    const [replies, setReplies] = useState<ForumReply[]>([]);
+    const [newReply, setNewReply] = useState('');
+    const [isLoading, setIsLoading] = useState(true);
+    const [isReplying, setIsReplying] = useState(false);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const repliesRef = collection(db, 'teachers', teacherUid, 'forumTopics', topic.id, 'replies');
+        const q = query(repliesRef, orderBy('createdAt', 'asc'));
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            setReplies(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply)));
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [teacherUid, topic.id]);
+    
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [replies]);
+
+    const handleReply = async () => {
+        if (!newReply.trim() || !user) return;
+        setIsReplying(true);
+        try {
+            const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topic.id);
+            const repliesRef = collection(topicRef, 'replies');
+
+            await addDoc(repliesRef, {
+                content: newReply,
+                creatorUid: user.uid,
+                creatorName: characterName,
+                isTeacher: isTeacher,
+                createdAt: serverTimestamp(),
+            });
+
+            await updateDoc(topicRef, {
+                replyCount: increment(1),
+                lastReplyAt: serverTimestamp()
+            });
+
+            setNewReply('');
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not post your reply.' });
+        } finally {
+            setIsReplying(false);
+        }
+    };
+
+    return (
+        <div className="space-y-4 p-4 bg-secondary/30 rounded-md">
+            {topic.content && (
+                 <div className="p-4 border-b">
+                    <p className="font-semibold">{topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''} said:</p>
+                    <p className="whitespace-pre-wrap mt-1">{topic.content}</p>
+                </div>
+            )}
+            {isLoading ? (
+                <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+            ) : replies.length === 0 && !topic.content ? (
+                <p className="text-sm text-muted-foreground text-center py-4">No replies yet. Be the first to respond!</p>
+            ) : (
+                <div className="space-y-3">
+                    {replies.map(reply => (
+                         <div key={reply.id} className={cn("p-3 rounded-lg", reply.isTeacher ? "bg-primary/10" : "bg-background/50")}>
+                            <div className="flex justify-between items-baseline">
+                                <p className="font-semibold text-sm">{reply.creatorName} {reply.isTeacher && '(Guild Leader)'}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {reply.createdAt ? <ClientOnlyTime date={new Date(reply.createdAt.seconds * 1000)} /> : 'Just now'}
+                                </p>
+                            </div>
+                            <p className="whitespace-pre-wrap mt-1">{reply.content}</p>
+                        </div>
+                    ))}
+                </div>
+            )}
+             <div ref={messagesEndRef} />
+            <div className="pt-4 space-y-2">
+                <Textarea 
+                    value={newReply}
+                    onChange={e => setNewReply(e.target.value)}
+                    placeholder="Write a reply..."
+                    disabled={isReplying}
+                />
+                <div className="flex justify-end">
+                    <Button onClick={handleReply} disabled={isReplying || !newReply.trim()}>
+                        {isReplying ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4"/>}
+                        Post Reply
+                    </Button>
+                </div>
+            </div>
+        </div>
+    )
+}
