@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Send, Check, X, CornerDownRight, CheckCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ClientOnlyTime } from '../client-only-time';
+import { ClientOnlyTime } from '@/components/client-only-time';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Label } from '@/components/ui/label';
 
@@ -185,8 +185,8 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
     return (
         <div className="space-y-4">
             {topic.content && (
-                 <div className="p-4 border-b">
-                     <p className="whitespace-pre-wrap mt-1">{topic.content}</p>
+                 <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700">
+                     <p className="whitespace-pre-wrap mt-1 text-lg">{topic.content}</p>
                      <Button variant="link" className="p-0 h-auto mt-2 text-xs" onClick={() => {
                          const mainReplyBox = document.getElementById('main-reply-box');
                          mainReplyBox?.focus();
