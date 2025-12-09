@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { cn } from '@/lib/utils';
-import { GrandForumTopicReplies } from './topic-replies';
+import { GrandForumTopicReplies } from '../topic-replies';
 
 export default function GrandForumTopicPage() {
     const router = useRouter();
