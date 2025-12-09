@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, query, orderBy, onSnapshot, doc, getDoc } from 'firebase/firestore';
@@ -97,7 +97,12 @@ export default function StudentForumPage() {
 
     }, [mainTeacherUid, toast]);
 
+    const visibleTopics = useMemo(() => {
+        return topics.filter(topic => topic.isTeacher || topic.isApproved);
+    }, [topics]);
+
     const isForumEnabled = teacherData?.isForumEnabled ?? false;
+    const canStudentsCreateTopics = teacherData?.canStudentsCreateTopics ?? false;
 
     return (
         <div className="relative flex min-h-screen w-full flex-col">
@@ -127,7 +132,7 @@ export default function StudentForumPage() {
                                 </CardTitle>
                                 <CardDescription>A place for all heroes to discuss their quests and findings.</CardDescription>
                             </div>
-                            {isForumEnabled && (teacherData?.canStudentsCreateTopics ?? false) && (
+                            {isForumEnabled && canStudentsCreateTopics && (
                                 <Link href="/dashboard/forum/new-topic" passHref>
                                     <Button className="mt-4 md:mt-0">
                                         <PlusCircle className="mr-2 h-4 w-4" />
@@ -149,13 +154,13 @@ export default function StudentForumPage() {
                                     <Skeleton className="h-16 w-full" />
                                     <Skeleton className="h-16 w-full" />
                                 </div>
-                            ) : topics.length === 0 ? (
+                            ) : visibleTopics.length === 0 ? (
                                 <div className="text-center py-10">
                                     <p className="text-muted-foreground">The Hall of Whispers is quiet. Be the first to start a conversation!</p>
                                 </div>
                             ) : (
                                 <Accordion type="multiple" className="w-full">
-                                    {topics.map(topic => (
+                                    {visibleTopics.map(topic => (
                                         <AccordionItem value={topic.id} key={topic.id}>
                                             <AccordionTrigger className="text-lg hover:no-underline">
                                                  <div className="text-left">

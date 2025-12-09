@@ -34,12 +34,18 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
         const q = query(repliesRef, orderBy('createdAt', 'asc'));
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            setReplies(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply)));
+            const allReplies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
+            // Conditional filtering for students
+            if (isTeacher) {
+                setReplies(allReplies);
+            } else {
+                setReplies(allReplies.filter(reply => reply.isTeacher || reply.isApproved));
+            }
             setIsLoading(false);
         });
 
         return () => unsubscribe();
-    }, [teacherUid, topic.id]);
+    }, [teacherUid, topic.id, isTeacher]);
     
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -51,6 +57,9 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
         try {
             const topicRef = doc(db, 'teachers', teacherUid, 'forumTopics', topic.id);
             const repliesRef = collection(topicRef, 'replies');
+            
+            const teacherDoc = await getDoc(doc(db, 'teachers', teacherUid));
+            const requireApproval = teacherDoc.data()?.requireApproval ?? false;
 
             await addDoc(repliesRef, {
                 content: newReply,
@@ -58,6 +67,7 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
                 creatorName: characterName,
                 isTeacher: isTeacher,
                 createdAt: serverTimestamp(),
+                isApproved: isTeacher || !requireApproval,
             });
 
             await updateDoc(topicRef, {
@@ -66,6 +76,9 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
             });
 
             setNewReply('');
+            if(!isTeacher && requireApproval) {
+                toast({ title: 'Reply Submitted', description: 'Your reply is awaiting approval from the Guild Leader.' });
+            }
         } catch (error) {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not post your reply.' });
         } finally {
