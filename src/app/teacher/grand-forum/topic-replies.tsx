@@ -9,10 +9,21 @@ import type { ForumTopic, ForumReply } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Send, Edit } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Loader2, Send, Edit, Trash2 } from 'lucide-react';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { Label } from '@/components/ui/label';
+import { deleteGrandForumReply } from '@/ai/flows/manage-grand-forum';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
 
 interface TopicRepliesProps {
     topic: ForumTopic;
@@ -20,11 +31,12 @@ interface TopicRepliesProps {
     teacherName: string;
 }
 
-const Reply = ({ reply, level, onReply, onEdit, user }: {
+const Reply = ({ reply, level, onReply, onEdit, onDelete, user }: {
     reply: ForumReply & { children: any[] },
     level: number,
     onReply: (parentId: string, content: string) => Promise<void>,
     onEdit: (replyId: string, newContent: string) => Promise<void>,
+    onDelete: (replyId: string) => void,
     user: User | null,
 }) => {
     const [showReplyBox, setShowReplyBox] = useState(false);
@@ -35,7 +47,9 @@ const Reply = ({ reply, level, onReply, onEdit, user }: {
     const [editedContent, setEditedContent] = useState(reply.content);
     const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-    const canEdit = user?.uid === reply.creatorUid;
+    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+
+    const canEditOrDelete = user?.uid === reply.creatorUid;
 
     const handleReplySubmit = async () => {
         setIsReplying(true);
@@ -51,62 +65,85 @@ const Reply = ({ reply, level, onReply, onEdit, user }: {
         setIsSavingEdit(false);
         setIsEditing(false);
     };
+    
+    const handleDeleteConfirm = () => {
+        onDelete(reply.id);
+        setIsConfirmingDelete(false);
+    }
 
     return (
-        <div style={{ marginLeft: `${level * 20}px` }} className="mt-4">
-            <div className="p-3 rounded-lg bg-background/50">
-                <div className="flex justify-between items-start">
-                    <div>
-                        <p className="font-semibold text-sm">{reply.creatorName}</p>
-                        <p className="text-xs text-muted-foreground">
-                            {reply.createdAt ? <ClientOnlyTime date={new Date(reply.createdAt.seconds * 1000)} /> : 'Just now'}
-                        </p>
-                    </div>
-                </div>
-                {isEditing ? (
-                    <div className="mt-2 space-y-2">
-                        <Textarea value={editedContent} onChange={e => setEditedContent(e.target.value)} rows={3} />
-                        <div className="flex justify-end gap-2">
-                            <Button variant="ghost" size="sm" onClick={() => setIsEditing(false)}>Cancel</Button>
-                            <Button size="sm" onClick={handleEditSave} disabled={isSavingEdit}>
-                                {isSavingEdit ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Save'}
-                            </Button>
-                        </div>
-                    </div>
-                ) : (
-                     <p className="whitespace-pre-wrap mt-1">{reply.content}</p>
-                )}
+        <>
+            <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>This will permanently delete your reply. This action cannot be undone.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
-                {!isEditing && (
-                    <div className="mt-2 flex gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => setShowReplyBox(!showReplyBox)}>Reply</Button>
-                        {canEdit && (
-                            <Button variant="ghost" size="sm" onClick={() => setIsEditing(true)}><Edit className="h-4 w-4"/></Button>
-                        )}
-                    </div>
-                )}
-                {showReplyBox && (
-                    <div className="mt-2 space-y-2">
-                        <Textarea
-                            value={replyContent}
-                            onChange={(e) => setReplyContent(e.target.value)}
-                            placeholder={`Replying to ${reply.creatorName}...`}
-                            disabled={isReplying}
-                        />
-                        <div className="flex justify-end gap-2">
-                             <Button variant="ghost" size="sm" onClick={() => setShowReplyBox(false)}>Cancel</Button>
-                             <Button size="sm" onClick={handleReplySubmit} disabled={isReplying || !replyContent.trim()}>
-                                {isReplying ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4"/>}
-                                Post
-                            </Button>
+            <div style={{ marginLeft: `${level * 20}px` }} className="mt-4">
+                <div className="p-3 rounded-lg bg-background/50">
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <p className="font-semibold text-sm">{reply.creatorName}</p>
+                            <p className="text-xs text-muted-foreground">
+                                {reply.createdAt ? <ClientOnlyTime date={new Date(reply.createdAt.seconds * 1000)} /> : 'Just now'}
+                            </p>
                         </div>
                     </div>
-                )}
+                    {isEditing ? (
+                        <div className="mt-2 space-y-2">
+                            <Textarea value={editedContent} onChange={e => setEditedContent(e.target.value)} rows={3} />
+                            <div className="flex justify-end gap-2">
+                                <Button variant="ghost" size="sm" onClick={() => setIsEditing(false)}>Cancel</Button>
+                                <Button size="sm" onClick={handleEditSave} disabled={isSavingEdit}>
+                                    {isSavingEdit ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Save'}
+                                </Button>
+                            </div>
+                        </div>
+                    ) : (
+                        <p className="whitespace-pre-wrap mt-1">{reply.content}</p>
+                    )}
+
+                    {!isEditing && (
+                        <div className="mt-2 flex gap-1">
+                            <Button variant="ghost" size="sm" onClick={() => setShowReplyBox(!showReplyBox)}>Reply</Button>
+                            {canEditOrDelete && (
+                                <>
+                                    <Button variant="ghost" size="icon" onClick={() => setIsEditing(true)}><Edit className="h-4 w-4"/></Button>
+                                    <Button variant="ghost" size="icon" onClick={() => setIsConfirmingDelete(true)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+                                </>
+                            )}
+                        </div>
+                    )}
+                    {showReplyBox && (
+                        <div className="mt-2 space-y-2">
+                            <Textarea
+                                value={replyContent}
+                                onChange={(e) => setReplyContent(e.target.value)}
+                                placeholder={`Replying to ${reply.creatorName}...`}
+                                disabled={isReplying}
+                            />
+                            <div className="flex justify-end gap-2">
+                                <Button variant="ghost" size="sm" onClick={() => setShowReplyBox(false)}>Cancel</Button>
+                                <Button size="sm" onClick={handleReplySubmit} disabled={isReplying || !replyContent.trim()}>
+                                    {isReplying ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4"/>}
+                                    Post
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+                {reply.children.map(childReply => (
+                    <Reply key={childReply.id} reply={childReply} level={level + 1} onReply={onReply} onEdit={onEdit} onDelete={onDelete} user={user} />
+                ))}
             </div>
-            {reply.children.map(childReply => (
-                <Reply key={childReply.id} reply={childReply} level={level + 1} onReply={onReply} onEdit={onEdit} user={user} />
-            ))}
-        </div>
+        </>
     )
 }
 
@@ -139,7 +176,7 @@ export function GrandForumTopicReplies({ topic, user, teacherName }: TopicReplie
                 content,
                 creatorUid: user.uid,
                 creatorName: teacherName,
-                isTeacher: true, // All users here are teachers
+                isTeacher: true,
                 createdAt: serverTimestamp(),
             });
 
@@ -156,7 +193,7 @@ export function GrandForumTopicReplies({ topic, user, teacherName }: TopicReplie
         if (!newContent.trim()) {
             toast({ variant: 'destructive', title: 'Content cannot be empty.' });
             return;
-        }
+        };
         try {
             const replyRef = doc(db, 'grand_forum_topics', topic.id, 'replies', replyId);
             await updateDoc(replyRef, { content: newContent });
@@ -164,6 +201,19 @@ export function GrandForumTopicReplies({ topic, user, teacherName }: TopicReplie
         } catch (error) {
             console.error('Error updating reply:', error);
             toast({ variant: 'destructive', title: 'Update Failed' });
+        }
+    }
+    
+    const handleDeleteReply = async (replyId: string) => {
+        try {
+            const result = await deleteGrandForumReply(topic.id, replyId);
+            if (result.success) {
+                toast({ title: 'Reply Deleted' });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
         }
     }
         
@@ -193,7 +243,7 @@ export function GrandForumTopicReplies({ topic, user, teacherName }: TopicReplie
             ) : (
                 <div className="space-y-3">
                     {topLevelReplies.map((reply: any) => (
-                        <Reply key={reply.id} reply={reply} level={0} onReply={handleReply} onEdit={handleEditReply} user={user} />
+                        <Reply key={reply.id} reply={reply} level={0} onReply={handleReply} onEdit={handleEditReply} onDelete={handleDeleteReply} user={user} />
                     ))}
                 </div>
             )}
