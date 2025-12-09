@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, getDoc, doc } from 'firebase/firestore';
@@ -22,7 +22,7 @@ export default function ForumPage() {
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
-    const [topics, setTopics] = useState<ForumTopic[]>([]);
+    const [allTopics, setAllTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isForumEnabled, setIsForumEnabled] = useState(true);
     const [canStudentsCreateTopics, setCanStudentsCreateTopics] = useState(true);
@@ -64,7 +64,7 @@ export default function ForumPage() {
         const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
         const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
         const unsubTopics = onSnapshot(q, (snapshot) => {
-            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+            setAllTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
         }, (error) => {
              console.error("Error fetching topics: ", error);
@@ -77,6 +77,12 @@ export default function ForumPage() {
         };
 
     }, [teacherUid]);
+
+    const topics = useMemo(() => {
+        if (!student) return [];
+        const studentGuildId = student.guildId || 'primary';
+        return allTopics.filter(topic => (topic.guildId || 'primary') === studentGuildId);
+    }, [allTopics, student]);
     
     if (!isForumEnabled && !isLoading) {
         return (

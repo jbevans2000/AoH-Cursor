@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, getDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
@@ -31,6 +31,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { clearAllForumTopics } from '@/ai/flows/manage-forum';
+import { useGuild } from '@/context/GuildContext';
 
 export default function TeacherForumPage() {
     const router = useRouter();
@@ -38,13 +39,14 @@ export default function TeacherForumPage() {
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
-    const [topics, setTopics] = useState<ForumTopic[]>([]);
+    const [allTopics, setAllTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState<string | null>(null);
     const [topicToDelete, setTopicToDelete] = useState<ForumTopic | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [isClearingAll, setIsClearingAll] = useState(false);
     const [isClearAllConfirmOpen, setIsClearAllConfirmOpen] = useState(false);
+    const { activeGuild } = useGuild();
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -91,7 +93,7 @@ export default function TeacherForumPage() {
             orderBy('lastReplyAt', 'desc')
         );
         unsubTopics = onSnapshot(q, (snapshot) => {
-            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+            setAllTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
         }, (error) => {
              console.error("Error fetching topics: ", error);
@@ -103,6 +105,11 @@ export default function TeacherForumPage() {
             unsubTeacher();
         };
     }, [mainTeacherUid]);
+    
+    const topics = useMemo(() => {
+        if (!activeGuild) return [];
+        return allTopics.filter(topic => (topic.guildId || 'primary') === activeGuild.id);
+    }, [allTopics, activeGuild]);
 
     const handleToggle = async (field: 'isForumEnabled' | 'canStudentsCreateTopics', value: boolean) => {
         if (!mainTeacherUid) return;
@@ -242,7 +249,7 @@ export default function TeacherForumPage() {
 
                     <Card className="bg-card/80 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle>Topics</CardTitle>
+                            <CardTitle>Topics in {activeGuild?.name}</CardTitle>
                             <CardDescription>Manage all topics in The Hall of Whispers.</CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -309,5 +316,3 @@ export default function TeacherForumPage() {
         </div>
     )
 }
-
-    
