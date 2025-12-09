@@ -11,8 +11,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Send, Check, X, CornerDownRight, CheckCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ClientOnlyTime } from '@/components/client-only-time';
+import { ClientOnlyTime } from '../client-only-time';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Label } from '@/components/ui/label';
 
 interface TopicRepliesProps {
     teacherUid: string;
