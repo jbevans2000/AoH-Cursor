@@ -17,8 +17,6 @@ import Link from 'next/link';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +26,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 export default function TeacherForumPage() {
@@ -50,9 +47,17 @@ export default function TeacherForumPage() {
                 setUser(currentUser);
                 const teacherDocRef = doc(db, 'teachers', currentUser.uid);
                 const teacherDocSnap = await getDoc(teacherDocRef);
-                if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
-                    setTeacherUidToUse(teacherDocSnap.data().mainTeacherUid);
+                if (teacherDocSnap.exists()) {
+                    const data = teacherDocSnap.data() as Teacher;
+                    if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
+                        setTeacherUidToUse(data.mainTeacherUid);
+                    } else {
+                        setTeacherUidToUse(currentUser.uid);
+                    }
                 } else {
+                    // Fallback or error, maybe they're an admin previewing?
+                    // For now, assume a direct teacher login.
+                    // If issues persist for co-teachers, this part might need more context.
                     setTeacherUidToUse(currentUser.uid);
                 }
             } else {
@@ -67,11 +72,7 @@ export default function TeacherForumPage() {
 
         setIsLoading(true);
         const topicsRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics');
-        const q = query(
-            topicsRef,
-            orderBy('isPinned', 'desc'),
-            orderBy('lastReplyAt', 'desc')
-        );
+        const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
         
         const unsubscribe = onSnapshot(q, (snapshot) => {
             setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
@@ -150,7 +151,6 @@ export default function TeacherForumPage() {
             setIsClearAllConfirmOpen(false);
         }
     };
-
 
     if (isLoading) {
         return (
@@ -271,5 +271,5 @@ export default function TeacherForumPage() {
                 </AlertDialogContent>
             </AlertDialog>
         </div>
-    )
+    );
 }

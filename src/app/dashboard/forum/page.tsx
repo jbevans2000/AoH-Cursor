@@ -7,7 +7,6 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, getDoc, doc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic } from '@/lib/data';
-
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -16,9 +15,11 @@ import { ArrowLeft, BookHeart, MessageSquare, PlusCircle, Loader2 } from 'lucide
 import Link from 'next/link';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ForumPage() {
     const router = useRouter();
+    const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
@@ -33,6 +34,7 @@ export default function ForumPage() {
                 if (metaSnap.exists()) {
                     setTeacherUid(metaSnap.data().teacherUid);
                 } else {
+                    toast({ variant: 'destructive', title: 'Error', description: 'Could not find your guild information.' });
                     router.push('/dashboard');
                 }
             } else {
@@ -40,7 +42,7 @@ export default function ForumPage() {
             }
         });
         return () => unsubscribe();
-    }, [router]);
+    }, [router, toast]);
 
     useEffect(() => {
         if (!teacherUid) return;
@@ -54,11 +56,12 @@ export default function ForumPage() {
             setIsLoading(false);
         }, (error) => {
             console.error("Error fetching topics: ", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not load topics from the Hall of Whispers.' });
             setIsLoading(false);
         });
 
         return () => unsubscribe();
-    }, [teacherUid]);
+    }, [teacherUid, toast]);
 
     if (isLoading) {
         return (
@@ -68,7 +71,7 @@ export default function ForumPage() {
                     <Loader2 className="h-12 w-12 animate-spin" />
                 </main>
             </div>
-        )
+        );
     }
 
     return (
