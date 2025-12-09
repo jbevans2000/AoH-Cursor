@@ -18,7 +18,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, MessageSquare, Trash2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import { ClientOnlyTime } from '@/components/client-only-time';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +30,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { deleteForumTopic, clearAllForumTopics } from '@/ai/flows/manage-forum';
+import { format } from 'date-fns';
 
 export default function TeacherForumPage() {
     const router = useRouter();
@@ -232,12 +232,12 @@ export default function TeacherForumPage() {
                                         {topics.map(topic => (
                                             <TableRow key={topic.id}>
                                                 <TableCell>
-                                                    <Link href={`/teacher/forum/${topic.id}`} className="font-bold hover:underline">{topic.title}</Link>
+                                                    <p className="font-bold">{topic.title}</p>
                                                     <p className="text-sm text-muted-foreground">by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}</p>
                                                 </TableCell>
                                                 <TableCell className="text-center">{topic.replyCount || 0}</TableCell>
                                                 <TableCell className="text-right text-sm text-muted-foreground">
-                                                    {topic.lastReplyAt ? <ClientOnlyTime date={new Date(topic.lastReplyAt.seconds * 1000)} /> : <ClientOnlyTime date={new Date(topic.createdAt.seconds * 1000)} />}
+                                                    {topic.lastReplyAt ? format(new Date(topic.lastReplyAt.seconds * 1000), 'MMM d, h:mm a') : topic.createdAt ? format(new Date(topic.createdAt.seconds * 1000), 'MMM d, h:mm a') : 'Just now'}
                                                 </TableCell>
                                                 <TableCell className="text-right">
                                                     <Button variant="ghost" size="icon" onClick={() => handleDeleteTopic(topic.id)} disabled={isDeleting === topic.id}>

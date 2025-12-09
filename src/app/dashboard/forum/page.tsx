@@ -16,8 +16,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, MessageSquare, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import { ClientOnlyTime } from '@/components/client-only-time';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { format } from 'date-fns';
 
 export default function StudentForumPage() {
     const router = useRouter();
@@ -145,19 +145,19 @@ export default function StudentForumPage() {
                                         <TableRow>
                                             <TableHead>Topic</TableHead>
                                             <TableHead className="w-[100px] text-center">Replies</TableHead>
-                                            <TableHead className="w-[200px] text-right">Last Reply</TableHead>
+                                            <TableHead className="w-[200px] text-right">Last Activity</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {topics.map(topic => (
-                                            <TableRow key={topic.id} className="cursor-pointer" onClick={() => router.push(`/dashboard/forum/${topic.id}`)}>
+                                            <TableRow key={topic.id}>
                                                 <TableCell>
                                                     <p className="font-bold">{topic.title}</p>
                                                     <p className="text-sm text-muted-foreground">by {topic.creatorName} {topic.isTeacher ? '(Guild Leader)' : ''}</p>
                                                 </TableCell>
                                                 <TableCell className="text-center">{topic.replyCount || 0}</TableCell>
                                                 <TableCell className="text-right text-sm text-muted-foreground">
-                                                    {topic.lastReplyAt ? <ClientOnlyTime date={new Date(topic.lastReplyAt.seconds * 1000)} /> : <ClientOnlyTime date={new Date(topic.createdAt.seconds * 1000)} />}
+                                                    {topic.lastReplyAt ? format(new Date(topic.lastReplyAt.seconds * 1000), 'MMM d, h:mm a') : topic.createdAt ? format(new Date(topic.createdAt.seconds * 1000), 'MMM d, h:mm a') : 'Just now'}
                                                 </TableCell>
                                             </TableRow>
                                         ))}
