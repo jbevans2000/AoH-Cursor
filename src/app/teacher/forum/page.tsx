@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot, query, orderBy, getDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, getDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic, Teacher } from '@/lib/data';
 
@@ -39,7 +39,7 @@ export default function TeacherForumPage() {
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
-    const [allTopics, setAllTopics] = useState<ForumTopic[]>([]);
+    const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState<string | null>(null);
     const [topicToDelete, setTopicToDelete] = useState<ForumTopic | null>(null);
@@ -93,7 +93,7 @@ export default function TeacherForumPage() {
             orderBy('lastReplyAt', 'desc')
         );
         unsubTopics = onSnapshot(q, (snapshot) => {
-            setAllTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
         }, (error) => {
              console.error("Error fetching topics: ", error);
@@ -106,10 +106,6 @@ export default function TeacherForumPage() {
         };
     }, [mainTeacherUid]);
     
-    const topics = useMemo(() => {
-        if (!activeGuild) return [];
-        return allTopics.filter(topic => (topic.guildId || 'primary') === activeGuild.id);
-    }, [allTopics, activeGuild]);
 
     const handleToggle = async (field: 'isForumEnabled' | 'canStudentsCreateTopics', value: boolean) => {
         if (!mainTeacherUid) return;

@@ -21,8 +21,7 @@ export default function ForumPage() {
     const router = useRouter();
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
-    const [student, setStudent] = useState<Student | null>(null);
-    const [allTopics, setAllTopics] = useState<ForumTopic[]>([]);
+    const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isForumEnabled, setIsForumEnabled] = useState(true);
     const [canStudentsCreateTopics, setCanStudentsCreateTopics] = useState(true);
@@ -34,11 +33,7 @@ export default function ForumPage() {
                 const studentMetaRef = doc(db, 'students', currentUser.uid);
                 const metaSnap = await getDoc(studentMetaRef);
                 if (metaSnap.exists()) {
-                    const foundTeacherUid = metaSnap.data().teacherUid;
-                    setTeacherUid(foundTeacherUid);
-                    const studentRef = doc(db, 'teachers', foundTeacherUid, 'students', currentUser.uid);
-                    onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
-
+                    setTeacherUid(metaSnap.data().teacherUid);
                 } else {
                     router.push('/dashboard');
                 }
@@ -64,7 +59,7 @@ export default function ForumPage() {
         const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
         const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
         const unsubTopics = onSnapshot(q, (snapshot) => {
-            setAllTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
         }, (error) => {
              console.error("Error fetching topics: ", error);
@@ -78,12 +73,6 @@ export default function ForumPage() {
 
     }, [teacherUid]);
 
-    const topics = useMemo(() => {
-        if (!student) return [];
-        const studentGuildId = student.guildId || 'primary';
-        return allTopics.filter(topic => (topic.guildId || 'primary') === studentGuildId);
-    }, [allTopics, student]);
-    
     if (!isForumEnabled && !isLoading) {
         return (
              <div className="flex min-h-screen w-full flex-col">
