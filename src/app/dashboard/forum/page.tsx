@@ -46,21 +46,10 @@ export default function ForumPage() {
     useEffect(() => {
         if (!teacherUid) return;
 
-        let unsubTopics: (() => void) | undefined;
-        let unsubTeacher: (() => void) | undefined;
-        
         setIsLoading(true);
-
-        const teacherRef = doc(db, 'teachers', teacherUid);
-        unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
-            if (docSnap.exists()) {
-                setTeacherData(docSnap.data() as Teacher);
-            }
-        });
-
         const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
         const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
-        unsubTopics = onSnapshot(q, (snapshot) => {
+        const unsubscribe = onSnapshot(q, (snapshot) => {
             setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
         }, (error) => {
@@ -68,9 +57,17 @@ export default function ForumPage() {
              setIsLoading(false);
         });
 
+        // Also fetch teacher data for settings
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
+            if (docSnap.exists()) {
+                setTeacherData(docSnap.data() as Teacher);
+            }
+        });
+
         return () => {
-            if (unsubTopics) unsubTopics();
-            if (unsubTeacher) unsubTeacher();
+            unsubscribe();
+            unsubTeacher();
         };
 
     }, [teacherUid]);

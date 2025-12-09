@@ -58,7 +58,7 @@ export default function TeacherForumPage() {
                     if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
                         setMainTeacherUid(data.mainTeacherUid);
                     } else {
-                        setMainTeacherUid(currentUser.uid);
+                        setMainTeacherUid(currentUser.uid); // This was the missing piece for main teachers
                     }
                 } else {
                     router.push('/teacher/login');
@@ -89,7 +89,18 @@ export default function TeacherForumPage() {
              setIsLoading(false);
         });
         
-        return () => unsubscribe();
+        // Also listen for changes to the teacher document for settings
+        const teacherRef = doc(db, 'teachers', mainTeacherUid);
+        const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
+            if(docSnap.exists()) {
+                setTeacherData(docSnap.data() as Teacher);
+            }
+        });
+
+        return () => {
+            unsubscribe();
+            unsubTeacher();
+        };
     }, [mainTeacherUid]);
     
 

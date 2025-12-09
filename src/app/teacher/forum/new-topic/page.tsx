@@ -23,7 +23,7 @@ export default function NewTopicPage() {
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
-    const [teacherUid, setTeacherUid] = useState<string | null>(null);
+    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
 
     const [title, setTitle] = useState('');
     const [content, setContent] = useState('');
@@ -36,12 +36,12 @@ export default function NewTopicPage() {
                 const teacherDocRef = doc(db, 'teachers', currentUser.uid);
                 const teacherDocSnap = await getDoc(teacherDocRef);
                 if (teacherDocSnap.exists()) {
-                    const data = teacherDocSnap.data();
-                    setTeacher(data as Teacher);
+                    const data = teacherDocSnap.data() as Teacher;
+                    setTeacher(data);
                     if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
-                        setTeacherUid(data.mainTeacherUid);
+                        setMainTeacherUid(data.mainTeacherUid);
                     } else {
-                        setTeacherUid(currentUser.uid);
+                        setMainTeacherUid(currentUser.uid);
                     }
                 }
             } else {
@@ -52,19 +52,20 @@ export default function NewTopicPage() {
     }, [router]);
 
     const handleSave = async () => {
-        if (!title.trim() || !user || !teacherUid) {
+        if (!title.trim()) {
             toast({ variant: 'destructive', title: 'Missing Title', description: 'Please provide a title for your topic.' });
             return;
         }
+        if (!user || !mainTeacherUid) return;
 
         setIsSaving(true);
         try {
-            const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
+            const topicsRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics');
             await addDoc(topicsRef, {
                 title,
                 content,
                 creatorUid: user.uid,
-                creatorName: teacher?.name,
+                creatorName: teacher?.name || 'Guild Leader',
                 isTeacher: true,
                 createdAt: serverTimestamp(),
                 lastReplyAt: serverTimestamp(),

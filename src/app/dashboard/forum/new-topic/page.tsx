@@ -41,11 +41,15 @@ export default function NewStudentTopicPage() {
                     setTeacherUid(foundTeacherUid);
                     
                     const studentRef = doc(db, 'teachers', foundTeacherUid, 'students', currentUser.uid);
-                    onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
+                    const unsubStudent = onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
                     
                     const teacherRef = doc(db, 'teachers', foundTeacherUid);
-                    onSnapshot(teacherRef, (doc) => setTeacher(doc.data() as Teacher));
+                    const unsubTeacher = onSnapshot(teacherRef, (doc) => setTeacher(doc.data() as Teacher));
 
+                    return () => {
+                        unsubStudent();
+                        unsubTeacher();
+                    }
                 } else {
                     router.push('/dashboard');
                 }
