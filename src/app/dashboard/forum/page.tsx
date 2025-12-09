@@ -45,9 +45,11 @@ export default function ForumPage() {
     }, [router, toast]);
 
     useEffect(() => {
-        if (!teacherUid) return;
+        if (!teacherUid) {
+            if (!isLoading) setIsLoading(true);
+            return;
+        };
 
-        setIsLoading(true);
         const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
         const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
         

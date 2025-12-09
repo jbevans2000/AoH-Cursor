@@ -33,14 +33,14 @@ export default function TeacherForumPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
-    const [teacherUidToUse, setTeacherUidToUse] = useState<string | null>(null);
+    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState<string | null>(null);
     const [topicToDelete, setTopicToDelete] = useState<ForumTopic | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const [isClearingAll, setIsClearingAll] = useState(false);
     const [isClearAllConfirmOpen, setIsClearAllConfirmOpen] = useState(false);
+    const [isClearingAll, setIsClearingAll] = useState(false);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -51,26 +51,29 @@ export default function TeacherForumPage() {
                 if (teacherDocSnap.exists()) {
                     const data = teacherDocSnap.data() as Teacher;
                     if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
-                        setTeacherUidToUse(data.mainTeacherUid);
+                        setMainTeacherUid(data.mainTeacherUid);
                     } else {
-                        setTeacherUidToUse(currentUser.uid);
+                        setMainTeacherUid(currentUser.uid);
                     }
                 } else {
-                    // Fallback for cases where teacher doc might not exist yet or other scenarios
-                    setTeacherUidToUse(currentUser.uid);
+                    toast({ variant: 'destructive', title: 'Error', description: 'Could not find your teacher profile.' });
+                    router.push('/teacher/dashboard');
                 }
             } else {
                 router.push('/teacher/login');
             }
         });
         return () => unsubscribe();
-    }, [router]);
+    }, [router, toast]);
 
     useEffect(() => {
-        if (!teacherUidToUse) return;
+        if (!mainTeacherUid) {
+            // Set loading to true while we wait for the UID
+            if(!isLoading) setIsLoading(true);
+            return;
+        }
 
-        setIsLoading(true);
-        const topicsRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics');
+        const topicsRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics');
         const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
         
         const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -83,13 +86,13 @@ export default function TeacherForumPage() {
         });
 
         return () => unsubscribe();
-    }, [teacherUidToUse, toast]);
+    }, [mainTeacherUid, toast]);
 
 
     const handleTopicToggle = async (topicId: string, field: 'isPinned' | 'isLocked', value: boolean) => {
-        if (!teacherUidToUse) return;
+        if (!mainTeacherUid) return;
         setIsUpdating(topicId);
-        const topicRef = doc(db, 'teachers', teacherUidToUse, 'forumTopics', topicId);
+        const topicRef = doc(db, 'teachers', mainTeacherUid, 'forumTopics', topicId);
         try {
             await updateDoc(topicRef, { [field]: value });
         } catch (error) {
@@ -101,17 +104,17 @@ export default function TeacherForumPage() {
     };
     
     const handleDeleteTopic = async () => {
-        if(!topicToDelete || !teacherUidToUse) return;
+        if(!topicToDelete || !mainTeacherUid) return;
         setIsDeleting(true);
         try {
-            const repliesRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics', topicToDelete.id, 'replies');
+            const repliesRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics', topicToDelete.id, 'replies');
             const repliesSnapshot = await getDocs(repliesRef);
             
             const batch = writeBatch(db);
             repliesSnapshot.forEach(replyDoc => {
                 batch.delete(replyDoc.ref);
             });
-            batch.delete(doc(db, 'teachers', teacherUidToUse, 'forumTopics', topicToDelete.id));
+            batch.delete(doc(db, 'teachers', mainTeacherUid, 'forumTopics', topicToDelete.id));
 
             await batch.commit();
 
@@ -125,13 +128,15 @@ export default function TeacherForumPage() {
     }
     
     const handleClearAll = async () => {
-        if (!teacherUidToUse) return;
+        if (!mainTeacherUid) return;
         setIsClearingAll(true);
         try {
-            const topicsRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics');
+            const topicsRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics');
             const topicsSnapshot = await getDocs(topicsRef);
             if (topicsSnapshot.empty) {
                 toast({ title: 'No topics to clear.' });
+                setIsClearingAll(false);
+                setIsClearAllConfirmOpen(false);
                 return;
             }
             const batch = writeBatch(db);
@@ -238,10 +243,29 @@ export default function TeacherForumPage() {
                                                      {topic.isLocked ? <Unlock className="mr-2 h-4 w-4"/> : <Lock className="mr-2 h-4 w-4"/>}
                                                      {topic.isLocked ? 'Unlock' : 'Lock'}
                                                 </Button>
-                                                <Button size="sm" variant="destructive" onClick={() => setTopicToDelete(topic)}>
-                                                    <Trash2 className="mr-2 h-4 w-4"/>
-                                                    Delete
-                                                </Button>
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button size="sm" variant="destructive" onClick={() => setTopicToDelete(topic)}>
+                                                            <Trash2 className="mr-2 h-4 w-4"/>
+                                                            Delete
+                                                        </Button>
+                                                    </AlertDialogTrigger>
+                                                     <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>Delete Topic?</AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                This will permanently delete "{topicToDelete?.title}" and all of its replies. This action cannot be undone.
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={handleDeleteTopic} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+                                                                {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                                                Delete Topic
+                                                            </AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
                                             </div>
                                         </Card>
                                     ))}
@@ -252,23 +276,6 @@ export default function TeacherForumPage() {
 
                 </div>
             </main>
-             <AlertDialog open={!!topicToDelete} onOpenChange={() => setTopicToDelete(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Delete Topic?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            This will permanently delete "{topicToDelete?.title}" and all of its replies. This action cannot be undone.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDeleteTopic} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
-                             {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                             Delete Topic
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
         </div>
     );
 }

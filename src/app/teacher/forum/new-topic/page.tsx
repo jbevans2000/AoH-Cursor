@@ -23,7 +23,7 @@ export default function NewTopicPage() {
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
-    const [teacherUidToUse, setTeacherUidToUse] = useState<string | null>(null);
+    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
 
     const [title, setTitle] = useState('');
     const [content, setContent] = useState('');
@@ -39,9 +39,9 @@ export default function NewTopicPage() {
                     const data = teacherDocSnap.data() as Teacher;
                     setTeacher(data);
                     if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
-                        setTeacherUidToUse(data.mainTeacherUid);
+                        setMainTeacherUid(data.mainTeacherUid);
                     } else {
-                        setTeacherUidToUse(currentUser.uid);
+                        setMainTeacherUid(currentUser.uid);
                     }
                 }
             } else {
@@ -56,14 +56,14 @@ export default function NewTopicPage() {
             toast({ variant: 'destructive', title: 'Missing Title', description: 'Please provide a title for your topic.' });
             return;
         }
-        if (!user || !teacherUidToUse) {
+        if (!user || !mainTeacherUid) {
             toast({ variant: 'destructive', title: 'Authentication Error', description: 'Could not identify the user.' });
             return;
         }
 
         setIsSaving(true);
         try {
-            const topicsRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics');
+            const topicsRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics');
             await addDoc(topicsRef, {
                 title,
                 content,
