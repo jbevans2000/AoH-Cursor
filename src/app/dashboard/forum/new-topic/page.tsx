@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Student, Teacher } from '@/lib/data';
 
@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { ArrowLeft, Loader2, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import RichTextEditor from '@/components/teacher/rich-text-editor';
+import type { Editor as TinyMCEEditor } from 'tinymce';
 
 export default function NewStudentTopicPage() {
     const router = useRouter();
@@ -64,14 +65,14 @@ export default function NewStudentTopicPage() {
             toast({ variant: 'destructive', title: 'Missing Title', description: 'Please provide a title for your topic.' });
             return;
         }
-        if (!user || !student) {
+        if (!user || !student || !teacherUid) {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not identify user.' });
             return;
         }
 
         setIsSaving(true);
         try {
-            const topicsRef = collection(db, 'forumTopics');
+            const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
             await addDoc(topicsRef, {
                 title,
                 content,
