@@ -9,7 +9,7 @@ import type { ForumTopic, ForumReply } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Send, Check, X, CornerDownRight, CheckCircle } from 'lucide-react';
+import { Loader2, Send, Check, X, CornerDownRight, CheckCircle, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -24,11 +24,12 @@ interface TopicRepliesProps {
     requireApproval?: boolean;
 }
 
-const Reply = ({ reply, level, onReply, onApproval, isProcessing, isTeacher, user, requireApproval }: {
+const Reply = ({ reply, level, onReply, onApproval, isProcessing, isTeacher, user, requireApproval, onEdit }: {
     reply: ForumReply & { children: any[] },
     level: number,
     onReply: (parentId: string, content: string) => Promise<void>,
     onApproval: (replyId: string, approve: boolean) => void,
+    onEdit: (replyId: string, newContent: string) => Promise<void>,
     isProcessing: string | null,
     isTeacher: boolean,
     user: User | null,
@@ -37,6 +38,12 @@ const Reply = ({ reply, level, onReply, onApproval, isProcessing, isTeacher, use
     const [showReplyBox, setShowReplyBox] = useState(false);
     const [replyContent, setReplyContent] = useState('');
     const [isReplying, setIsReplying] = useState(false);
+    
+    const [isEditing, setIsEditing] = useState(false);
+    const [editedContent, setEditedContent] = useState(reply.content);
+    const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+    const canEdit = isTeacher || user?.uid === reply.creatorUid;
 
     const handleReplySubmit = async () => {
         setIsReplying(true);
@@ -44,6 +51,13 @@ const Reply = ({ reply, level, onReply, onApproval, isProcessing, isTeacher, use
         setIsReplying(false);
         setReplyContent('');
         setShowReplyBox(false);
+    };
+
+    const handleEditSave = async () => {
+        setIsSavingEdit(true);
+        await onEdit(reply.id, editedContent);
+        setIsSavingEdit(false);
+        setIsEditing(false);
     };
 
     return (
@@ -71,10 +85,28 @@ const Reply = ({ reply, level, onReply, onApproval, isProcessing, isTeacher, use
                         </div>
                     )}
                 </div>
-                <p className="whitespace-pre-wrap mt-1">{reply.content}</p>
-                <div className="mt-2">
-                    <Button variant="ghost" size="sm" onClick={() => setShowReplyBox(!showReplyBox)}>Reply</Button>
-                </div>
+                {isEditing ? (
+                    <div className="mt-2 space-y-2">
+                        <Textarea value={editedContent} onChange={e => setEditedContent(e.target.value)} rows={3} />
+                        <div className="flex justify-end gap-2">
+                            <Button variant="ghost" size="sm" onClick={() => setIsEditing(false)}>Cancel</Button>
+                            <Button size="sm" onClick={handleEditSave} disabled={isSavingEdit}>
+                                {isSavingEdit ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Save'}
+                            </Button>
+                        </div>
+                    </div>
+                ) : (
+                     <p className="whitespace-pre-wrap mt-1">{reply.content}</p>
+                )}
+
+                {!isEditing && (
+                    <div className="mt-2 flex gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setShowReplyBox(!showReplyBox)}>Reply</Button>
+                        {canEdit && (
+                            <Button variant="ghost" size="sm" onClick={() => setIsEditing(true)}><Edit className="h-4 w-4"/></Button>
+                        )}
+                    </div>
+                )}
                 {showReplyBox && (
                     <div className="mt-2 space-y-2">
                         <Textarea
@@ -94,7 +126,7 @@ const Reply = ({ reply, level, onReply, onApproval, isProcessing, isTeacher, use
                 )}
             </div>
             {reply.children.map(childReply => (
-                <Reply key={childReply.id} reply={childReply} level={level + 1} onReply={onReply} onApproval={onApproval} isProcessing={isProcessing} isTeacher={isTeacher} user={user} requireApproval={requireApproval} />
+                <Reply key={childReply.id} reply={childReply} level={level + 1} onReply={onReply} onApproval={onApproval} isProcessing={isProcessing} isTeacher={isTeacher} user={user} requireApproval={requireApproval} onEdit={onEdit} />
             ))}
         </div>
     )
@@ -167,6 +199,21 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
             setIsProcessing(null);
         }
     };
+
+    const handleEditReply = async (replyId: string, newContent: string) => {
+        if (!teacherUid || !topic.id || !newContent.trim()) {
+             toast({ variant: 'destructive', title: 'Content cannot be empty.' });
+            return;
+        };
+        try {
+            const replyRef = doc(db, 'teachers', teacherUid, 'forumTopics', topic.id, 'replies', replyId);
+            await updateDoc(replyRef, { content: newContent });
+            toast({ title: 'Reply Updated' });
+        } catch (error) {
+            console.error('Error updating reply:', error);
+            toast({ variant: 'destructive', title: 'Update Failed' });
+        }
+    }
     
     const visibleReplies = isTeacher
         ? allReplies
@@ -184,15 +231,14 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
 
     return (
         <div className="space-y-4">
-            {topic.content && (
-                 <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700">
-                     <p className="whitespace-pre-wrap mt-1 text-lg">{topic.content}</p>
-                     <Button variant="link" className="p-0 h-auto mt-2 text-xs" onClick={() => {
-                         const mainReplyBox = document.getElementById('main-reply-box');
-                         mainReplyBox?.focus();
-                     }}>Reply to Topic</Button>
-                 </div>
-            )}
+            <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700">
+                <p className="whitespace-pre-wrap mt-1 text-lg">{topic.content}</p>
+                <Button variant="link" className="p-0 h-auto mt-2 text-xs" onClick={() => {
+                    const mainReplyBox = document.getElementById('main-reply-box');
+                    mainReplyBox?.focus();
+                }}>Reply to Topic</Button>
+            </div>
+
             {isLoading ? (
                 <Loader2 className="h-6 w-6 animate-spin mx-auto" />
             ) : topLevelReplies.length === 0 ? (
@@ -200,7 +246,7 @@ export function TopicReplies({ teacherUid, topic, user, isTeacher, characterName
             ) : (
                 <div className="space-y-3">
                     {topLevelReplies.map((reply: any) => (
-                        <Reply key={reply.id} reply={reply} level={0} onReply={handleReply} onApproval={handleReplyApproval} isProcessing={isProcessing} isTeacher={isTeacher} user={user} requireApproval={requireApproval}/>
+                        <Reply key={reply.id} reply={reply} level={0} onReply={handleReply} onApproval={handleReplyApproval} isProcessing={isProcessing} isTeacher={isTeacher} user={user} requireApproval={requireApproval} onEdit={handleEditReply} />
                     ))}
                 </div>
             )}
