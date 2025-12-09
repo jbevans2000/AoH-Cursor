@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, query, orderBy, onSnapshot, doc, getDoc, updateDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, getDoc, updateDoc, writeBatch, getDocs } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { ForumTopic, Teacher, ForumReply } from '@/lib/data';
 
@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, MessageSquare, Trash2, Loader2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, MessageSquare, Trash2, Loader2, ShieldAlert, Check, X } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -32,6 +32,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { deleteForumTopic, clearAllForumTopics } from '@/ai/flows/manage-forum';
 import { format } from 'date-fns';
 import { TopicReplies } from './topic-replies';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function TeacherForumPage() {
     const router = useRouter();
@@ -44,6 +45,7 @@ export default function TeacherForumPage() {
     const [isUpdatingSettings, setIsUpdatingSettings] = useState(false);
     const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const [isClearingAll, setIsClearingAll] = useState(false);
+    const [isProcessing, setIsProcessing] = useState<string | null>(null);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -108,7 +110,7 @@ export default function TeacherForumPage() {
 
     }, [mainTeacherUid, toast]);
     
-    const handleSettingChange = async (field: 'isForumEnabled' | 'canStudentsCreateTopics', value: boolean) => {
+    const handleSettingChange = async (field: 'isForumEnabled' | 'canStudentsCreateTopics' | 'requireApproval', value: boolean) => {
         if (!mainTeacherUid) return;
         setIsUpdatingSettings(true);
         const teacherRef = doc(db, 'teachers', mainTeacherUid);
@@ -148,9 +150,29 @@ export default function TeacherForumPage() {
             setIsClearingAll(false);
         }
     }
+    
+    const handleApproval = async (collectionPath: string, docId: string, approve: boolean) => {
+        if (!mainTeacherUid) return;
+        setIsProcessing(docId);
+        try {
+            const docRef = doc(db, collectionPath, docId);
+            if (approve) {
+                await updateDoc(docRef, { isApproved: true });
+            } else {
+                await deleteDoc(docRef);
+            }
+            toast({ title: `Post ${approve ? 'Approved' : 'Denied'}` });
+        } catch (error) {
+            console.error('Error handling approval:', error);
+            toast({ variant: 'destructive', title: 'Action Failed' });
+        } finally {
+            setIsProcessing(null);
+        }
+    }
 
     const isForumEnabled = teacherData?.isForumEnabled ?? false;
     const canStudentsCreateTopics = teacherData?.canStudentsCreateTopics ?? false;
+    const requireApproval = teacherData?.requireApproval ?? false;
 
     return (
         <div className="relative flex min-h-screen w-full flex-col">
@@ -183,6 +205,10 @@ export default function TeacherForumPage() {
                             <div className="flex items-center space-x-2">
                                 <Switch id="students-create-topics" checked={canStudentsCreateTopics} onCheckedChange={(c) => handleSettingChange('canStudentsCreateTopics', c)} disabled={isUpdatingSettings || !isForumEnabled} />
                                 <Label htmlFor="students-create-topics">Allow Students to Create New Topics</Label>
+                            </div>
+                             <div className="flex items-center space-x-2">
+                                <Switch id="require-approval" checked={requireApproval} onCheckedChange={(c) => handleSettingChange('requireApproval', c)} disabled={isUpdatingSettings || !isForumEnabled} />
+                                <Label htmlFor="require-approval">Posts Must be Approved by Guild Leader</Label>
                             </div>
                         </CardContent>
                     </Card>
@@ -218,7 +244,13 @@ export default function TeacherForumPage() {
                             </div>
                         </CardHeader>
                         <CardContent>
-                            {isLoading ? (
+                             {!isForumEnabled ? (
+                                <Alert variant="destructive" className="max-w-md mx-auto">
+                                    <ShieldAlert className="h-4 w-4" />
+                                    <AlertTitle>Forum Disabled</AlertTitle>
+                                    <AlertDescription>The Hall of Whispers is currently disabled for students.</AlertDescription>
+                                </Alert>
+                             ) : isLoading ? (
                                 <div className="space-y-4">
                                     <Skeleton className="h-16 w-full" />
                                     <Skeleton className="h-16 w-full" />
@@ -245,7 +277,17 @@ export default function TeacherForumPage() {
                                                         </p>
                                                     </div>
                                                 </AccordionTrigger>
-                                                <div className="pl-4">
+                                                <div className="flex items-center gap-2 pr-4">
+                                                     {!topic.isApproved && !topic.isTeacher && (
+                                                         <>
+                                                            <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => handleApproval(`teachers/${mainTeacherUid}/forumTopics`, topic.id, true)} disabled={isProcessing === topic.id}>
+                                                                <Check className="h-4 w-4" />
+                                                            </Button>
+                                                            <Button size="sm" variant="destructive" onClick={() => handleApproval(`teachers/${mainTeacherUid}/forumTopics`, topic.id, false)} disabled={isProcessing === topic.id}>
+                                                                <X className="h-4 w-4" />
+                                                            </Button>
+                                                        </>
+                                                    )}
                                                      <Button variant="ghost" size="icon" onClick={() => handleDeleteTopic(topic.id)} disabled={isDeleting === topic.id}>
                                                         {isDeleting === topic.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <Trash2 className="h-4 w-4 text-destructive" />}
                                                     </Button>
