@@ -23,7 +23,6 @@ export default function NewStudentTopicPage() {
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
-    const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
 
     const [title, setTitle] = useState('');
@@ -42,14 +41,7 @@ export default function NewStudentTopicPage() {
                     
                     const studentRef = doc(db, 'teachers', foundTeacherUid, 'students', currentUser.uid);
                     const unsubStudent = onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
-                    
-                    const teacherRef = doc(db, 'teachers', foundTeacherUid);
-                    const unsubTeacher = onSnapshot(teacherRef, (doc) => setTeacher(doc.data() as Teacher));
-
-                    return () => {
-                        unsubStudent();
-                        unsubTeacher();
-                    }
+                    return () => unsubStudent();
                 } else {
                     router.push('/dashboard');
                 }
@@ -82,12 +74,14 @@ export default function NewStudentTopicPage() {
                 createdAt: serverTimestamp(),
                 lastReplyAt: serverTimestamp(),
                 replyCount: 0,
+                isPinned: false,
+                isLocked: false,
             });
             toast({ title: 'Topic Posted!', description: 'Your topic is now live in the Hall of Whispers.' });
             router.push('/dashboard/forum');
         } catch (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not post your topic.' });
             console.error(error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not post your topic.' });
         } finally {
             setIsSaving(false);
         }

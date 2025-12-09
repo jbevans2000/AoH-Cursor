@@ -20,35 +20,45 @@ import { Badge } from '@/components/ui/badge';
 export default function ForumPage() {
     const router = useRouter();
     const [user, setUser] = useState<User | null>(null);
+    const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            if (!currentUser) {
+            if (currentUser) {
+                setUser(currentUser);
+                const metaRef = doc(db, 'students', currentUser.uid);
+                const metaSnap = await getDoc(metaRef);
+                if (metaSnap.exists()) {
+                    setTeacherUid(metaSnap.data().teacherUid);
+                } else {
+                    router.push('/dashboard');
+                }
+            } else {
                 router.push('/');
-                return;
             }
-            setUser(currentUser);
-
-            // Fetch topics from the global collection
-            setIsLoading(true);
-            const topicsRef = collection(db, 'forumTopics');
-            const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
-            
-            const unsubTopics = onSnapshot(q, (snapshot) => {
-                setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
-                setIsLoading(false);
-            }, (error) => {
-                console.error("Error fetching topics: ", error);
-                setIsLoading(false);
-            });
-
-            return () => unsubTopics();
         });
         return () => unsubscribe();
     }, [router]);
 
+    useEffect(() => {
+        if (!teacherUid) return;
+
+        setIsLoading(true);
+        const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
+        const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
+        
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching topics: ", error);
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [teacherUid]);
 
     if (isLoading) {
         return (

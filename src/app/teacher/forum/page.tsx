@@ -35,6 +35,7 @@ export default function TeacherForumPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
+    const [teacherUidToUse, setTeacherUidToUse] = useState<string | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState<string | null>(null);
@@ -45,37 +46,50 @@ export default function TeacherForumPage() {
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            if (!currentUser) {
+            if (currentUser) {
+                setUser(currentUser);
+                const teacherDocRef = doc(db, 'teachers', currentUser.uid);
+                const teacherDocSnap = await getDoc(teacherDocRef);
+                if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
+                    setTeacherUidToUse(teacherDocSnap.data().mainTeacherUid);
+                } else {
+                    setTeacherUidToUse(currentUser.uid);
+                }
+            } else {
                 router.push('/teacher/login');
-                return;
             }
-            setUser(currentUser);
-
-            // Fetch topics from the global collection
-            setIsLoading(true);
-            const topicsRef = collection(db, 'forumTopics');
-            const q = query(
-                topicsRef,
-                orderBy('isPinned', 'desc'),
-                orderBy('lastReplyAt', 'desc')
-            );
-            
-            const unsubTopics = onSnapshot(q, (snapshot) => {
-                setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
-                setIsLoading(false);
-            }, (error) => {
-                console.error("Error fetching topics: ", error);
-                setIsLoading(false);
-            });
-
-            return () => unsubTopics();
         });
         return () => unsubscribe();
     }, [router]);
 
+    useEffect(() => {
+        if (!teacherUidToUse) return;
+
+        setIsLoading(true);
+        const topicsRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics');
+        const q = query(
+            topicsRef,
+            orderBy('isPinned', 'desc'),
+            orderBy('lastReplyAt', 'desc')
+        );
+        
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching topics: ", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not load topics from the Hall of Whispers.' });
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [teacherUidToUse, toast]);
+
+
     const handleTopicToggle = async (topicId: string, field: 'isPinned' | 'isLocked', value: boolean) => {
+        if (!teacherUidToUse) return;
         setIsUpdating(topicId);
-        const topicRef = doc(db, 'forumTopics', topicId);
+        const topicRef = doc(db, 'teachers', teacherUidToUse, 'forumTopics', topicId);
         try {
             await updateDoc(topicRef, { [field]: value });
         } catch (error) {
@@ -87,17 +101,17 @@ export default function TeacherForumPage() {
     };
     
     const handleDeleteTopic = async () => {
-        if(!topicToDelete) return;
+        if(!topicToDelete || !teacherUidToUse) return;
         setIsDeleting(true);
         try {
-            const repliesRef = collection(db, 'forumTopics', topicToDelete.id, 'replies');
+            const repliesRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics', topicToDelete.id, 'replies');
             const repliesSnapshot = await getDocs(repliesRef);
             
             const batch = writeBatch(db);
             repliesSnapshot.forEach(replyDoc => {
                 batch.delete(replyDoc.ref);
             });
-            batch.delete(doc(db, 'forumTopics', topicToDelete.id));
+            batch.delete(doc(db, 'teachers', teacherUidToUse, 'forumTopics', topicToDelete.id));
 
             await batch.commit();
 
@@ -111,17 +125,22 @@ export default function TeacherForumPage() {
     }
     
     const handleClearAll = async () => {
+        if (!teacherUidToUse) return;
         setIsClearingAll(true);
         try {
-            const topicsSnapshot = await getDocs(collection(db, 'forumTopics'));
+            const topicsRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics');
+            const topicsSnapshot = await getDocs(topicsRef);
             if (topicsSnapshot.empty) {
                 toast({ title: 'No topics to clear.' });
                 return;
             }
             const batch = writeBatch(db);
-            topicsSnapshot.forEach(topicDoc => {
-                batch.delete(topicDoc.ref);
-            });
+            for (const topicDoc of topicsSnapshot.docs) {
+                 const repliesRef = collection(topicDoc.ref, 'replies');
+                 const repliesSnapshot = await getDocs(repliesRef);
+                 repliesSnapshot.forEach(replyDoc => batch.delete(replyDoc.ref));
+                 batch.delete(topicDoc.ref);
+            }
             await batch.commit();
             toast({ title: 'All Topics Cleared', description: 'The Hall of Whispers is now empty.' });
         } catch (error: any) {

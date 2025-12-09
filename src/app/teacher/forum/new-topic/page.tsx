@@ -23,6 +23,7 @@ export default function NewTopicPage() {
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
+    const [teacherUidToUse, setTeacherUidToUse] = useState<string | null>(null);
 
     const [title, setTitle] = useState('');
     const [content, setContent] = useState('');
@@ -35,7 +36,13 @@ export default function NewTopicPage() {
                 const teacherDocRef = doc(db, 'teachers', currentUser.uid);
                 const teacherDocSnap = await getDoc(teacherDocRef);
                 if (teacherDocSnap.exists()) {
-                    setTeacher(teacherDocSnap.data() as Teacher);
+                    const data = teacherDocSnap.data() as Teacher;
+                    setTeacher(data);
+                    if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
+                        setTeacherUidToUse(data.mainTeacherUid);
+                    } else {
+                        setTeacherUidToUse(currentUser.uid);
+                    }
                 }
             } else {
                 router.push('/teacher/login');
@@ -49,11 +56,14 @@ export default function NewTopicPage() {
             toast({ variant: 'destructive', title: 'Missing Title', description: 'Please provide a title for your topic.' });
             return;
         }
-        if (!user) return;
+        if (!user || !teacherUidToUse) {
+            toast({ variant: 'destructive', title: 'Authentication Error', description: 'Could not identify the user.' });
+            return;
+        }
 
         setIsSaving(true);
         try {
-            const topicsRef = collection(db, 'forumTopics');
+            const topicsRef = collection(db, 'teachers', teacherUidToUse, 'forumTopics');
             await addDoc(topicsRef, {
                 title,
                 content,
@@ -63,6 +73,8 @@ export default function NewTopicPage() {
                 createdAt: serverTimestamp(),
                 lastReplyAt: serverTimestamp(),
                 replyCount: 0,
+                isPinned: false,
+                isLocked: false,
             });
             toast({ title: 'Topic Created!', description: 'Your new topic has been posted.' });
             router.push('/teacher/forum');
