@@ -31,7 +31,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { clearAllForumTopics } from '@/ai/flows/manage-forum';
-import { useGuild } from '@/context/GuildContext';
 
 export default function TeacherForumPage() {
     const router = useRouter();
@@ -46,7 +45,6 @@ export default function TeacherForumPage() {
     const [isDeleting, setIsDeleting] = useState(false);
     const [isClearingAll, setIsClearingAll] = useState(false);
     const [isClearAllConfirmOpen, setIsClearAllConfirmOpen] = useState(false);
-    const { activeGuild } = useGuild();
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -245,7 +243,7 @@ export default function TeacherForumPage() {
 
                     <Card className="bg-card/80 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle>Topics in {activeGuild?.name}</CardTitle>
+                            <CardTitle>Topics</CardTitle>
                             <CardDescription>Manage all topics in The Hall of Whispers.</CardDescription>
                         </CardHeader>
                         <CardContent>

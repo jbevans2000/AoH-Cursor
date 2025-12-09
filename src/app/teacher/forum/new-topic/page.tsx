@@ -17,7 +17,6 @@ import { ArrowLeft, Loader2, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import RichTextEditor from '@/components/teacher/rich-text-editor';
 import type { Editor as TinyMCEEditor } from 'tinymce';
-import { useGuild } from '@/context/GuildContext';
 
 export default function NewTopicPage() {
     const router = useRouter();
@@ -25,7 +24,6 @@ export default function NewTopicPage() {
     const [user, setUser] = useState<User | null>(null);
     const [teacher, setTeacher] = useState<Teacher | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
-    const { activeGuild } = useGuild();
 
     const [title, setTitle] = useState('');
     const [content, setContent] = useState('');
@@ -54,7 +52,7 @@ export default function NewTopicPage() {
     }, [router]);
 
     const handleSave = async () => {
-        if (!title.trim() || !user || !teacherUid || !activeGuild) {
+        if (!title.trim() || !user || !teacherUid) {
             toast({ variant: 'destructive', title: 'Missing Title', description: 'Please provide a title for your topic.' });
             return;
         }
@@ -71,7 +69,6 @@ export default function NewTopicPage() {
                 createdAt: serverTimestamp(),
                 lastReplyAt: serverTimestamp(),
                 replyCount: 0,
-                guildId: activeGuild.id,
             });
             toast({ title: 'Topic Created!', description: 'Your new topic has been posted.' });
             router.push('/teacher/forum');
@@ -96,7 +93,7 @@ export default function NewTopicPage() {
                     </Button>
                     <Card className="bg-card/80 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle>Create New Topic for {activeGuild?.name}</CardTitle>
+                            <CardTitle>Create New Topic</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                              <div className="space-y-2">
