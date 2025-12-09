@@ -139,7 +139,7 @@ export default function TeacherTopicPage() {
                         <ArrowLeft className="mr-2 h-4 w-4" /> Back to All Topics
                     </Button>
 
-                    <Card className="bg-card/90 backdrop-blur-sm">
+                    <Card className="bg-blue-100/50 dark:bg-blue-900/30 backdrop-blur-sm border-blue-300">
                         <CardHeader>
                             <CardTitle className="text-3xl">{topic.title}</CardTitle>
                             <CardDescription>
@@ -148,7 +148,7 @@ export default function TeacherTopicPage() {
                         </CardHeader>
                         {topic.content && (
                             <CardContent>
-                                <p className="whitespace-pre-wrap">{topic.content}</p>
+                                <p className="whitespace-pre-wrap text-lg">{topic.content}</p>
                             </CardContent>
                         )}
                     </Card>

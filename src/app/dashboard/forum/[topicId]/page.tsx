@@ -78,7 +78,8 @@ export default function StudentTopicPage() {
 
         const repliesQuery = query(collection(topicRef, 'replies'), orderBy('createdAt', 'asc'));
         const unsubReplies = onSnapshot(repliesQuery, (snapshot) => {
-            setReplies(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply)));
+            const allReplies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumReply));
+             setReplies(allReplies.filter(reply => reply.isTeacher || reply.isApproved));
         });
 
         return () => {
@@ -100,6 +101,10 @@ export default function StudentTopicPage() {
         try {
             const topicRef = doc(db, 'teachers', mainTeacherUid, 'forumTopics', topicId);
             const repliesRef = collection(topicRef, 'replies');
+            
+            const mainTeacherRef = doc(db, 'teachers', mainTeacherUid);
+            const mainTeacherSnap = await getDoc(mainTeacherRef);
+            const requireApproval = mainTeacherSnap.exists() && mainTeacherSnap.data().requireApproval;
 
             await addDoc(repliesRef, {
                 content: newReply,
@@ -107,6 +112,7 @@ export default function StudentTopicPage() {
                 creatorName: student.characterName,
                 isTeacher: false,
                 createdAt: serverTimestamp(),
+                isApproved: !requireApproval,
             });
             
             await updateDoc(topicRef, {
@@ -142,7 +148,7 @@ export default function StudentTopicPage() {
                         <ArrowLeft className="mr-2 h-4 w-4" /> Back to All Topics
                     </Button>
 
-                    <Card className="bg-card/90 backdrop-blur-sm">
+                    <Card className="bg-blue-100/50 dark:bg-blue-900/30 backdrop-blur-sm border-blue-300">
                         <CardHeader>
                             <CardTitle className="text-3xl">{topic.title}</CardTitle>
                             <CardDescription>
@@ -151,7 +157,7 @@ export default function StudentTopicPage() {
                         </CardHeader>
                         {topic.content && (
                             <CardContent>
-                                <p className="whitespace-pre-wrap">{topic.content}</p>
+                                <p className="whitespace-pre-wrap text-lg">{topic.content}</p>
                             </CardContent>
                         )}
                     </Card>
