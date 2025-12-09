@@ -190,7 +190,7 @@ export default function GuildHallPage() {
             await sendGuildHallMessage({
                 teacherUid: mainTeacherUid,
                 senderUid: user.uid,
-                senderName: student.characterName,
+                senderName: `${student.studentName} (${student.characterName})`,
                 isTeacher: isTeacher,
                 companyId: student.companyId,
                 text: newMessage,
@@ -306,7 +306,7 @@ export default function GuildHallPage() {
             <main className="flex-1 p-4 md:p-6 lg:p-8">
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
                     <div className="lg:col-span-3 space-y-4">
-                        <Button variant="outline" onClick={() => router.push('/dashboard')}>
+                        <Button variant="outline" onClick={() => router.push(teacherData ? '/teacher/dashboard' : '/dashboard')}>
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
                         </Button>
                         {isCompanyChatActive && (
