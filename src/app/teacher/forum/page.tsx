@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, getDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
@@ -36,7 +36,7 @@ export default function TeacherForumPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
-    const [teacher, setTeacher] = useState<Teacher | null>(null);
+    const [teacherData, setTeacherData] = useState<Teacher | null>(null);
     const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -54,8 +54,7 @@ export default function TeacherForumPage() {
                 const teacherDocSnap = await getDoc(teacherDocRef);
                 if (teacherDocSnap.exists()) {
                     const data = teacherDocSnap.data() as Teacher;
-                    setTeacher(data);
-                    // Determine the correct UID to use for fetching data
+                    setTeacherData(data);
                     if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
                         setMainTeacherUid(data.mainTeacherUid);
                     } else {
@@ -74,23 +73,15 @@ export default function TeacherForumPage() {
     useEffect(() => {
         if (!mainTeacherUid) return;
 
-        let unsubTopics: (() => void) | undefined;
-        const teacherRef = doc(db, 'teachers', mainTeacherUid);
-        
-        const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
-            if (docSnap.exists()) {
-                setTeacher(prev => ({ ...prev, ...docSnap.data() } as Teacher));
-            }
-        });
-
-        // This query now correctly fetches all topics for the main teacher account.
+        setIsLoading(true);
         const topicsRef = collection(db, 'teachers', mainTeacherUid, 'forumTopics');
         const q = query(
             topicsRef,
             orderBy('isPinned', 'desc'),
             orderBy('lastReplyAt', 'desc')
         );
-        unsubTopics = onSnapshot(q, (snapshot) => {
+        
+        const unsubscribe = onSnapshot(q, (snapshot) => {
             setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
         }, (error) => {
@@ -98,10 +89,7 @@ export default function TeacherForumPage() {
              setIsLoading(false);
         });
         
-        return () => {
-            if (unsubTopics) unsubTopics();
-            unsubTeacher();
-        };
+        return () => unsubscribe();
     }, [mainTeacherUid]);
     
 
@@ -170,7 +158,7 @@ export default function TeacherForumPage() {
     };
 
 
-    if (isLoading || !teacher) {
+    if (isLoading || !teacherData) {
         return (
              <div className="flex min-h-screen w-full flex-col">
                 <TeacherHeader />
@@ -181,8 +169,8 @@ export default function TeacherForumPage() {
         );
     }
     
-    const isForumEnabled = teacher.isForumEnabled ?? true;
-    const canStudentsCreateTopics = teacher.canStudentsCreateTopics ?? true;
+    const isForumEnabled = teacherData.isForumEnabled ?? true;
+    const canStudentsCreateTopics = teacherData.canStudentsCreateTopics ?? true;
 
     return (
         <div 

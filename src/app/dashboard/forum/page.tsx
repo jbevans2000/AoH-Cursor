@@ -1,12 +1,12 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, getDoc, doc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { ForumTopic, Student, Teacher } from '@/lib/data';
+import type { ForumTopic, Teacher } from '@/lib/data';
 
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
@@ -21,10 +21,9 @@ export default function ForumPage() {
     const router = useRouter();
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
+    const [teacherData, setTeacherData] = useState<Teacher | null>(null);
     const [topics, setTopics] = useState<ForumTopic[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [isForumEnabled, setIsForumEnabled] = useState(true);
-    const [canStudentsCreateTopics, setCanStudentsCreateTopics] = useState(true);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -47,18 +46,21 @@ export default function ForumPage() {
     useEffect(() => {
         if (!teacherUid) return;
 
+        let unsubTopics: (() => void) | undefined;
+        let unsubTeacher: (() => void) | undefined;
+        
+        setIsLoading(true);
+
         const teacherRef = doc(db, 'teachers', teacherUid);
-        const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
+        unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
             if (docSnap.exists()) {
-                const data = docSnap.data() as Teacher;
-                setIsForumEnabled(data.isForumEnabled ?? true);
-                setCanStudentsCreateTopics(data.canStudentsCreateTopics ?? true);
+                setTeacherData(docSnap.data() as Teacher);
             }
         });
 
         const topicsRef = collection(db, 'teachers', teacherUid, 'forumTopics');
         const q = query(topicsRef, orderBy('isPinned', 'desc'), orderBy('lastReplyAt', 'desc'));
-        const unsubTopics = onSnapshot(q, (snapshot) => {
+        unsubTopics = onSnapshot(q, (snapshot) => {
             setTopics(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ForumTopic)));
             setIsLoading(false);
         }, (error) => {
@@ -67,13 +69,27 @@ export default function ForumPage() {
         });
 
         return () => {
-            unsubTeacher();
-            unsubTopics();
+            if (unsubTopics) unsubTopics();
+            if (unsubTeacher) unsubTeacher();
         };
 
     }, [teacherUid]);
 
-    if (!isForumEnabled && !isLoading) {
+    const isForumEnabled = teacherData?.isForumEnabled ?? true;
+    const canStudentsCreateTopics = teacherData?.canStudentsCreateTopics ?? true;
+
+    if (isLoading) {
+        return (
+            <div className="flex min-h-screen w-full flex-col">
+                <DashboardHeader />
+                <main className="flex-1 p-4 md:p-6 lg:p-8 flex items-center justify-center">
+                    <Loader2 className="h-12 w-12 animate-spin" />
+                </main>
+            </div>
+        )
+    }
+
+    if (!isForumEnabled) {
         return (
              <div className="flex min-h-screen w-full flex-col">
                 <DashboardHeader />
@@ -120,13 +136,7 @@ export default function ForumPage() {
                             <CardDescription>Discuss quests, strategies, and tales with your fellow guild members.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                             {isLoading ? (
-                                <div className="space-y-4">
-                                    <Skeleton className="h-20 w-full" />
-                                    <Skeleton className="h-20 w-full" />
-                                    <Skeleton className="h-20 w-full" />
-                                </div>
-                            ) : topics.length === 0 ? (
+                             {topics.length === 0 ? (
                                 <div className="text-center py-10 text-muted-foreground">
                                     <p>The hall is quiet. Be the first to start a conversation!</p>
                                 </div>
