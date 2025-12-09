@@ -12,7 +12,7 @@ import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, BookHeart, MessageSquare, PlusCircle } from 'lucide-react';
+import { ArrowLeft, BookHeart, MessageSquare, PlusCircle, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { Badge } from '@/components/ui/badge';
@@ -80,7 +80,7 @@ export default function ForumPage() {
 
     if (isLoading) {
         return (
-            <div className="flex min-h-screen w-full flex-col">
+             <div className="flex min-h-screen w-full flex-col">
                 <DashboardHeader />
                 <main className="flex-1 p-4 md:p-6 lg:p-8 flex items-center justify-center">
                     <Loader2 className="h-12 w-12 animate-spin" />
