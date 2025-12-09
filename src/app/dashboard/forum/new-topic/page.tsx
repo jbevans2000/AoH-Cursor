@@ -78,7 +78,7 @@ export default function NewStudentTopicPage() {
                 content,
                 creatorUid: user.uid,
                 creatorName: student.characterName,
-                isTeacher: false,
+                isTeacher: false, // Student replying
                 createdAt: serverTimestamp(),
                 lastReplyAt: serverTimestamp(),
                 replyCount: 0,

@@ -57,7 +57,6 @@ export default function ForumPage() {
              setIsLoading(false);
         });
 
-        // Also fetch teacher data for settings
         const teacherRef = doc(db, 'teachers', teacherUid);
         const unsubTeacher = onSnapshot(teacherRef, (docSnap) => {
             if (docSnap.exists()) {

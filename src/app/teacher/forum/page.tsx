@@ -58,10 +58,11 @@ export default function TeacherForumPage() {
                     if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
                         setMainTeacherUid(data.mainTeacherUid);
                     } else {
-                        setMainTeacherUid(currentUser.uid); // This was the missing piece for main teachers
+                        setMainTeacherUid(currentUser.uid);
                     }
                 } else {
-                    router.push('/teacher/login');
+                    // This could be an admin or a user whose doc hasn't been created yet
+                    setMainTeacherUid(currentUser.uid);
                 }
             } else {
                 router.push('/teacher/login');
