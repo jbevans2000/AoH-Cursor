@@ -613,6 +613,12 @@ export default function TeacherLiveBattlePage() {
             sorcererCastersThisRound.forEach(casterUid => {
                 const casterResponseIndex = finalRoundResponses.findIndex(res => res.studentUid === casterUid);
                 if (casterResponseIndex > -1) {
+                    if (finalRoundResponses[casterResponseIndex].isCorrect === false) {
+                        roundEvents.push({
+                            studentUid: casterUid,
+                            message: "The Oracle's insight corrects your path! Your answer is now correct."
+                        });
+                    }
                     finalRoundResponses[casterResponseIndex].isCorrect = true;
                 }
             });
@@ -622,7 +628,7 @@ export default function TeacherLiveBattlePage() {
             );
             
             const shuffledIncorrectResponders = incorrectResponders.sort(() => 0.5 - Math.random());
-            const targetsToCorrect = shuffledIncorrectResponders.slice(0, 3 * sorcererCastersThisRound.length);
+            const targetsToCorrect = shuffledIncorrectResponders.slice(0, 1 * sorcererCastersThisRound.length);
 
             targetsToCorrect.forEach(target => {
                 const targetResponseIndex = finalRoundResponses.findIndex(res => res.studentUid === target.studentUid);
@@ -634,10 +640,6 @@ export default function TeacherLiveBattlePage() {
                     });
                 }
             });
-            
-            if (targetsToCorrect.length > 0) {
-                // This message is removed.
-            }
         }
         
         let powerDamage = 0;
@@ -1114,7 +1116,7 @@ export default function TeacherLiveBattlePage() {
                         const message = (battleData.immuneToRevival || []).includes(targetUid) ? "This hero's sacrifice is absolute. They cannot be revived." : `${targetSnap.data().characterName} has already been restored! Choose another power.`;
                         const targetedEvent: TargetedEvent = { targetUid: activation.studentUid, message: message };
                         await updateDoc(liveBattleRef, { targetedEvent: targetedEvent });
-                        setTimeout(() => updateDoc(liveBattleRef, { targetedEvent: null }), 5000);
+                        setTimeout(async () => { await updateDoc(liveBattleRef, { targetedEvent: null }); }, 5000);
                         return;
                     }
                 } else if (activation.powerName === 'Lesser Heal') {
@@ -1741,3 +1743,5 @@ export default function TeacherLiveBattlePage() {
     </div>
   );
 }
+
+    
