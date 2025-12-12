@@ -661,14 +661,6 @@ export default function Dashboard() {
     setIsMessageCenterOpen(true);
   };
   
-    const handleCloseMessageCenter = async () => {
-        setIsMessageCenterOpen(false);
-        if (teacher && teacherData?.hasUnreadTeacherMessages) {
-            const teacherRef = doc(db, 'teachers', teacher.uid);
-            await updateDoc(teacherRef, { hasUnreadTeacherMessages: false });
-        }
-    };
-  
   const handleRestoreAll = async (stat: 'hp' | 'mp') => {
       if (!teacherUidToUse) return;
       setIsAwarding(true);
@@ -842,7 +834,10 @@ export default function Dashboard() {
                 }}
             />
             <div className="relative flex flex-col min-h-screen w-full">
-                <TeacherHeader permissions={teacherData.permissions} />
+                <TeacherHeader 
+                    permissions={teacherData.permissions}
+                    onOpenMessageCenter={handleOpenMessageCenter}
+                />
                 <main className="flex-1 p-4 md:p-6 lg:p-8">
                     <ImpersonationBanner />
                     <AlertDialog open={showWelcomeDialog} onOpenChange={setShowWelcomeDialog}>
@@ -1138,11 +1133,6 @@ export default function Dashboard() {
                                 Pending Approvals ({pendingStudents.length})
                             </Button>
                         )}
-                        <Button variant="outline" onClick={() => handleOpenMessageCenter()} className="relative text-black border-black">
-                            <MessageSquare className="mr-2 h-5 w-5" />
-                            Student Messages
-                            {students.some(s => s.hasUnreadMessages) && <span className="absolute top-1.5 right-1.5 flex h-2 w-2 rounded-full bg-red-600 animate-pulse" />}
-                        </Button>
 
                         <Dialog open={isRewardsDialogOpen} onOpenChange={setIsRewardsDialogOpen}>
                         <DialogTrigger asChild>
@@ -1425,6 +1415,14 @@ export default function Dashboard() {
                          )
                     ) : null}
                 </main>
+                 <TeacherMessageCenter
+                    isOpen={isMessageCenterOpen}
+                    onOpenChange={setIsMessageCenterOpen}
+                    teacher={teacher}
+                    students={students}
+                    initialStudent={initialStudentToView}
+                    onConversationSelect={setInitialStudentToView}
+                />
                  <SetQuestProgressDialog
                     isOpen={isQuestProgressOpen}
                     onOpenChange={setIsQuestProgressOpen}
