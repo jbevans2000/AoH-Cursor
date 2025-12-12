@@ -1126,7 +1126,7 @@ export default function Dashboard() {
                             </DropdownMenuContent>
                         </DropdownMenu>
                         
-                        <Button variant="outline" onClick={() => onOpenMessageCenter?.()} className="text-black border-black">
+                         <Button variant="outline" onClick={() => handleOpenMessageCenter()} className="text-black border-black">
                             <MessageSquare className="mr-2 h-4 w-4" /> Student Messages
                         </Button>
                         
@@ -1445,3 +1445,5 @@ export default function Dashboard() {
         </div>
       );
 }
+
+    
