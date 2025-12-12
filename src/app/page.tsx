@@ -32,6 +32,21 @@ export default function SplashPage() {
       video.removeEventListener('ended', handleVideoEnd);
     };
   }, []);
+  
+  const getYouTubeEmbedUrl = (url: string) => {
+    if (!url) return '';
+    let videoId = '';
+    if (url.includes('youtu.be/')) {
+        videoId = url.split('youtu.be/')[1];
+    } else if (url.includes('watch?v=')) {
+        videoId = url.split('watch?v=')[1];
+    }
+    const ampersandPosition = videoId.indexOf('&');
+    if (ampersandPosition !== -1) {
+        videoId = videoId.substring(0, ampersandPosition);
+    }
+    return `https://www.youtube.com/embed/${videoId}`;
+  };
 
   return (
     <div className="relative min-h-screen w-full flex flex-col p-4 text-center text-white">
@@ -79,6 +94,20 @@ export default function SplashPage() {
                 Capture student imagination by transforming your curriculum into a thrilling fantasy adventure. Boost engagement, reward progress, and make learning unforgettable with the power of swords, sorcery, and storytelling.
               </p>
             </header>
+
+            <div className="my-8">
+                <h2 className="text-3xl font-headline mb-4">See it in Action!</h2>
+                 <div className="w-full max-w-2xl mx-auto aspect-video rounded-xl overflow-hidden shadow-2xl border-4 border-primary/50">
+                    <iframe
+                        className="w-full h-full"
+                        src={getYouTubeEmbedUrl("https://www.youtube.com/watch?v=7-pLyi3D9Bg")}
+                        title="YouTube video player"
+                        frameBorder="0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                    ></iframe>
+                </div>
+            </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-4">
               <Link href="/login" passHref>
