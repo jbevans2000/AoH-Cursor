@@ -150,7 +150,7 @@ function ManageGuildsDialog({ isOpen, onOpenChange, guilds, teacher }: { isOpen:
 interface TeacherHeaderProps {
     isAdminPreview?: boolean;
     permissions?: Permissions;
-    onOpenMessageCenter: () => void;
+    onOpenMessageCenter?: () => void;
 }
 
 export function TeacherHeader({ isAdminPreview = false, permissions, onOpenMessageCenter }: TeacherHeaderProps) {
@@ -308,11 +308,6 @@ export function TeacherHeader({ isAdminPreview = false, permissions, onOpenMessa
                 Announcements
                 {hasNewBroadcasts && <span className="absolute top-1 right-1 flex h-3 w-3 rounded-full bg-red-600 animate-pulse" />}
             </Button>
-          <Button variant="outline" onClick={onOpenMessageCenter} className="relative">
-              <MessageSquare className="mr-2 h-5 w-5" />
-              Student Messages
-              {/* Add unread indicator logic here if needed */}
-          </Button>
           <Button variant="outline" onClick={() => setIsMessageDialogOpen(true)} className="relative">
               <MessageSquare className="mr-2 h-5 w-5" />
               Contact Admin

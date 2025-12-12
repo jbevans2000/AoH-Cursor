@@ -836,7 +836,6 @@ export default function Dashboard() {
             <div className="relative flex flex-col min-h-screen w-full">
                 <TeacherHeader 
                     permissions={teacherData.permissions}
-                    onOpenMessageCenter={handleOpenMessageCenter}
                 />
                 <main className="flex-1 p-4 md:p-6 lg:p-8">
                     <ImpersonationBanner />
@@ -1126,6 +1125,10 @@ export default function Dashboard() {
                                 ))}
                             </DropdownMenuContent>
                         </DropdownMenu>
+                        
+                        <Button variant="outline" onClick={() => onOpenMessageCenter?.()} className="text-black border-black">
+                            <MessageSquare className="mr-2 h-4 w-4" /> Student Messages
+                        </Button>
                         
                         {pendingStudents.length > 0 && (
                             <Button variant="secondary" onClick={() => setIsApprovalDialogOpen(true)} className="border-black border">
