@@ -308,7 +308,7 @@ export function TeacherHeader({ isAdminPreview = false, permissions, onOpenMessa
                 Announcements
                 {hasNewBroadcasts && <span className="absolute top-1 right-1 flex h-3 w-3 rounded-full bg-red-600 animate-pulse" />}
             </Button>
-          <Button variant="outline" onClick={() => onOpenChange(true)} className="relative">
+          <Button variant="outline" onClick={onOpenMessageCenter} className="relative">
               <MessageSquare className="mr-2 h-5 w-5" />
               Student Messages
               {/* Add unread indicator logic here if needed */}
