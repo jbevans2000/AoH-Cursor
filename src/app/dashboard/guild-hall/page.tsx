@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Send, ArrowLeft, ShieldAlert, Users, Swords } from 'lucide-react';
-import { sendGuildHallMessage } from '@/ai/flows/manage-messages';
+import { sendGuildHallMessage, clearGuildHallChat } from '@/ai/flows/manage-messages';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import type { Company, Student, Teacher } from '@/lib/data';
@@ -73,18 +73,29 @@ export default function GuildHallPage() {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
                 setUser(currentUser);
-                const studentMetaRef = doc(db, 'students', currentUser.uid);
-                const studentMetaSnap = await getDoc(studentMetaRef);
-                if (studentMetaSnap.exists()) {
-                    const mainUid = studentMetaSnap.data().teacherUid;
-                    setMainTeacherUid(mainUid);
-                    const studentRef = doc(db, 'teachers', mainUid, 'students', currentUser.uid);
-                    const studentSnap = await getDoc(studentRef);
-                    if (studentSnap.exists()) {
-                        setStudent({ uid: studentSnap.id, teacherUid: mainUid, ...studentSnap.data() } as Student);
+                const teacherDocRef = doc(db, 'teachers', currentUser.uid);
+                const teacherDocSnap = await getDoc(teacherDocRef);
+
+                if (teacherDocSnap.exists()) {
+                    const data = teacherDocSnap.data() as Teacher;
+                    setTeacherData({ id: teacherDocSnap.id, ...data });
+                    if (data.accountType === 'co-teacher' && data.mainTeacherUid) {
+                        setMainTeacherUid(data.mainTeacherUid);
+                    } else {
+                        setMainTeacherUid(currentUser.uid);
                     }
                 } else {
-                    router.push('/');
+                    const studentMetaRef = doc(db, 'students', currentUser.uid);
+                    const studentMetaSnap = await getDoc(studentMetaRef);
+                    if (studentMetaSnap.exists()) {
+                        const mainUid = studentMetaSnap.data().teacherUid;
+                        setMainTeacherUid(mainUid);
+                        const studentRef = doc(db, 'teachers', mainUid, 'students', currentUser.uid);
+                        const studentSnap = await getDoc(studentRef);
+                        if (studentSnap.exists()) {
+                            setStudent({ uid: studentSnap.id, teacherUid: mainUid, ...studentSnap.data() } as Student);
+                        }
+                    }
                 }
             } else {
                 router.push('/');
@@ -119,7 +130,13 @@ export default function GuildHallPage() {
         unsubs.push(onSnapshot(mainTeacherRef, (docSnap) => {
             if (docSnap.exists()) {
                 const mainTeacherData = { id: docSnap.id, ...docSnap.data() } as Teacher & {id: string};
-                setTeacherData(mainTeacherData);
+                
+                // If the logged-in user is NOT the main teacher, we don't want to overwrite their own teacherData state
+                if (user?.uid !== mainTeacherUid) {
+                    // We might need to handle co-teacher-specific data here later
+                } else {
+                    setTeacherData(mainTeacherData);
+                }
 
                 const studentsQuery = query(collection(db, 'teachers', mainTeacherUid, 'students'));
                 const unsubStudents = onSnapshot(studentsQuery, (studentsSnapshot) => {
@@ -181,18 +198,20 @@ export default function GuildHallPage() {
     
     const handleSendMessage = async (e?: React.FormEvent) => {
         e?.preventDefault();
-        if (!newMessage.trim() || !student || !user || !mainTeacherUid) return;
+        if (!newMessage.trim() || !user || !mainTeacherUid) return;
         
-        const isTeacher = !!teacherData && !student;
+        const senderName = student?.characterName || teacherData?.characterName || teacherData?.name || user.displayName || 'Anonymous';
+        const senderIsTeacher = !!teacherData && !student;
+        const senderCompanyId = student?.companyId || (senderIsTeacher ? 'teacher' : undefined);
 
         setIsSending(true);
         try {
             await sendGuildHallMessage({
                 teacherUid: mainTeacherUid,
                 senderUid: user.uid,
-                senderName: `${student.studentName} (${student.characterName})`,
-                isTeacher: isTeacher,
-                companyId: student.companyId,
+                senderName: senderName,
+                isTeacher: senderIsTeacher,
+                companyId: senderCompanyId,
                 text: newMessage,
             });
             setNewMessage('');
@@ -211,7 +230,12 @@ export default function GuildHallPage() {
     };
     
     const handleChallengeStudent = (opponent: Student) => {
-        if (!student || !mainTeacherUid) return;
+        const challenger = teacherData || student;
+        if (!challenger || !mainTeacherUid) {
+             toast({ variant: 'destructive', title: 'Error', description: 'Could not identify the challenger.' });
+            return;
+        }
+        
         setOpponentToChallenge(opponent);
         setIsChallengeDialogOpen(true);
     };
@@ -255,6 +279,7 @@ export default function GuildHallPage() {
 
 
     const getCompanyColor = (companyId?: string): React.CSSProperties => {
+        if (companyId === 'teacher') return { backgroundColor: 'black' };
         if (!companyId) return { backgroundColor: 'gray' };
         const company = companies.find(c => c.id === companyId);
         return company?.color ? { backgroundColor: company.color } : {};
@@ -284,7 +309,7 @@ export default function GuildHallPage() {
                     opacity: 0.4,
                 }}
             />
-            <DashboardHeader />
+            {teacherData ? <TeacherHeader /> : <DashboardHeader />}
             {student && <ChallengeDialog isOpen={isChallengeDialogOpen} onOpenChange={setIsChallengeDialogOpen} student={student} opponent={opponentToChallenge} />}
             <AlertDialog open={!!activeDuelRequest} onOpenChange={(isOpen) => !isOpen && setActiveDuelRequest(null)}>
                 <AlertDialogContent>
@@ -306,7 +331,7 @@ export default function GuildHallPage() {
             <main className="flex-1 p-4 md:p-6 lg:p-8">
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
                     <div className="lg:col-span-3 space-y-4">
-                        <Button variant="outline" onClick={() => router.push(teacherData ? '/teacher/dashboard' : '/dashboard')}>
+                         <Button variant="outline" onClick={() => router.push(student ? '/dashboard' : '/teacher/dashboard')}>
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
                         </Button>
                         {isCompanyChatActive && (
@@ -378,6 +403,16 @@ export default function GuildHallPage() {
                         </Card>
                     </div>
                      <div className="lg:col-span-1 space-y-4">
+                        {teacherData && (
+                             <Card className="bg-card/80 backdrop-blur-sm sticky top-20">
+                                <CardHeader>
+                                    <CardTitle>Controls</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    {/* Control content here */}
+                                </CardContent>
+                            </Card>
+                        )}
                         <Card className="bg-card/80 backdrop-blur-sm sticky top-20">
                            <CardHeader>
                                 <CardTitle className="flex items-center gap-2"><Users /> Heroes Present</CardTitle>
