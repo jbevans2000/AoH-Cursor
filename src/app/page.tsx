@@ -84,6 +84,18 @@ export default function SplashPage() {
             </div>
         </div>
 
+        {/* YouTube Video */}
+        <div className="w-full max-w-4xl mx-auto aspect-video rounded-xl overflow-hidden shadow-2xl border-4 border-primary/50 my-8">
+            <iframe
+                className="w-full h-full"
+                src={getYouTubeEmbedUrl("https://www.youtube.com/watch?v=7-pLyi3D9Bg")}
+                title="YouTube video player"
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+            ></iframe>
+        </div>
+
         {/* Centered Content Container */}
         <div className="flex flex-col items-center justify-center space-y-6">
             <header className="space-y-4">
@@ -94,20 +106,6 @@ export default function SplashPage() {
                 Capture student imagination by transforming your curriculum into a thrilling fantasy adventure. Boost engagement, reward progress, and make learning unforgettable with the power of swords, sorcery, and storytelling.
               </p>
             </header>
-
-            <div className="my-8">
-                <h2 className="text-3xl font-headline mb-4">See it in Action!</h2>
-                 <div className="w-full max-w-2xl mx-auto aspect-video rounded-xl overflow-hidden shadow-2xl border-4 border-primary/50">
-                    <iframe
-                        className="w-full h-full"
-                        src={getYouTubeEmbedUrl("https://www.youtube.com/watch?v=7-pLyi3D9Bg")}
-                        title="YouTube video player"
-                        frameBorder="0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                    ></iframe>
-                </div>
-            </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-4">
               <Link href="/login" passHref>
