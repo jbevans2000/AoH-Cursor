@@ -166,7 +166,16 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2015%20-%20Aegis%20of%20Dawn%20(7).png?alt=media&token=5440edc1-9ce1-493a-8c64-b3003e0a4102',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2015%20-%20Aegis%20of%20Dawn%20(6).png?alt=media&token=2e90a2a6-3ccb-43dc-ba2f-d8fe079686e6'
     ],
-    16: generatePlaceholders(8, 'mythic guardian'),
+    16: [
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(6).jpg?alt=media&token=68bfaebd-8a8f-44b3-a26c-8d46de986500',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(1).jpg?alt=media&token=2c65951e-c179-467b-919a-bf08706bdac8',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(4).jpg?alt=media&token=d0efd0f7-4131-42b6-801b-e570fedda821',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(2).jpg?alt=media&token=16c41dda-1dcb-44a0-96af-39b7e7d2e0b9',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(3).jpg?alt=media&token=a3e37c49-1710-4d05-8d5d-ae8b72ce9ac9',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(7).jpg?alt=media&token=fbf78f2d-a80d-43d4-859b-073bd0618d46',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(5).jpg?alt=media&token=20a1e6a4-a245-4467-983e-35d121d0a154',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(8).jpg?alt=media&token=d46a8460-375b-4209-8919-d6fb950fa478'
+    ],
     17: generatePlaceholders(8, 'astral guardian'),
     18: generatePlaceholders(8, 'sun guardian'),
     19: generatePlaceholders(8, 'moon guardian'),
@@ -491,6 +500,8 @@ export const avatarData: ClassAvatarData = {
     
 
 
+
+    
 
     
 
