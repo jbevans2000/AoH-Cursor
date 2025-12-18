@@ -498,7 +498,16 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2015-%20Void%20Savant%20(7).png?alt=media&token=b04d443d-113a-4008-9215-be5e3c6f2d2e',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2015-%20Void%20Savant%20(6).png?alt=media&token=ae40a926-4144-4fc8-83f9-0e82eba406f6'
     ],
-    16: generatePlaceholders(8, 'mythic mage'),
+    16: [
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(1).jpg?alt=media&token=64491af8-b427-489b-ad00-f80258fa0d99',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(8).jpg?alt=media&token=9f989d22-1e28-40f8-a7af-3f7f85ec56d7',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(4).jpg?alt=media&token=7ee4843d-f6a3-448a-a275-e00f8dc7f7d7',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(7).jpg?alt=media&token=ad03ac8d-333f-4926-aaa5-3a4d5507c14e',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(2).jpg?alt=media&token=94407d96-5f92-42cf-a3d0-864170ccf5ef',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(6).jpg?alt=media&token=446dde76-a4ae-4958-8d54-ec0a5b5ff99f',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(3).jpg?alt=media&token=454e1371-7214-45c8-9d8b-41af2e3f73ac',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(5).jpg?alt=media&token=77dd3fd8-1f56-4028-a73f-81c6b1709ae1'
+    ],
     17: generatePlaceholders(8, 'astral mage'),
     18: generatePlaceholders(8, 'sun mage'),
     19: generatePlaceholders(8, 'moon mage'),
