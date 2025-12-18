@@ -332,7 +332,16 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2015%20-%20Emissary%20(4).png?alt=media&token=bc38bb40-fc3d-487a-abb4-b3873a0fa800',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2015%20-%20Emissary%20(6).png?alt=media&token=8deaf81a-5f1b-4cb5-a7d1-6d62b11475f0'
     ],
-    16: generatePlaceholders(8, 'mythic healer'),
+    16: [
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(5).jpg?alt=media&token=10db23c8-6106-4e8b-8f0f-bcb9e2a1808f',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(1).jpg?alt=media&token=eb6ae6e8-6182-46bb-8ab7-44640d8e7fb2',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(3).jpg?alt=media&token=0892a180-247f-444f-aa43-07360fb3ae03',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(2).jpg?alt=media&token=4294600f-61f5-4ce6-814f-55dff9b5bc1c',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(6).jpg?alt=media&token=6cc01811-09af-4b65-a6db-51f688b66793',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(8).jpg?alt=media&token=ea7cab6c-00bf-42ac-bca2-1b797f815e4f',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(4).jpg?alt=media&token=0b8cb961-bcf4-4c35-afd9-f1c8101663af',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(7).jpg?alt=media&token=398fa35f-06ba-4e34-8284-ef7742ee7b9f'
+    ],
     17: generatePlaceholders(8, 'astral healer'),
     18: generatePlaceholders(8, 'sun healer'),
     19: generatePlaceholders(8, 'moon healer'),
