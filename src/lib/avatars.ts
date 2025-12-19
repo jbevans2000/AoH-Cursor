@@ -176,7 +176,16 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(5).jpg?alt=media&token=20a1e6a4-a245-4467-983e-35d121d0a154',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2016%20-%20Dragoon%20(8).jpg?alt=media&token=d46a8460-375b-4209-8919-d6fb950fa478'
     ],
-    17: generatePlaceholders(8, 'astral guardian'),
+    17: [
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(5).jpg?alt=media&token=90f678f3-0395-4fbc-9946-37eb416a34cd',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(8).jpg?alt=media&token=3eba398a-3696-4e7c-83a5-1f6fe081e63e',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(7).jpg?alt=media&token=4ad43f3a-2304-48e9-9445-8d8284528336',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(1).jpg?alt=media&token=f0f6e0e0-be14-446f-bc6c-39b40315caf0',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(2).jpg?alt=media&token=71636d29-51dc-49c4-858a-7b34731afa76',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(4).jpg?alt=media&token=e6a41b6f-db03-4fcb-8a35-1a5ecbb000a3',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(3).jpg?alt=media&token=29597d12-1ffe-4944-86dd-28a2c8330538',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(6).jpg?alt=media&token=a5c51ebb-ec53-43b0-a0c9-b1a2643723c8'
+    ],
     18: generatePlaceholders(8, 'sun guardian'),
     19: generatePlaceholders(8, 'moon guardian'),
     20: generatePlaceholders(8, 'ascended guardian'),
