@@ -610,7 +610,16 @@ export const avatarData: ClassAvatarData = {
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(4).png?alt=media&token=4b1f21b5-10b9-4538-9b92-211188848bce',
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(2).png?alt=media&token=864b843e-e339-484b-8ac7-dd20cba0b20d'
     ],
-    20: generatePlaceholders(8, 'ascended mage'),
+    20: [
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(2).png?alt=media&token=29b1fb77-82d8-40fb-99b2-2d35d010ff19',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(3).png?alt=media&token=f744673f-b34a-4a2b-a7bd-7af289cc0cb9',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(7).png?alt=media&token=68bc0a6a-186b-46b3-baed-4ef617d9b922',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(6).png?alt=media&token=fc55ea7e-3bca-4f27-91b1-1d96e688d8c4',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(5).png?alt=media&token=e0c4e029-47a2-4b25-973a-19df27e7e51d',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(4).png?alt=media&token=c965f730-bf2b-443d-834a-460e210a151f',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(8).png?alt=media&token=2173610a-ec5d-4063-b440-b045c30d897a',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(1).png?alt=media&token=7439a70a-490c-4fbf-8627-5c252fe51b2a',
+    ],
   },
 };
 
