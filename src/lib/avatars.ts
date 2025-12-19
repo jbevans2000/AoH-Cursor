@@ -206,7 +206,16 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2019%20-%20Technoguard%20(10).png?alt=media&token=7cc4a189-f9eb-4596-a7b4-261485d609d2',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2019%20-%20Technoguard%20(9).png?alt=media&token=5508f469-d2c4-432f-b426-99244c65ab10'
     ],
-    20: generatePlaceholders(8, 'ascended guardian'),
+    20: [
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2020%20-%20Crimson%20Paragon%20(8).png?alt=media&token=f47fdaed-a0aa-4803-93ea-6d6ad3a29b0d',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2020%20-%20Crimson%20Paragon%20(3).png?alt=media&token=9ba32ac9-1ec6-4261-957d-da252dd1939a',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2020%20-%20Crimson%20Paragon%20(6).png?alt=media&token=2f38f0a7-f0db-440e-9db6-7579f95d25ef',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2020%20-%20Crimson%20Paragon%20(7).png?alt=media&token=185004d6-a645-4dbe-a4c2-5390947d8150',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2020%20-%20Crimson%20Paragon%20(2).png?alt=media&token=448d201a-fd4a-4aac-8c27-c0aa7732856a',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2020%20-%20Crimson%20Paragon%20(5).png?alt=media&token=72eefcee-f5da-4c44-a8fb-0a6d3ddd0bf8',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2020%20-%20Crimson%20Paragon%20(4).png?alt=media&token=dfd8d639-5146-4a8b-affb-62c39e7d6d71',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2020%20-%20Crimson%20Paragon%20(1).png?alt=media&token=f596b4c1-ae5d-4c4b-a602-b49ffeda47ca'
+    ],
   },
   Healer: {
     1: [
