@@ -618,7 +618,7 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(5).png?alt=media&token=e0c4e029-47a2-4b25-973a-19df27e7e51d',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(4).png?alt=media&token=c965f730-bf2b-443d-834a-460e210a151f',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(8).png?alt=media&token=2173610a-ec5d-4063-b440-b045c30d897a',
-      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(1).png?alt=media&token=7439a70a-490c-4fbf-8627-5c252fe51b2a',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2020%20-%20Cosmic%20Ascendant%20(1).png?alt=media&token=03f5d39a-ed83-403b-b21f-f479e3786da9',
     ],
   },
 };
