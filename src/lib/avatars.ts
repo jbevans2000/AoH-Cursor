@@ -580,7 +580,16 @@ export const avatarData: ClassAvatarData = {
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(3).jpg?alt=media&token=454e1371-7214-45c8-9d8b-41af2e3f73ac',
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2016%20-%20Stormbringer%20(5).jpg?alt=media&token=77dd3fd8-1f56-4028-a73f-81c6b1709ae1'
     ],
-    17: generatePlaceholders(8, 'astral mage'),
+    17: [
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(7).png?alt=media&token=1a1b34e0-a596-4daa-99aa-16593c2a31fa',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(8).png?alt=media&token=2f763af7-7799-4bb3-a82c-09ecfe6295db',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(4).png?alt=media&token=6d37cfb7-dfd5-42bc-b9b9-17d883bc952f',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(6).png?alt=media&token=031ce27b-32e0-4f46-8102-7d23a6da193a',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(5).png?alt=media&token=af2ae12f-0887-4845-a266-28c10342c4cf',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(3).png?alt=media&token=defa8ae6-2372-4214-8656-259f8aee04e8',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(1).png?alt=media&token=2711709a-9b61-4dca-8ac8-2d1174a177ff',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(2).png?alt=media&token=355472a6-7cc7-4605-8e17-60d4d0a950db'
+    ],
     18: generatePlaceholders(8, 'sun mage'),
     19: generatePlaceholders(8, 'moon mage'),
     20: generatePlaceholders(8, 'ascended mage'),
@@ -596,3 +605,4 @@ export const avatarData: ClassAvatarData = {
     
 
     
+
