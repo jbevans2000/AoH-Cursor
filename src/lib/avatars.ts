@@ -398,7 +398,16 @@ export const avatarData: ClassAvatarData = {
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(3).png?alt=media&token=9c594621-cc78-47c5-9eda-759ae7c06a9d',
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(1).png?alt=media&token=8a4e7287-3470-4909-bcc6-9afe220480dc'
     ],
-    19: generatePlaceholders(8, 'moon healer'),
+    19: [
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(4).png?alt=media&token=0b25fba4-7144-43a2-a85b-d08497c672f5',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(6).png?alt=media&token=c5d6ce3f-f287-4eea-902c-4911773b11d9',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(1).png?alt=media&token=c1922570-f30b-48c0-9db3-f4521b105fc5',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(7).png?alt=media&token=a8458ad1-5acd-49ff-83b6-9db37fcaa868',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(3).png?alt=media&token=a0d20871-e7b0-45ee-8cbf-990b436e3c19',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(2).png?alt=media&token=b0a34fd0-4be9-45b2-bccd-79f7ce61e8f6',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(5).png?alt=media&token=3982830b-a4a3-4172-b93e-9a85cf266761',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(8).png?alt=media&token=bae3ebb9-e353-4c1f-adea-60d8cff8ec6c'
+    ],
     20: generatePlaceholders(8, 'ascended healer'),
   },
   Mage: {
