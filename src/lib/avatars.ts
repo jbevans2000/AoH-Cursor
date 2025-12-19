@@ -590,7 +590,16 @@ export const avatarData: ClassAvatarData = {
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(1).png?alt=media&token=2711709a-9b61-4dca-8ac8-2d1174a177ff',
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2017%20-%20Shadowcaster%20(2).png?alt=media&token=355472a6-7cc7-4605-8e17-60d4d0a950db'
     ],
-    18: generatePlaceholders(8, 'sun mage'),
+    18: [
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(13).png?alt=media&token=c39f3122-360d-408e-8b9c-daf3d1c34e86',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(11).png?alt=media&token=33a9933f-d29f-4389-a3bc-54b84ba3ffb1',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(10).png?alt=media&token=08e9de50-421c-40aa-b9dc-4417496deea1',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(8).png?alt=media&token=853ede69-6719-405a-8901-d10da89a9229',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(12).png?alt=media&token=bbcbddef-b09a-481b-983f-4994fd07f811',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(9).png?alt=media&token=d9982ef5-1b24-464f-9d79-fc1d9c39f4e7',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(1).png?alt=media&token=cc4721f5-b8c8-4b55-8b5a-4340ca447ea7',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(3).png?alt=media&token=d24cbf35-321e-4923-a38e-6086ba22990c'
+    ],
     19: generatePlaceholders(8, 'moon mage'),
     20: generatePlaceholders(8, 'ascended mage'),
   },
@@ -604,5 +613,6 @@ export const avatarData: ClassAvatarData = {
 
     
 
-    
 
+
+    
