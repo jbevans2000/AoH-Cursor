@@ -388,7 +388,16 @@ export const avatarData: ClassAvatarData = {
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(9).png?alt=media&token=9319eeec-7317-47ae-8f4a-ccfe5a6519ce',
         'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(11).png?alt=media&token=242766e9-bf49-4204-a744-548b9f824069'
     ],
-    18: generatePlaceholders(8, 'sun healer'),
+    18: [
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(6).png?alt=media&token=6ffc3f9a-1fe4-49f7-aff2-519122a1528e',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(8).png?alt=media&token=50f70de7-351f-4ee4-a5a7-1a9e901b512f',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(7).png?alt=media&token=fad404f2-ff83-4411-b9cc-74c89fd99e21',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(5).png?alt=media&token=b67eacfb-6676-4dc5-852b-ae93cc8d7cd2',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(4).png?alt=media&token=a7c2eada-3350-42df-a597-cf0f00964a43',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(2).png?alt=media&token=515b36dc-84a3-49d0-ac94-5812dbeece82',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(3).png?alt=media&token=9c594621-cc78-47c5-9eda-759ae7c06a9d',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(1).png?alt=media&token=8a4e7287-3470-4909-bcc6-9afe220480dc'
+    ],
     19: generatePlaceholders(8, 'moon healer'),
     20: generatePlaceholders(8, 'ascended healer'),
   },
@@ -569,5 +578,3 @@ export const avatarData: ClassAvatarData = {
     
 
     
-
-  
