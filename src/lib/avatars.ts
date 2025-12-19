@@ -369,34 +369,34 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2015%20-%20Emissary%20(6).png?alt=media&token=8deaf81a-5f1b-4cb5-a7d1-6d62b11475f0'
     ],
     16: [
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(5).jpg?alt=media&token=10db23c8-6106-4e8b-8f0f-bcb9e2a1808f',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(1).jpg?alt=media&token=eb6ae6e8-6182-46bb-8ab7-44640d8e7fb2',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(3).jpg?alt=media&token=0892a180-247f-444f-aa43-07360fb3ae03',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(2).jpg?alt=media&token=4294600f-61f5-4ce6-814f-55dff9b5bc1c',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(6).jpg?alt=media&token=6cc01811-09af-4b65-a6db-51f688b66793',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(8).jpg?alt=media&token=ea7cab6c-00bf-42ac-bca2-1b797f815e4f',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(4).jpg?alt=media&token=0b8cb961-bcf4-4c35-afd9-f1c8101663af',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(7).jpg?alt=media&token=398fa35f-06ba-4e34-8284-ef7742ee7b9f'
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(5).jpg?alt=media&token=10db23c8-6106-4e8b-8f0f-bcb9e2a1808f',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(1).jpg?alt=media&token=eb6ae6e8-6182-46bb-8ab7-44640d8e7fb2',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(3).jpg?alt=media&token=0892a180-247f-444f-aa43-07360fb3ae03',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(2).jpg?alt=media&token=4294600f-61f5-4ce6-814f-55dff9b5bc1c',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(6).jpg?alt=media&token=6cc01811-09af-4b65-a6db-51f688b66793',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(8).jpg?alt=media&token=ea7cab6c-00bf-42ac-bca2-1b797f815e4f',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(4).jpg?alt=media&token=0b8cb961-bcf4-4c35-afd9-f1c8101663af',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2016%20-%20Scholar%20(7).jpg?alt=media&token=398fa35f-06ba-4e34-8284-ef7742ee7b9f'
     ],
     17: [
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(10).png?alt=media&token=30774795-56c1-4fd2-b467-e8afa5a425ed',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(8).png?alt=media&token=6e49a864-ed1b-4a33-98e9-633a0d988ed6',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(13).png?alt=media&token=eff3ab96-282b-4b0a-92d8-405cc4fe4bf2',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(14).png?alt=media&token=c696ab29-9eb8-432d-bca2-91c6a10b9b06',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(12).png?alt=media&token=c724e649-af71-4a77-aaa0-3afd73a93922',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(1).png?alt=media&token=208dc3e3-d8b8-4f15-ba0e-c19a6ba411ff',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(9).png?alt=media&token=9319eeec-7317-47ae-8f4a-ccfe5a6519ce',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(11).png?alt=media&token=242766e9-bf49-4204-a744-548b9f824069'
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(10).png?alt=media&token=30774795-56c1-4fd2-b467-e8afa5a425ed',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(8).png?alt=media&token=6e49a864-ed1b-4a33-98e9-633a0d988ed6',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(13).png?alt=media&token=eff3ab96-282b-4b0a-92d8-405cc4fe4bf2',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(14).png?alt=media&token=c696ab29-9eb8-432d-bca2-91c6a10b9b06',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(12).png?alt=media&token=c724e649-af71-4a77-aaa0-3afd73a93922',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(1).png?alt=media&token=208dc3e3-d8b8-4f15-ba0e-c19a6ba411ff',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(9).png?alt=media&token=9319eeec-7317-47ae-8f4a-ccfe5a6519ce',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2017%20-%20Spiritbloom%20Sage%20(11).png?alt=media&token=242766e9-bf49-4204-a744-548b9f824069'
     ],
     18: [
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(6).png?alt=media&token=6ffc3f9a-1fe4-49f7-aff2-519122a1528e',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(8).png?alt=media&token=50f70de7-351f-4ee4-a5a7-1a9e901b512f',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(7).png?alt=media&token=fad404f2-ff83-4411-b9cc-74c89fd99e21',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(5).png?alt=media&token=b67eacfb-6676-4dc5-852b-ae93cc8d7cd2',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(4).png?alt=media&token=a7c2eada-3350-42df-a597-cf0f00964a43',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(2).png?alt=media&token=515b36dc-84a3-49d0-ac94-5812dbeece82',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(3).png?alt=media&token=9c594621-cc78-47c5-9eda-759ae7c06a9d',
-        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(1).png?alt=media&token=8a4e7287-3470-4909-bcc6-9afe220480dc'
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(6).png?alt=media&token=6ffc3f9a-1fe4-49f7-aff2-519122a1528e',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(8).png?alt=media&token=50f70de7-351f-4ee4-a5a7-1a9e901b512f',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(7).png?alt=media&token=fad404f2-ff83-4411-b9cc-74c89fd99e21',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(5).png?alt=media&token=b67eacfb-6676-4dc5-852b-ae93cc8d7cd2',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(4).png?alt=media&token=a7c2eada-3350-42df-a597-cf0f00964a43',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(2).png?alt=media&token=515b36dc-84a3-49d0-ac94-5812dbeece82',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(3).png?alt=media&token=9c594621-cc78-47c5-9eda-759ae7c06a9d',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2018%20-%20Feral%20Restorationist%20(1).png?alt=media&token=8a4e7287-3470-4909-bcc6-9afe220480dc'
     ],
     19: [
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(4).png?alt=media&token=0b25fba4-7144-43a2-a85b-d08497c672f5',
@@ -600,7 +600,16 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(1).png?alt=media&token=cc4721f5-b8c8-4b55-8b5a-4340ca447ea7',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2018%20-%20Feralmancer%20(3).png?alt=media&token=d24cbf35-321e-4923-a38e-6086ba22990c'
     ],
-    19: generatePlaceholders(8, 'moon mage'),
+    19: [
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(7).png?alt=media&token=9806a6c3-95a6-49ce-9f6f-1138c5a06b32',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(6).png?alt=media&token=f9ac53d4-6e09-42ed-8866-f0f466f54054',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(8).png?alt=media&token=09514f2b-4aed-4e5b-ad0a-fd541edd1f5f',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(1).png?alt=media&token=24be1220-f275-460b-8edc-877910d4112f',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(5).png?alt=media&token=4d9b11ec-04fc-4e3f-b00e-d5bc60b230b9',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(3).png?alt=media&token=88e6a68d-d818-4608-8e06-d8947abc2b1b',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(4).png?alt=media&token=4b1f21b5-10b9-4538-9b92-211188848bce',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Mage%20Avatar%20Images%2FMage%20Level%2019%20-%20Technologist%20(2).png?alt=media&token=864b843e-e339-484b-8ac7-dd20cba0b20d'
+    ],
     20: generatePlaceholders(8, 'ascended mage'),
   },
 };
