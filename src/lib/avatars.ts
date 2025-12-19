@@ -186,7 +186,16 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(3).jpg?alt=media&token=29597d12-1ffe-4944-86dd-28a2c8330538',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2017%20-%20Stormwarden%20(6).jpg?alt=media&token=a5c51ebb-ec53-43b0-a0c9-b1a2643723c8'
     ],
-    18: generatePlaceholders(8, 'sun guardian'),
+    18: [
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2018%20-%20Lionguard%20(10).png?alt=media&token=9016d693-93f7-4c73-9017-ceddc5db94a5',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2018%20-%20Lionguard%20(9).png?alt=media&token=5ce05faf-df9d-4766-8410-88087a79d8f0',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2018%20-%20Lionguard%20(12).png?alt=media&token=c3d44438-8046-4f9d-80d3-d7c40b8942f8',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2018%20-%20Lionguard%20(8).png?alt=media&token=1df003f1-0798-4995-b889-3af52b57b40c',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2018%20-%20Lionguard%20(1).png?alt=media&token=1d5117b5-d880-4ccd-83fc-9625120161e4',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2018%20-%20Lionguard%20(11).png?alt=media&token=eb12a464-2355-4bf7-9794-e28cb7eabd71',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2018%20-%20Lionguard%20(14).png?alt=media&token=a8ca0b4e-7b27-4687-9856-715c273c305b',
+      'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Guardian%20Avatar%20Images%2FGuardian%20Level%2018%20-%20Lionguard%20(13).png?alt=media&token=42e87b3e-cbb8-4705-8cf0-8d5f4d1a2e37'
+    ],
     19: generatePlaceholders(8, 'moon guardian'),
     20: generatePlaceholders(8, 'ascended guardian'),
   },
