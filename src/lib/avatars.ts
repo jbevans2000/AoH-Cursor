@@ -408,7 +408,16 @@ export const avatarData: ClassAvatarData = {
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(5).png?alt=media&token=3982830b-a4a3-4172-b93e-9a85cf266761',
       'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2019%20-%20Neomedicus%20(8).png?alt=media&token=bae3ebb9-e353-4c1f-adea-60d8cff8ec6c'
     ],
-    20: generatePlaceholders(8, 'ascended healer'),
+    20: [
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(7).png?alt=media&token=d55e875e-b2b4-442b-a931-0963eba41f44',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(9).png?alt=media&token=c084c46c-c8ee-46a1-a6cd-321fdf6278a0',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(5).png?alt=media&token=d550fb84-85f1-4a72-8623-aeaa03727545',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(8).png?alt=media&token=04e4f023-b1bb-4432-9710-e9aacdd5d962',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(3).png?alt=media&token=a93b6ede-f606-45f0-bf43-18adb2ebb2f5',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(6).png?alt=media&token=b5b1c5db-3eca-42e1-8a8a-95b277fcc995',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(4).png?alt=media&token=92ad25a8-32cb-4b8a-81a7-63306ac6dfff',
+        'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Healer%20Avatar%20Images%2FHealer%20Level%2020%20-%20Divine%20Ascendant%20(1).png?alt=media&token=7439a70a-490c-4fbf-8627-5c252fe51b2a',
+    ],
   },
   Mage: {
     1: [
