@@ -23,12 +23,12 @@ export async function addArmorPiece(armorData: CreateArmorPieceInput): Promise<A
     return { success: false, error: 'Missing required armor data.' };
   }
   
-  if (slot === 'chest' || slot === 'legs') {
+  if (slot === 'chest' || slot === 'legs' || slot === 'hands' || slot === 'feet' || slot === 'Helmet') {
       if (!armorData.modularImageUrlMale || !armorData.modularImageUrlFemale) {
-          return { success: false, error: 'Chest and Leg pieces require both male and female modular images.' };
+          return { success: false, error: 'This armor slot requires both male and female modular images.' };
       }
       armorData.modularImageUrl = armorData.modularImageUrlMale; // Use male as primary for backend validation
-  } else if (slot !== 'Pet' && !armorData.modularImageUrl) {
+  } else if (slot !== 'Pet' && slot !== 'Hairstyle' && !armorData.modularImageUrl) {
       return { success: false, error: 'A primary modular image is required for this slot.' };
   }
 
@@ -118,3 +118,4 @@ export async function deleteArmorPiece(armorId: string): Promise<ActionResponse>
         return { success: false, error: 'Failed to delete armor piece. ' + error.message };
     }
 }
+
