@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import {
@@ -62,7 +61,7 @@ export function StudentProfileDialog({
   const equipment = {
       bodyId: student.equippedBodyId,
       hairstyleId: student.equippedHairstyleId,
-      hairstyleColor: student.equippedHairstyleColor,
+      hairstyleColorIndex: student.equippedHairstyleColorIndex,
       backgroundUrl: student.backgroundUrl,
       HelmetId: student.equippedHeadId,
       shouldersId: student.equippedShouldersId,

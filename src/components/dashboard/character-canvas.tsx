@@ -24,7 +24,7 @@ interface CharacterCanvasProps {
     equipment: {
         bodyId: string | null;
         hairstyleId: string | null;
-        hairstyleColor: string | null;
+        hairstyleColorIndex: number | null;
         backgroundUrl: string | null;
         HelmetId: string | null;
         shouldersId: string | null;
@@ -73,9 +73,9 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
         if (!hairstyle) return null;
         const colorString = baseBody?.gender === 'female' ? hairstyle.modularImageUrlFemale : hairstyle.modularImageUrlMale;
         const colors = colorString?.split(',') || [];
-        const selectedColorIndex = student.equippedHairstyleColorIndex ?? 0;
+        const selectedColorIndex = equipment.hairstyleColorIndex ?? 0;
         return colors[selectedColorIndex] || colors[0] || null;
-    }, [hairstyle, baseBody?.gender, student.equippedHairstyleColorIndex]);
+    }, [hairstyle, baseBody?.gender, equipment.hairstyleColorIndex]);
 
 
     const petTransformKey = baseBody ? baseBody.id : 'static';

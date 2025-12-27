@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
@@ -190,7 +189,7 @@ export default function ForgePage() {
                 setEquipment({
                     bodyId: studentData.equippedBodyId || null,
                     hairstyleId: studentData.equippedHairstyleId || null,
-                    hairstyleColorIndex: studentData.equippedHairstyleColorIndex ?? null,
+                    hairstyleColorIndex: studentData.equippedHairstyleColorIndex ?? 0,
                     backgroundUrl: studentData.backgroundUrl || null,
                     HelmetId: studentData.equippedHeadId || null,
                     shouldersId: studentData.equippedShouldersId || null,
@@ -273,7 +272,7 @@ export default function ForgePage() {
                 setEquipment(prev => ({...prev, hairstyleId: item.id, hairstyleColorIndex: 0}));
             }
              setActivePiece(null);
-             setSelectedStaticAvatarUrl(null);
+             if (equipment.bodyId) setSelectedStaticAvatarUrl(null);
         } else {
             const slotKey = `${item.slot}Id` as keyof typeof equipment;
             setEquipment(prev => ({
@@ -281,7 +280,7 @@ export default function ForgePage() {
                 [slotKey]: prev[slotKey as keyof typeof equipment] === item.id ? null : item.id
             }));
             setActivePiece(null);
-            setSelectedStaticAvatarUrl(null);
+            if (equipment.bodyId) setSelectedStaticAvatarUrl(null);
         }
     };
     
@@ -367,7 +366,8 @@ export default function ForgePage() {
             if (selectedStaticAvatarUrl) {
                 updates = {
                     avatarUrl: selectedStaticAvatarUrl,
-                    useCustomAvatar: false,
+                    useCustomAvatar: false, // Explicitly set to false for static avatars
+                    // Important: Clear custom-build related fields
                     equippedBodyId: null,
                     equippedHairstyleId: null,
                     equippedHairstyleColorIndex: null,
@@ -377,14 +377,14 @@ export default function ForgePage() {
                     equippedHandsId: null,
                     equippedLegsId: null,
                     equippedFeetId: null,
+                    // Keep pet and background
                     equippedPetId: equipment.petId,
                     backgroundUrl: equipment.backgroundUrl,
                     petTransforms: localPetTransforms,
                 };
             } else if (equipment.bodyId) {
                 updates = {
-                    avatarUrl: student.avatarUrl,
-                    useCustomAvatar: true,
+                    useCustomAvatar: true, // It's a custom 2D character
                     equippedBodyId: equipment.bodyId,
                     equippedHairstyleId: equipment.hairstyleId,
                     equippedHairstyleColorIndex: equipment.hairstyleColorIndex,
@@ -400,8 +400,8 @@ export default function ForgePage() {
                 };
             } else {
                  updates = {
-                    useCustomAvatar: false,
-                    avatarUrl: student.avatarUrl,
+                    useCustomAvatar: false, // Not a 2D character
+                    avatarUrl: student.avatarUrl, // Revert to previous static if needed
                     equippedPetId: equipment.petId,
                     backgroundUrl: equipment.backgroundUrl,
                     petTransforms: localPetTransforms,
@@ -776,4 +776,3 @@ export default function ForgePage() {
         </div>
     );
 }
-

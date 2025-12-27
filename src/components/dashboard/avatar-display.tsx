@@ -62,12 +62,10 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
     };
   }, []);
 
-  const showCustomCharacter = student.useCustomAvatar;
-
   const equipment = {
       bodyId: student.equippedBodyId,
       hairstyleId: student.equippedHairstyleId,
-      hairstyleColor: student.equippedHairstyleColor,
+      hairstyleColorIndex: student.equippedHairstyleColorIndex,
       backgroundUrl: student.backgroundUrl,
       HelmetId: student.equippedHeadId,
       shouldersId: student.equippedShouldersId,
@@ -111,7 +109,7 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
                     ))}
                 </div>
             )}
-            {showCustomCharacter ? (
+            {student.useCustomAvatar ? (
                 <Suspense fallback={<CharacterViewerFallback />}>
                     <CharacterCanvas 
                         student={student}
@@ -156,6 +154,3 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
     </div>
   );
 }
-
-
-    

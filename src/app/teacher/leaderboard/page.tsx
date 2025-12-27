@@ -1,11 +1,10 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot, query, getDoc, doc } from 'firebase/firestore';
+import { collection, onSnapshot, query, getDoc, doc, orderBy } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Student, ClassType, Company } from '@/lib/data';
 import type { Hairstyle, ArmorPiece, BaseBody } from '@/lib/forge';
@@ -276,7 +275,7 @@ export default function TeacherLeaderboardPage() {
                                 <TableBody>
                                     {sortedStudents.map((student, index) => {
                                         const equipment = {
-                                            bodyId: student.equippedBodyId, hairstyleId: student.equippedHairstyleId, hairstyleColor: student.equippedHairstyleColor,
+                                            bodyId: student.equippedBodyId, hairstyleId: student.equippedHairstyleId, hairstyleColorIndex: student.equippedHairstyleColorIndex,
                                             backgroundUrl: student.backgroundUrl, HelmetId: student.equippedHeadId, shouldersId: student.equippedShouldersId,
                                             chestId: student.equippedChestId, handsId: student.equippedHandsId, legsId: student.equippedLegsId,
                                             feetId: student.equippedFeetId, petId: student.equippedPetId,
