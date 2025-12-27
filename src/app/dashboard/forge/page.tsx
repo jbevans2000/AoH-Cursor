@@ -258,7 +258,10 @@ export default function ForgePage() {
     };
     
     const handleEquipItem = (item: ArmorPiece) => {
-        setSelectedStaticAvatarUrl(null);
+        if (item.slot !== 'Pet') {
+            setSelectedStaticAvatarUrl(null);
+        }
+
         if (item.slot === 'Pet') {
             const newPetId = equipment.petId === item.id ? null : item.id;
             setEquipment(prev => ({ ...prev, petId: newPetId }));
@@ -776,5 +779,3 @@ export default function ForgePage() {
     );
 }
 
-
-    
