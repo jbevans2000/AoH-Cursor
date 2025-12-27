@@ -119,7 +119,7 @@ export default function ForgePage() {
     const [equipment, setEquipment] = useState({
         bodyId: null as string | null,
         hairstyleId: null as string | null,
-        hairstyleColorIndex: null as number | null,
+        hairstyleColorIndex: 0 as number,
         backgroundUrl: null as string | null,
         HelmetId: null as string | null,
         shouldersId: null as string | null,
@@ -267,7 +267,7 @@ export default function ForgePage() {
             setActivePiece(newPetId === item.id ? item : null);
         } else if (item.slot === 'Hairstyle') {
              if (equipment.hairstyleId === item.id) {
-                setEquipment(prev => ({...prev, hairstyleId: null, hairstyleColorIndex: null}));
+                setEquipment(prev => ({...prev, hairstyleId: null, hairstyleColorIndex: 0}));
             } else {
                 setEquipment(prev => ({...prev, hairstyleId: item.id, hairstyleColorIndex: 0}));
             }
@@ -329,7 +329,7 @@ export default function ForgePage() {
         setEquipment(prev => ({
             ...prev,
             bodyId: null,
-            hairstyleId: null, hairstyleColorIndex: null,
+            hairstyleId: null, hairstyleColorIndex: 0,
             backgroundUrl: null,
             HelmetId: null, shouldersId: null, chestId: null, handsId: null, legsId: null, feetId: null, petId: null
         }));
@@ -370,7 +370,7 @@ export default function ForgePage() {
                     // Important: Clear custom-build related fields
                     equippedBodyId: null,
                     equippedHairstyleId: null,
-                    equippedHairstyleColorIndex: null,
+                    equippedHairstyleColorIndex: 0,
                     equippedHeadId: null,
                     equippedShouldersId: null,
                     equippedChestId: null,
@@ -446,7 +446,7 @@ export default function ForgePage() {
         setEquipment(prev => ({
             ...prev,
             bodyId: null,
-            hairstyleId: null, hairstyleColorIndex: null,
+            hairstyleId: null, hairstyleColorIndex: 0,
             HelmetId: null, shouldersId: null, chestId: null, handsId: null, legsId: null, feetId: null,
         }));
     };
@@ -543,15 +543,7 @@ export default function ForgePage() {
                         </div>
                     </div>
 
-                    <Alert variant="destructive" className="bg-yellow-100/90 border-yellow-500 text-yellow-900 dark:bg-yellow-900/80 dark:text-yellow-100">
-                        <Hammer className="h-5 w-5 !text-yellow-900 dark:!text-yellow-100" />
-                        <AlertTitle className="font-bold">Message from the Blacksmiths!</AlertTitle>
-                        <AlertDescription>
-                            The Dwarven Blacksmiths are still working on The Forge! The 2D customizable images are still under construction, but the Static Avatar Images, Backgrounds, and Pet Images are all up and running! Please select a STATIC Avatar Image from the bottom of this page to ensure a proper look!
-                        </AlertDescription>
-                    </Alert>
-
-                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                         <div className="lg:col-span-3 flex flex-col gap-6">
                             <Card className="h-auto flex flex-col">
                                 <CardHeader>
@@ -601,14 +593,18 @@ export default function ForgePage() {
                                                         <div className="mt-4">
                                                             <Label className="font-semibold">Color</Label>
                                                             <div className="grid grid-cols-5 gap-2 mt-2">
-                                                                {(student.gender === 'female' ? equippedHairstyle.femaleColorImages : equippedHairstyle.maleColorImages)?.map((color, index) => color.imageUrl && (
-                                                                    <div 
-                                                                        key={index} 
-                                                                        className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColorIndex === index ? "border-primary ring-2 ring-primary" : "border-transparent")}
-                                                                        onClick={() => setEquipment(prev => ({...prev, hairstyleColorIndex: index}))} >
-                                                                        <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={color.thumbnailUrl || color.imageUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
-                                                                    </div>
-                                                                ))}
+                                                                {(student.gender === 'female' ? equippedHairstyle.femaleColorImages : equippedHairstyle.maleColorImages)?.map((color, index) => {
+                                                                    const thumbnailUrl = color.thumbnailUrl || color.imageUrl; // Fallback
+                                                                    if (!thumbnailUrl) return null;
+                                                                    return (
+                                                                        <div 
+                                                                            key={index} 
+                                                                            className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColorIndex === index ? "border-primary ring-2 ring-primary" : "border-transparent")}
+                                                                            onClick={() => setEquipment(prev => ({...prev, hairstyleColorIndex: index}))} >
+                                                                            <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={thumbnailUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
+                                                                        </div>
+                                                                    )
+                                                                })}
                                                             </div>
                                                         </div>
                                                      )}
