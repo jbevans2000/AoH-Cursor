@@ -70,12 +70,15 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
     const hairstyle = allArmor.find(a => a.id === equipment.hairstyleId && a.slot === 'Hairstyle');
 
     const hairstyleColorUrl = useMemo(() => {
-        if (!hairstyle) return null;
-        const colorString = baseBody?.gender === 'female' ? hairstyle.modularImageUrlFemale : hairstyle.modularImageUrlMale;
-        const colors = colorString?.split(',') || [];
+        if (!hairstyle || !baseBody) return null;
+        const colors = baseBody.gender === 'female' ? hairstyle.femaleColorImages : hairstyle.maleColorImages;
+        if (!colors || colors.length === 0) return null;
+        
         const selectedColorIndex = equipment.hairstyleColorIndex ?? 0;
-        return colors[selectedColorIndex] || colors[0] || null;
-    }, [hairstyle, baseBody?.gender, equipment.hairstyleColorIndex]);
+        const selectedColor = colors[selectedColorIndex];
+        
+        return selectedColor?.imageUrl || null;
+    }, [hairstyle, baseBody, equipment.hairstyleColorIndex]);
 
 
     const petTransformKey = baseBody ? baseBody.id : 'static';
