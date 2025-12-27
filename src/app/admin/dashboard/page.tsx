@@ -1399,11 +1399,6 @@ export default function AdminDashboardPage() {
                                     <Diamond className="mr-2 h-4 w-4" /> Global 2D Forge
                                 </Link>
                             </Button>
-                            <Button className="w-full justify-start" asChild>
-                                <Link href="/admin/tools/2d-sizer">
-                                    <Wrench className="mr-2 h-4 w-4" /> 2D Sizer
-                                </Link>
-                            </Button>
                              <Button className="w-full justify-start" asChild>
                                 <Link href="/admin/tools/about-page-editor">
                                     <Edit className="mr-2 h-4 w-4" /> About Page Editor
