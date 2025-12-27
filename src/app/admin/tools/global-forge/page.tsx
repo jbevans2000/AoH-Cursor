@@ -222,11 +222,11 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
         }
 
         const dataToSave = { ...formData };
-        const isGenderedSlot = dataToSave.slot === 'chest' || dataToSave.slot === 'legs';
+        const isGenderedSlot = formData.slot === 'chest' || formData.slot === 'legs' || formData.slot === 'hands' || formData.slot === 'feet';
 
         if (isGenderedSlot) {
             if (!dataToSave.modularImageUrlMale || !dataToSave.modularImageUrlFemale) {
-                 toast({ variant: 'destructive', title: 'Missing Fields', description: 'Chest and Leg armor require both a male and female modular image.' });
+                 toast({ variant: 'destructive', title: 'Missing Fields', description: 'This armor slot requires both a male and female modular image.' });
                  return;
             }
             dataToSave.modularImageUrl = dataToSave.modularImageUrlMale;
@@ -255,8 +255,8 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
         }
     };
 
-    const needsGenderedUploader = formData.slot === 'chest' || formData.slot === 'legs';
-    const needsSingleUploader = formData.slot === 'head' || formData.slot === 'shoulders' || formData.slot === 'hands' || formData.slot === 'feet';
+    const needsGenderedUploader = formData.slot === 'chest' || formData.slot === 'legs' || formData.slot === 'hands' || formData.slot === 'feet';
+    const needsSingleUploader = formData.slot === 'head' || formData.slot === 'shoulders';
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -509,7 +509,7 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, teacherUid }: 
                                 {formData.colors?.map((color, index) => (
                                     <div key={index} className="flex items-start gap-4 p-2 border rounded-md">
                                         <div className="flex-shrink-0">
-                                            <NextImage src={color.imageUrl} alt={`Color ${index + 1}`} width={100} height={100} className="rounded-md border bg-gray-200" />
+                                            <NextImage src={color.imageUrl} alt={`Color ${'${index + 1}'}`} width={100} height={100} className="rounded-md border bg-gray-200" />
                                         </div>
                                         <div className="flex-grow space-y-2">
                                             <Label htmlFor={`color-name-${index}`}>Color Name</Label>
@@ -1141,5 +1141,3 @@ export default function GlobalForgePage() {
         </>
     )
 }
-
-    
