@@ -175,23 +175,33 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                 modularImageUrl: '', modularImageUrlMale: '', modularImageUrlFemale: '',
                 slot: initialSlot as ArmorSlot,
                 classRequirement: 'Any' as ArmorClassRequirement,
-                levelRequirement: 1, goldCost: 0, isPublished: false, setName: ''
+                levelRequirement: 1, goldCost: 0, isPublished: false, setName: '',
+                maleColorImages: Array(8).fill({ imageUrl: '', thumbnailUrl: '' }),
+                femaleColorImages: Array(8).fill({ imageUrl: '', thumbnailUrl: '' }),
             };
-
-            // Initialize all 8 color slots for hairstyles
-            if (armor?.slot === 'Hairstyle' || (!armor && itemType === 'armor' && initialSlot === 'Hairstyle')) {
-                for (let i = 1; i <= 8; i++) {
-                    (defaultData as any)[`male_color_${i}`] = '';
-                    (defaultData as any)[`female_color_${i}`] = '';
-                }
-            }
             
-            setFormData(armor || defaultData);
+            const armorData = armor ? {
+                ...defaultData,
+                ...armor,
+                maleColorImages: armor.maleColorImages || defaultData.maleColorImages,
+                femaleColorImages: armor.femaleColorImages || defaultData.femaleColorImages,
+            } : defaultData;
+
+            setFormData(armorData);
         }
     }, [isOpen, armor, itemType]);
 
-    const handleInputChange = (field: keyof ArmorPiece | `male_color_${number}` | `female_color_${number}`, value: any) => {
+    const handleInputChange = (field: keyof ArmorPiece, value: any) => {
         setFormData(prev => ({...prev, [field]: value}));
+    };
+
+    const handleColorImageChange = (gender: 'male' | 'female', index: number, field: 'imageUrl' | 'thumbnailUrl', value: string) => {
+        const key = gender === 'male' ? 'maleColorImages' : 'femaleColorImages';
+        setFormData(prev => {
+            const newColors = [...(prev[key] || Array(8).fill({ imageUrl: '', thumbnailUrl: '' }))];
+            newColors[index] = { ...newColors[index], [field]: value };
+            return { ...prev, [key]: newColors };
+        });
     };
     
     const handleSetChange = (value: string) => {
@@ -199,18 +209,26 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
         handleInputChange('setName', finalValue);
     }
 
-    const handleFileUpload = async (file: File | null, type: string) => {
+    const handleFileUpload = async (file: File | null, type: string, gender?: 'male' | 'female', index?: number) => {
         if (!file || !teacherUid) return;
-        setUploadingSlot(type);
+        
+        const uploadKey = gender !== undefined && index !== undefined ? `${gender}-${type}-${index}` : type;
+        setUploadingSlot(uploadKey);
+
         try {
             const storage = getStorage(app);
             const imageId = uuidv4();
-            const storageRef = ref(storage, `armor-pieces/${teacherUid}/${imageId}_${type}`);
+            const storageRef = ref(storage, `armor-pieces/${teacherUid}/${imageId}_${uploadKey}`);
             await uploadBytes(storageRef, file);
             const downloadUrl = await getDownloadURL(storageRef);
             
-            handleInputChange(type as keyof ArmorPiece, downloadUrl);
-            toast({ title: `Image for ${type} uploaded.` });
+            if (gender !== undefined && index !== undefined) {
+                handleColorImageChange(gender, index, type as 'imageUrl' | 'thumbnailUrl', downloadUrl);
+            } else {
+                handleInputChange(type as keyof ArmorPiece, downloadUrl);
+            }
+
+            toast({ title: `Image for ${uploadKey.replace(/_/g, ' ')} uploaded.` });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Upload Failed' });
         } finally {
@@ -225,16 +243,11 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
             return;
         }
 
-        let dataToSave: Partial<ArmorPiece> = { ...formData };
+        const dataToSave: Partial<ArmorPiece> = { ...formData };
 
         if (formData.slot === 'Hairstyle') {
-            const maleColors = Array.from({length: 8}, (_, i) => (formData as any)[`male_color_${i+1}`] || '').filter(Boolean);
-            const femaleColors = Array.from({length: 8}, (_, i) => (formData as any)[`female_color_${i+1}`] || '').filter(Boolean);
-            dataToSave = {
-                ...dataToSave,
-                modularImageUrlMale: maleColors.join(','),
-                modularImageUrlFemale: femaleColors.join(','),
-            };
+            dataToSave.maleColorImages = formData.maleColorImages?.filter(c => c.imageUrl) || [];
+            dataToSave.femaleColorImages = formData.femaleColorImages?.filter(c => c.imageUrl) || [];
         } else {
              const isGenderedSlot = ['chest', 'legs', 'hands', 'feet', 'Helmet'].includes(formData.slot || '');
             if (isGenderedSlot && (!dataToSave.modularImageUrlMale || !dataToSave.modularImageUrlFemale)) {
@@ -317,25 +330,37 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                                 <CardDescription>Upload up to 8 color variations for both male and female base bodies.</CardDescription>
                             </CardHeader>
                             <CardContent className="grid grid-cols-2 gap-6">
-                                <div className="space-y-2">
+                                <div className="space-y-4">
                                     <h4 className="font-semibold">Male Colors</h4>
-                                    {Array.from({length: 8}, (_,i) => i+1).map(num => (
-                                        <div key={`male-${num}`} className="flex items-center gap-2">
-                                            <Label htmlFor={`male_color_${num}`} className="w-16">Color {num}</Label>
-                                            <Input type="file" id={`male_color_${num}`} onChange={(e) => handleFileUpload(e.target.files?.[0] || null, `male_color_${num}`)} disabled={!!uploadingSlot} className="flex-1"/>
-                                            {uploadingSlot === `male_color_${num}` && <Loader2 className="animate-spin h-4 w-4"/>}
-                                            {(formData as any)[`male_color_${num}`] && <NextImage src={(formData as any)[`male_color_${num}`]} alt={`Male color ${num}`} width={32} height={32} className="rounded-md border"/>}
+                                    {Array.from({length: 8}, (_,i) => i).map(index => (
+                                        <div key={`male-${index}`} className="p-2 border rounded-md space-y-2">
+                                            <Label className="font-medium">Color {index + 1}</Label>
+                                            <div>
+                                                <Label htmlFor={`male_imageUrl_${index}`} className="text-xs">Modular Image</Label>
+                                                <Input type="file" id={`male_imageUrl_${index}`} onChange={(e) => handleFileUpload(e.target.files?.[0] || null, 'imageUrl', 'male', index)} disabled={!!uploadingSlot}/>
+                                            </div>
+                                            <div>
+                                                <Label htmlFor={`male_thumbnailUrl_${index}`} className="text-xs">Thumbnail Image</Label>
+                                                <Input type="file" id={`male_thumbnailUrl_${index}`} onChange={(e) => handleFileUpload(e.target.files?.[0] || null, 'thumbnailUrl', 'male', index)} disabled={!!uploadingSlot}/>
+                                            </div>
+                                             {formData.maleColorImages?.[index]?.imageUrl && <NextImage src={formData.maleColorImages[index].imageUrl} alt={`Male color ${index+1}`} width={32} height={32} className="rounded-md border"/>}
                                         </div>
                                     ))}
                                 </div>
-                                 <div className="space-y-2">
+                                 <div className="space-y-4">
                                     <h4 className="font-semibold">Female Colors</h4>
-                                    {Array.from({length: 8}, (_,i) => i+1).map(num => (
-                                        <div key={`female-${num}`} className="flex items-center gap-2">
-                                            <Label htmlFor={`female_color_${num}`} className="w-16">Color {num}</Label>
-                                            <Input type="file" id={`female_color_${num}`} onChange={(e) => handleFileUpload(e.target.files?.[0] || null, `female_color_${num}`)} disabled={!!uploadingSlot} className="flex-1"/>
-                                            {uploadingSlot === `female_color_${num}` && <Loader2 className="animate-spin h-4 w-4"/>}
-                                            {(formData as any)[`female_color_${num}`] && <NextImage src={(formData as any)[`female_color_${num}`]} alt={`Female color ${num}`} width={32} height={32} className="rounded-md border"/>}
+                                    {Array.from({length: 8}, (_,i) => i).map(index => (
+                                        <div key={`female-${index}`} className="p-2 border rounded-md space-y-2">
+                                            <Label className="font-medium">Color {index + 1}</Label>
+                                            <div>
+                                                <Label htmlFor={`female_imageUrl_${index}`} className="text-xs">Modular Image</Label>
+                                                <Input type="file" id={`female_imageUrl_${index}`} onChange={(e) => handleFileUpload(e.target.files?.[0] || null, 'imageUrl', 'female', index)} disabled={!!uploadingSlot}/>
+                                            </div>
+                                            <div>
+                                                <Label htmlFor={`female_thumbnailUrl_${index}`} className="text-xs">Thumbnail Image</Label>
+                                                <Input type="file" id={`female_thumbnailUrl_${index}`} onChange={(e) => handleFileUpload(e.target.files?.[0] || null, 'thumbnailUrl', 'female', index)} disabled={!!uploadingSlot}/>
+                                            </div>
+                                            {formData.femaleColorImages?.[index]?.imageUrl && <NextImage src={formData.femaleColorImages[index].imageUrl} alt={`Female color ${index+1}`} width={32} height={32} className="rounded-md border"/>}
                                         </div>
                                     ))}
                                 </div>
@@ -651,14 +676,7 @@ export default function GlobalForgePage() {
     };
     const handleEditArmor = (armor: ArmorPiece) => { 
         if (armor.slot === 'Hairstyle') {
-             const maleColors = (armor.modularImageUrlMale || '').split(',');
-             const femaleColors = (armor.modularImageUrlFemale || '').split(',');
-             const colorData: any = {};
-             for (let i = 0; i < 8; i++) {
-                 colorData[`male_color_${i+1}`] = maleColors[i] || '';
-                 colorData[`female_color_${i+1}`] = femaleColors[i] || '';
-             }
-             setEditingArmor({...armor, ...colorData});
+            setEditingArmor(armor);
         } else {
             setItemTypeToEdit(armor.slot === 'Pet' ? 'pet' : 'armor');
             setEditingArmor(armor); 
@@ -831,11 +849,11 @@ export default function GlobalForgePage() {
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <Skeleton className="h-64" /> <Skeleton className="h-64" />
                                             </div>
-                                        ) : filteredArmorPieces.length === 0 && hairstyles.length === 0 ? (
+                                        ) : filteredArmorPieces.length === 0 ? (
                                             <p className="text-center text-muted-foreground py-10">The forge is empty. Create your first armor piece!</p>
                                         ) : (
                                             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4">
-                                                {[...hairstyles, ...filteredArmorPieces].map(piece => (
+                                                {filteredArmorPieces.map(piece => (
                                                     <Card key={piece.id} className="flex flex-col relative">
                                                         <div className="absolute top-2 left-2 z-10">
                                                             {piece.isPublished ? (

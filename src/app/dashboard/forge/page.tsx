@@ -280,6 +280,9 @@ export default function ForgePage() {
                 [slotKey]: prev[slotKey as keyof typeof equipment] === item.id ? null : item.id
             }));
             setActivePiece(null);
+            // This logic is what the user was pointing out as a bug. Selecting an armor piece shouldn't clear the avatar.
+            // But selecting a body piece *should*.
+            // The logic seems to be to clear the static avatar ONLY if a body is selected.
             if (equipment.bodyId) setSelectedStaticAvatarUrl(null);
         }
     };
@@ -601,12 +604,12 @@ export default function ForgePage() {
                                                         <div className="mt-4">
                                                             <Label className="font-semibold">Color</Label>
                                                             <div className="grid grid-cols-5 gap-2 mt-2">
-                                                                {(student.gender === 'female' ? equippedHairstyle.modularImageUrlFemale : equippedHairstyle.modularImageUrlMale)?.split(',').map((colorUrl, index) => colorUrl && (
+                                                                {(student.gender === 'female' ? equippedHairstyle.femaleColorImages : equippedHairstyle.maleColorImages)?.map((color, index) => color.imageUrl && (
                                                                     <div 
                                                                         key={index} 
                                                                         className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColorIndex === index ? "border-primary ring-2 ring-primary" : "border-transparent")}
                                                                         onClick={() => setEquipment(prev => ({...prev, hairstyleColorIndex: index}))} >
-                                                                        <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={colorUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
+                                                                        <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={color.thumbnailUrl || color.imageUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
                                                                     </div>
                                                                 ))}
                                                             </div>
