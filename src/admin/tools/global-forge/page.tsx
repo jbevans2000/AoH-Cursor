@@ -218,6 +218,10 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, teache
                                 </div>
                             </CardContent>
                         </Card>
+                         <div className="flex items-center space-x-2 pt-4">
+                            <Switch id="hairstyle-published" checked={formData.isPublished} onCheckedChange={(checked) => setFormData(prev => ({...prev, isPublished: checked}))} />
+                            <Label htmlFor="hairstyle-published">Published to Students</Label>
+                        </div>
                     </div>
                 </ScrollArea>
                 <DialogFooter>
@@ -342,7 +346,7 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
     useEffect(() => {
         if (isOpen) {
             const defaultColors = Array(8).fill({ imageUrl: '', thumbnailUrl: '' });
-            const initialSlot = itemType === 'pet' ? 'Pet' : 'Helmet';
+            const initialSlot = itemType === 'pet' ? 'Pet' : (armor?.slot || 'Helmet');
             const defaultData: Partial<ArmorPiece> = {
                 name: '', description: '', imageUrl: '', thumbnailUrl: '',
                 modularImageUrl: '', modularImageUrlMale: '', modularImageUrlFemale: '',
@@ -378,20 +382,22 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
         setColorImageFiles(prev => ({ ...prev, [key]: file }));
     };
 
-    const handleFileUpload = async (file: File | null, type: string) => {
+    const handleFileUpload = async (file: File, path: string) => {
+        const storage = getStorage(app);
+        const imageId = uuidv4();
+        const storageRef = ref(storage, `${path}/${teacherUid}/${imageId}`);
+        await uploadBytes(storageRef, file);
+        return await getDownloadURL(storageRef);
+    };
+
+    const handleSingleImageUpload = async (file: File | null, type: 'imageUrl' | 'thumbnailUrl' | 'modularImageUrl' | 'modularImageUrlMale' | 'modularImageUrlFemale') => {
         if (!file || !teacherUid) return;
         
         setUploadingSlot(type);
 
         try {
-            const storage = getStorage(app);
-            const imageId = uuidv4();
-            const storageRef = ref(storage, `armor-pieces/${teacherUid}/${imageId}_${type}`);
-            await uploadBytes(storageRef, file);
-            const downloadUrl = await getDownloadURL(storageRef);
-            
+            const downloadUrl = await handleFileUpload(file, 'armor-pieces');
             handleInputChange(type as keyof ArmorPiece, downloadUrl);
-
             toast({ title: `Image for ${type.replace(/_/g, ' ')} uploaded.` });
         } catch (error) {
             toast({ variant: 'destructive', title: 'Upload Failed' });
@@ -493,13 +499,13 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                     
                     <div className="p-4 border rounded-md space-y-2">
                         <Label>Display Image (for store/inventory)</Label>
-                        <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'imageUrl')} disabled={uploadingSlot === 'imageUrl'} />
+                        <Input type="file" onChange={e => handleSingleImageUpload(e.target.files?.[0] || null, 'imageUrl')} disabled={uploadingSlot === 'imageUrl'} />
                         {uploadingSlot === 'imageUrl' && <Loader2 className="animate-spin" />}
                         {formData.imageUrl && <NextImage src={formData.imageUrl} alt="Display" width={80} height={80} className="rounded-md border" />}
                     </div>
                      <div className="p-4 border rounded-md space-y-2">
                         <Label>Thumbnail Image</Label>
-                        <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'thumbnailUrl')} disabled={uploadingSlot === 'thumbnailUrl'} />
+                        <Input type="file" onChange={e => handleSingleImageUpload(e.target.files?.[0] || null, 'thumbnailUrl')} disabled={uploadingSlot === 'thumbnailUrl'} />
                         {uploadingSlot === 'thumbnailUrl' && <Loader2 className="animate-spin" />}
                         {formData.thumbnailUrl && <NextImage src={formData.thumbnailUrl} alt="Thumbnail" width={80} height={80} className="rounded-md border" />}
                     </div>
@@ -549,13 +555,13 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                         <>
                             <div className="p-4 border rounded-md space-y-2">
                                 <Label>Modular Overlay Image (Male)</Label>
-                                <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'modularImageUrlMale')} disabled={uploadingSlot === 'modularImageUrlMale'} />
+                                <Input type="file" onChange={e => handleSingleImageUpload(e.target.files?.[0] || null, 'modularImageUrlMale')} disabled={uploadingSlot === 'modularImageUrlMale'} />
                                 {uploadingSlot === 'modularImageUrlMale' && <Loader2 className="animate-spin" />}
                                 {formData.modularImageUrlMale && <NextImage src={formData.modularImageUrlMale} alt="Modular Male" width={80} height={80} className="rounded-md border" />}
                             </div>
                             <div className="p-4 border rounded-md space-y-2">
                                 <Label>Modular Overlay Image (Female)</Label>
-                                <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'modularImageUrlFemale')} disabled={uploadingSlot === 'modularImageUrlFemale'} />
+                                <Input type="file" onChange={e => handleSingleImageUpload(e.target.files?.[0] || null, 'modularImageUrlFemale')} disabled={uploadingSlot === 'modularImageUrlFemale'} />
                                 {uploadingSlot === 'modularImageUrlFemale' && <Loader2 className="animate-spin" />}
                                 {formData.modularImageUrlFemale && <NextImage src={formData.modularImageUrlFemale} alt="Modular Female" width={80} height={80} className="rounded-md border" />}
                             </div>
@@ -563,7 +569,7 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                     ) : needsSingleUploader ? (
                          <div className="p-4 border rounded-md space-y-2">
                             <Label>Modular Overlay Image</Label>
-                            <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'modularImageUrl')} disabled={uploadingSlot === 'modularImageUrl'} />
+                            <Input type="file" onChange={e => handleSingleImageUpload(e.target.files?.[0] || null, 'modularImageUrl')} disabled={uploadingSlot === 'modularImageUrl'} />
                             {uploadingSlot === 'modularImageUrl' && <Loader2 className="animate-spin" />}
                             {formData.modularImageUrl && <NextImage src={formData.modularImageUrl} alt="Modular" width={80} height={80} className="rounded-md border" />}
                         </div>
