@@ -116,7 +116,7 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                             const zIndex = slotZIndex[piece.slot] || 1;
                             
                             let primaryImageUrl = piece.modularImageUrl;
-                            if (piece.slot === 'chest' || piece.slot === 'legs') {
+                            if (piece.slot === 'chest' || piece.slot === 'legs' || piece.slot === 'hands' || piece.slot === 'feet') {
                                 primaryImageUrl = baseBody?.gender === 'female' ? piece.modularImageUrlFemale || piece.modularImageUrlMale || '' : piece.modularImageUrlMale || piece.modularImageUrlFemale || '';
                             }
 
@@ -133,7 +133,7 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                                             className="absolute inset-0 flex items-center justify-center"
                                             style={{ zIndex: zIndex }}
                                         >
-                                            <Image src={piece.modularImageUrl2} alt={`${'${piece.name}'} (secondary)`} fill sizes="500px" className="object-contain pointer-events-none" />
+                                            <Image src={piece.modularImageUrl2} alt={`${piece.name} (secondary)`} fill sizes="500px" className="object-contain pointer-events-none" />
                                         </div>
                                     )}
                                 </React.Fragment>
