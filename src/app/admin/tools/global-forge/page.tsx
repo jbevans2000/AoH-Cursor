@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, auth, app } from '@/lib/firebase';
-import { collection, onSnapshot, doc, getDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy } from 'firestore';
+import { collection, onSnapshot, doc, getDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -230,7 +230,7 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                  return;
             }
             dataToSave.modularImageUrl = dataToSave.modularImageUrlMale;
-        } else if (dataToSave.slot !== 'Pet' && !dataToSave.modularImageUrl) {
+        } else if (itemType === 'armor' && !dataToSave.modularImageUrl) {
              toast({ variant: 'destructive', title: 'Missing Fields', description: 'A primary modular overlay image is required for this armor slot.' });
              return;
         }
@@ -256,6 +256,7 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
     };
 
     const needsGenderedUploader = formData.slot === 'chest' || formData.slot === 'legs';
+    const needsSingleUploader = formData.slot === 'head' || formData.slot === 'shoulders' || formData.slot === 'hands' || formData.slot === 'feet';
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -314,7 +315,7 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                                 {formData.modularImageUrlFemale && <NextImage src={formData.modularImageUrlFemale} alt="Modular Female" width={80} height={80} className="rounded-md border" />}
                             </div>
                         </>
-                     ) : itemType !== 'pet' ? (
+                     ) : needsSingleUploader ? (
                          <div className="p-4 border rounded-md space-y-2">
                             <Label>Modular Overlay Image</Label>
                             <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'modular')} disabled={isUploading === 'modular'} />
@@ -1141,3 +1142,4 @@ export default function GlobalForgePage() {
     )
 }
 
+    
