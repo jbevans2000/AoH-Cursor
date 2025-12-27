@@ -39,7 +39,7 @@ const ChampionCard = ({ student, rank, assets, type }: { student: Student | null
     
     const equipment = {
         bodyId: student.equippedBodyId, hairstyleId: student.equippedHairstyleId, hairstyleColor: student.equippedHairstyleColor,
-        backgroundUrl: student.backgroundUrl, headId: student.equippedHeadId, shouldersId: student.equippedShouldersId,
+        backgroundUrl: student.backgroundUrl, HelmetId: student.equippedHeadId, shouldersId: student.equippedShouldersId,
         chestId: student.equippedChestId, handsId: student.equippedHandsId, legsId: student.equippedLegsId,
         feetId: student.equippedFeetId, petId: student.equippedPetId,
     };
@@ -65,9 +65,6 @@ const ChampionCard = ({ student, rank, assets, type }: { student: Student | null
                         equippedPet={equippedPet}
                         selectedStaticAvatarUrl={student.useCustomAvatar ? null : student.avatarUrl}
                         isPreviewMode={true}
-                        localHairstyleTransforms={student.equippedHairstyleTransforms}
-                        localArmorTransforms={student.armorTransforms}
-                        localArmorTransforms2={student.armorTransforms2}
                         localPetTransforms={student.petTransforms}
                     />
                 </Suspense>
@@ -127,9 +124,10 @@ export default function TeacherLeaderboardPage() {
         }));
 
         // Fetch assets
-        unsubs.push(onSnapshot(collection(db, 'hairstyles'), s => setAllHairstyles(s.docs.map(d => ({id: d.id, ...d.data()} as Hairstyle)))));
-        unsubs.push(onSnapshot(collection(db, 'armorPieces'), s => setAllArmor(s.docs.map(d => ({id: d.id, ...d.data()} as ArmorPiece)))));
-        unsubs.push(onSnapshot(collection(db, 'baseBodies'), s => setAllBodies(s.docs.map(d => ({id: d.id, ...d.data()} as BaseBody)))));
+        const armorQuery = collection(db, 'armorPieces');
+        unsubs.push(onSnapshot(armorQuery, s => setAllArmor(s.docs.map(d => ({id: d.id, ...d.data()} as ArmorPiece)))));
+        const bodiesQuery = query(collection(db, 'baseBodies'), orderBy('order'));
+        unsubs.push(onSnapshot(bodiesQuery, s => setAllBodies(s.docs.map(d => ({id: d.id, ...d.data()} as BaseBody)))));
 
         setIsLoading(false);
 
@@ -279,7 +277,7 @@ export default function TeacherLeaderboardPage() {
                                     {sortedStudents.map((student, index) => {
                                         const equipment = {
                                             bodyId: student.equippedBodyId, hairstyleId: student.equippedHairstyleId, hairstyleColor: student.equippedHairstyleColor,
-                                            backgroundUrl: student.backgroundUrl, headId: student.equippedHeadId, shouldersId: student.equippedShouldersId,
+                                            backgroundUrl: student.backgroundUrl, HelmetId: student.equippedHeadId, shouldersId: student.equippedShouldersId,
                                             chestId: student.equippedChestId, handsId: student.equippedHandsId, legsId: student.equippedLegsId,
                                             feetId: student.equippedFeetId, petId: student.equippedPetId,
                                         };
@@ -296,8 +294,6 @@ export default function TeacherLeaderboardPage() {
                                                             student={student} allBodies={allBodies} equipment={equipment} allHairstyles={allHairstyles}
                                                             allArmor={allArmor} equippedPet={equippedPet} isPreviewMode={true}
                                                             selectedStaticAvatarUrl={student.useCustomAvatar ? null : student.avatarUrl}
-                                                            localHairstyleTransforms={student.equippedHairstyleTransforms}
-                                                            localArmorTransforms={student.armorTransforms} localArmorTransforms2={student.armorTransforms2}
                                                             localPetTransforms={student.petTransforms}
                                                         />
                                                     </Suspense>

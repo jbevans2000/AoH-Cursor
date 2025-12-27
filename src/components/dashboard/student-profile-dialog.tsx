@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import {
@@ -34,7 +35,7 @@ interface StudentProfileDialogProps {
 const classIconMap: { [key in ClassType]?: React.ReactNode } = {
     Guardian: <Shield className="h-6 w-6 text-amber-500" />,
     Healer: <Heart className="h-6 w-6 text-green-500" />,
-    Mage: <Wand2 className="h-6 w-6 text-blue-500" />,
+    Mage: <Wand2 className="h-6 w-6 text-blue-600" />,
     '': null
 }
 
@@ -63,7 +64,7 @@ export function StudentProfileDialog({
       hairstyleId: student.equippedHairstyleId,
       hairstyleColor: student.equippedHairstyleColor,
       backgroundUrl: student.backgroundUrl,
-      headId: student.equippedHeadId,
+      HelmetId: student.equippedHeadId,
       shouldersId: student.equippedShouldersId,
       chestId: student.equippedChestId,
       handsId: student.equippedHandsId,
@@ -90,9 +91,6 @@ export function StudentProfileDialog({
                     equippedPet={equippedPet}
                     selectedStaticAvatarUrl={student.useCustomAvatar ? null : student.avatarUrl}
                     isPreviewMode={true}
-                    localHairstyleTransforms={student.equippedHairstyleTransforms}
-                    localArmorTransforms={student.armorTransforms}
-                    localArmorTransforms2={student.armorTransforms2}
                     localPetTransforms={student.petTransforms}
                 />
             </div>

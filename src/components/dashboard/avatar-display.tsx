@@ -46,11 +46,6 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
   useEffect(() => {
     let unsubs: (()=>void)[] = [];
     const fetchAssets = async () => {
-        const hairQuery = collection(db, 'hairstyles');
-        unsubs.push(onSnapshot(hairQuery, (snapshot) => {
-            setAllHairstyles(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Hairstyle)));
-        }));
-
         const armorQuery = collection(db, 'armorPieces');
         unsubs.push(onSnapshot(armorQuery, (snapshot) => {
             setAllArmor(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ArmorPiece)));
@@ -81,7 +76,7 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
       handsId: student.equippedHandsId,
       legsId: student.equippedLegsId,
       feetId: student.equippedFeetId,
-      petId: student.equippedPetId, // Include petId
+      petId: student.equippedPetId,
   };
 
   const equippedPet = allArmor.find(p => p.id === equipment.petId);
@@ -150,7 +145,7 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
                                 left: 0,
                                 width: '100%',
                                 height: '100%',
-                                zIndex: 12,
+                                zIndex: 20,
                                 transform: `translateX(${petTransform.x}%) translateY(${petTransform.y}%) translate(-50%, -50%) scale(${petTransform.scale / 100}) rotate(${petTransform.rotation || 0}deg)`,
                             }}
                         >

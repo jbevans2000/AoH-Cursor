@@ -6,14 +6,6 @@ import Image from 'next/image';
 import type { Student } from '@/lib/data';
 import { type ArmorPiece, type Hairstyle, type ArmorSlot, type BaseBody } from '@/lib/forge';
 import { cn } from '@/lib/utils';
-import { Skeleton } from '@/components/ui/skeleton';
-import dynamic from 'next/dynamic';
-
-const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
-    ssr: false,
-    loading: () => <CharacterViewerFallback />,
-});
-
 
 const slotZIndex: Record<ArmorSlot, number> = {
     legs: 1,
@@ -23,7 +15,7 @@ const slotZIndex: Record<ArmorSlot, number> = {
     Hairstyle: 5,
     Helmet: 6,
     hands: 7,
-    Pet: 12, // This value is for when editing, not for display order
+    Pet: 20, 
 };
 
 interface CharacterCanvasProps {
@@ -66,7 +58,7 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
     isPreviewMode,
     localPetTransforms,
 }, ref) => {
-    if (!student) return <Skeleton className="w-full h-full" />;
+    if (!student) return null;
     
     const baseBody = allBodies.find(b => b.id === equipment.bodyId) || null;
 
@@ -75,10 +67,8 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
         .map(([_, id]) => allArmor.find(a => a.id === id))
         .filter((p): p is ArmorPiece => !!p);
     
-    // Separate hairstyle for special rendering
     const hairstyle = allArmor.find(a => a.id === equipment.hairstyleId && a.slot === 'Hairstyle');
 
-    // Determine which color to show for the hairstyle
     const hairstyleColorUrl = useMemo(() => {
         if (!hairstyle) return null;
         const colorString = baseBody?.gender === 'female' ? hairstyle.modularImageUrlFemale : hairstyle.modularImageUrlMale;
@@ -88,7 +78,6 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
     }, [hairstyle, baseBody?.gender, student.equippedHairstyleColorIndex]);
 
 
-    // Determine the correct key for pet transforms. Use a special key for static avatars.
     const petTransformKey = baseBody ? baseBody.id : 'static';
     const petTransform = localPetTransforms?.[petTransformKey] 
         || equippedPet?.transforms?.[petTransformKey] 
@@ -101,18 +90,15 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
             className="relative w-full h-full shadow-inner overflow-hidden"
             id="character-canvas-container"
         >
-            {/* Background */}
             {equipment.backgroundUrl && (
                 <Image src={equipment.backgroundUrl} alt="Selected Background" fill className="object-cover z-0" />
             )}
 
             <div className="relative w-full h-full z-10">
-                {/* Static Avatar OR Custom Character */}
                 {selectedStaticAvatarUrl && !equipment.bodyId ? (
                     <Image src={selectedStaticAvatarUrl} alt="Selected Static Avatar" fill sizes="500px" className="object-contain"/>
                 ) : (
                     <>
-                        {/* Custom Character Components */}
                         {baseBody && <Image src={baseBody.imageUrl} alt="Base Body" fill sizes="500px" className="object-contain" priority />}
             
                         {baseBody && hairstyleColorUrl && (
@@ -125,7 +111,7 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                         )}
                         
                         {baseBody && equippedArmorPieces.map(piece => {
-                            if (piece.slot === 'Hairstyle') return null; // Rendered separately
+                            if (piece.slot === 'Hairstyle') return null;
                             const zIndex = slotZIndex[piece.slot] || 1;
                             
                             let primaryImageUrl = piece.modularImageUrl;
@@ -155,7 +141,6 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                     </>
                 )}
 
-                {/* Pet Overlay - Rendered on top of static OR custom avatar */}
                 {equippedPet && (
                     <div 
                         onMouseDown={onMouseDown ? (e) => onMouseDown(e, equippedPet, 'primary') : undefined}
@@ -170,7 +155,7 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                             width: '100%',
                             height: '100%',
                             transform: `translateX(${petTransform.x}%) translateY(${petTransform.y}%) translate(-50%, -50%) scale(${petTransform.scale / 100}) rotate(${petTransform.rotation || 0}deg)`,
-                            zIndex: 20, // Ensure pet is always on top for display
+                            zIndex: 20, 
                         }}
                     >
                          <Image src={equippedPet.modularImageUrl} alt={equippedPet.name} layout="fill" className="object-contain pointer-events-none"/>
@@ -181,13 +166,5 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
     );
 });
 CharacterCanvas.displayName = 'CharacterCanvas';
-
-function CharacterViewerFallback() {
-    return (
-        <div className="w-full h-full flex items-center justify-center bg-gray-200">
-            <Skeleton className="w-full h-full" />
-        </div>
-    );
-}
 
 export default CharacterCanvas;

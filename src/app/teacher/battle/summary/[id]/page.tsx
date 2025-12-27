@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { doc, getDoc, collection, query, orderBy, getDocs, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
@@ -29,6 +28,12 @@ import Image from 'next/image';
 import type { Student } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
+import dynamic from 'next/dynamic';
+
+const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
+    ssr: false,
+    loading: () => <div className="w-full h-full bg-muted animate-pulse" />,
+});
 
 
 interface Question {

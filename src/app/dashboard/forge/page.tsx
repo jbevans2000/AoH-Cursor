@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
@@ -215,7 +216,6 @@ export default function ForgePage() {
         
         const fetchHairstylesAndBodies = async () => {
              try {
-                // No longer a separate hairstyles collection. All are armorPieces now.
                 const bodiesQuery = query(collection(db, 'baseBodies'), orderBy('order'));
                  unsubs.push(onSnapshot(bodiesQuery, (snapshot) => {
                     setAllBodies(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as BaseBody)));
@@ -278,7 +278,7 @@ export default function ForgePage() {
             const slotKey = `${item.slot}Id` as keyof typeof equipment;
             setEquipment(prev => ({
                 ...prev,
-                [slotKey]: prev[slotKey] === item.id ? null : item.id
+                [slotKey]: prev[slotKey as keyof typeof equipment] === item.id ? null : item.id
             }));
             setActivePiece(null); // Deselect any active piece when equipping armor/hair
         }
@@ -421,9 +421,11 @@ export default function ForgePage() {
     const armorSlotOrder: ArmorSlot[] = ['Helmet', 'shoulders', 'chest', 'hands', 'legs', 'feet'];
 
     const armorBySlot = useMemo(() => {
-        const slots: Record<ArmorSlot, ArmorPiece[]> = { Helmet: [], shoulders: [], chest: [], hands: [], legs: [], feet: [], Pet: [], Hairstyle: [] };
+        const slots: Record<string, ArmorPiece[]> = {};
+        armorSlotOrder.forEach(slot => slots[slot] = []);
+        
         ownedArmor.forEach(piece => {
-            if (slots[piece.slot]) {
+            if(slots[piece.slot]) {
                 slots[piece.slot].push(piece);
             }
         });
@@ -514,8 +516,8 @@ export default function ForgePage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            {student && <ArmoryDialog isOpen={isArmoryOpen} onOpenChange={setIsArmoryOpen} student={student} allArmor={allArmor.filter(a => a.slot !== 'Pet' && a.slot !== 'Hairstyle')} />}
-            {student && <ArmoryDialog isOpen={isStableOpen} onOpenChange={setIsStableOpen} student={student} allArmor={allArmor.filter(a => a.slot === 'Pet')} itemType='pet' />}
+            {student && <ArmoryDialog isOpen={isArmoryOpen} onOpenChange={setIsArmoryOpen} student={student} allArmor={allArmor} />}
+            {student && <ArmoryDialog isOpen={isStableOpen} onOpenChange={setIsStableOpen} student={student} allArmor={allArmor} itemType='pet' />}
             <DashboardHeader />
             <main className="flex-1 p-4 md:p-6 lg:p-8">
                  <div className="w-full max-w-7xl mx-auto space-y-4">
@@ -580,7 +582,7 @@ export default function ForgePage() {
                                             <TabsContent value="hair" className="p-1">
                                                 <ScrollArea className="h-[55vh] pr-2">
                                                     <div className="grid grid-cols-3 gap-2">
-                                                        {armorBySlot.Hairstyle.map(item => (
+                                                        {allArmor.filter(a => a.slot === 'Hairstyle').map(item => (
                                                             <Card 
                                                                 key={item.id} 
                                                                 className={cn( "cursor-pointer hover:border-primary", equipment.hairstyleId === item.id && "border-2 border-primary" )}
@@ -616,12 +618,12 @@ export default function ForgePage() {
                                                             <div key={slot}>
                                                                 <h4 className="capitalize font-semibold mb-2 text-center border-b pb-1">{slot}</h4>
                                                                 <div className="grid grid-cols-3 gap-2">
-                                                                    {armorBySlot[slot].length === 0 ? (
+                                                                    {armorBySlot[slot]?.length === 0 ? (
                                                                         <p className="text-muted-foreground text-sm col-span-3 text-center py-2">No items owned.</p>
                                                                     ) : (
                                                                         armorBySlot[slot].map(item => {
                                                                             const slotKey = `${item.slot}Id` as keyof typeof equipment;
-                                                                            const isEquipped = equipment[slotKey] === item.id;
+                                                                            const isEquipped = equipment[slotKey as keyof typeof equipment] === item.id;
                                                                             return (
                                                                                 <Card 
                                                                                     key={item.id} 
@@ -771,5 +773,3 @@ export default function ForgePage() {
         </div>
     );
 }
-
-    

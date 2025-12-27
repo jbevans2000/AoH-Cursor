@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -63,11 +64,6 @@ export function CompanyDisplay({ isOpen, onOpenChange, members }: CompanyDisplay
 
         const unsubs: (()=>void)[] = [];
 
-        const hairQuery = collection(db, 'hairstyles');
-        unsubs.push(onSnapshot(hairQuery, (snapshot) => {
-            setAllHairstyles(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Hairstyle)));
-        }));
-
         const armorQuery = collection(db, 'armorPieces');
         unsubs.push(onSnapshot(armorQuery, (snapshot) => {
             setAllArmor(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ArmorPiece)));
@@ -128,7 +124,7 @@ export function CompanyDisplay({ isOpen, onOpenChange, members }: CompanyDisplay
                                         hairstyleId: member.equippedHairstyleId,
                                         hairstyleColor: member.equippedHairstyleColor,
                                         backgroundUrl: member.backgroundUrl,
-                                        headId: member.equippedHeadId,
+                                        HelmetId: member.equippedHeadId,
                                         shouldersId: member.equippedShouldersId,
                                         chestId: member.equippedChestId,
                                         handsId: member.equippedHandsId,
@@ -152,9 +148,7 @@ export function CompanyDisplay({ isOpen, onOpenChange, members }: CompanyDisplay
                                                         equippedPet={equippedPet}
                                                         selectedStaticAvatarUrl={member.useCustomAvatar ? null : member.avatarUrl}
                                                         isPreviewMode={true}
-                                                        localHairstyleTransforms={member.equippedHairstyleTransforms}
-                                                        localArmorTransforms={member.armorTransforms}
-                                                        localArmorTransforms2={member.armorTransforms2}
+                                                        localPetTransforms={member.petTransforms}
                                                     />
                                                 )}
                                             </div>
