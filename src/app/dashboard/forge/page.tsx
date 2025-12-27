@@ -105,7 +105,6 @@ export default function ForgePage() {
     const [user, setUser] = useState<User | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
-    const [allHairstyles, setAllHairstyles] = useState<Hairstyle[]>([]);
     const [allArmor, setAllArmor] = useState<ArmorPiece[]>([]);
     const [allBodies, setAllBodies] = useState<BaseBody[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -243,6 +242,13 @@ export default function ForgePage() {
         return [];
     }, [student?.ownedArmorIds, allArmor]);
 
+    const ownedHairstyles = useMemo(() => {
+        if (student?.ownedArmorIds && allArmor.length > 0) {
+            return allArmor.filter(armor => student.ownedArmorIds?.includes(armor.id) && armor.slot === 'Hairstyle');
+        }
+        return [];
+    }, [student?.ownedArmorIds, allArmor]);
+
     const ownedPets = useMemo(() => {
         if (student?.ownedArmorIds && allArmor.length > 0) {
             return allArmor.filter(armor => student.ownedArmorIds?.includes(armor.id) && armor.slot === 'Pet');
@@ -258,11 +264,13 @@ export default function ForgePage() {
     };
     
     const handleEquipItem = (item: ArmorPiece) => {
-        if (item.slot !== 'Pet') {
+        const isPet = item.slot === 'Pet';
+    
+        if (!isPet) {
             setSelectedStaticAvatarUrl(null);
         }
 
-        if (item.slot === 'Pet') {
+        if (isPet) {
             const newPetId = equipment.petId === item.id ? null : item.id;
             setEquipment(prev => ({ ...prev, petId: newPetId }));
             setActivePiece(newPetId === item.id ? item : null);
@@ -587,7 +595,7 @@ export default function ForgePage() {
                                             <TabsContent value="hair" className="p-1">
                                                 <ScrollArea className="h-[55vh] pr-2">
                                                     <div className="grid grid-cols-3 gap-2">
-                                                        {allArmor.filter(a => a.slot === 'Hairstyle').map(item => (
+                                                        {ownedHairstyles.map(item => (
                                                             <Card 
                                                                 key={item.id} 
                                                                 className={cn( "cursor-pointer hover:border-primary", equipment.hairstyleId === item.id && "border-2 border-primary" )}
@@ -684,7 +692,7 @@ export default function ForgePage() {
                                     student={student}
                                     allBodies={allBodies}
                                     equipment={equipment}
-                                    allHairstyles={allHairstyles}
+                                    allHairstyles={allArmor.filter(a=>a.slot === 'Hairstyle') as Hairstyle[]}
                                     allArmor={allArmor}
                                     equippedPet={equippedPet}
                                     onMouseDown={handlePetMouseDown}
@@ -778,4 +786,3 @@ export default function ForgePage() {
         </div>
     );
 }
-
