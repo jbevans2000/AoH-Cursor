@@ -8,7 +8,7 @@ import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, auth, app } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, doc, getDoc, updateDoc, getDocs, documentId, orderBy } from 'firebase/firestore';
 import type { Student } from '@/lib/data';
-import { type ArmorPiece, type Hairstyle, type BaseBody, type ArmorSlot } from '@/lib/forge';
+import { type ArmorPiece, type Hairstyle, type BaseBody, type ArmorSlot, type HairstyleColor } from '@/lib/forge';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Save, Loader2, Hammer, Layers, Eye, Camera, X, Shirt, ArrowRight, ChevronsRight, ChevronsLeft, ShirtIcon, UserCheck, ChevronDown, Wand2, Scaling, Orbit, Scissors, Edit, Trash2, Gem, Package } from 'lucide-react';
@@ -280,9 +280,6 @@ export default function ForgePage() {
                 [slotKey]: prev[slotKey as keyof typeof equipment] === item.id ? null : item.id
             }));
             setActivePiece(null);
-            // This logic is what the user was pointing out as a bug. Selecting an armor piece shouldn't clear the avatar.
-            // But selecting a body piece *should*.
-            // The logic seems to be to clear the static avatar ONLY if a body is selected.
             if (equipment.bodyId) setSelectedStaticAvatarUrl(null);
         }
     };
@@ -685,7 +682,7 @@ export default function ForgePage() {
                                     student={student}
                                     allBodies={allBodies}
                                     equipment={equipment}
-                                    allHairstyles={allArmor.filter(a=>a.slot === 'Hairstyle') as Hairstyle[]}
+                                    allHairstyles={allArmor.filter(a=>a.slot === 'Hairstyle') as ArmorPiece[]}
                                     allArmor={allArmor}
                                     equippedPet={equippedPet}
                                     onMouseDown={handlePetMouseDown}

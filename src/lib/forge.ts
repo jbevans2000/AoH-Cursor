@@ -11,17 +11,17 @@ export interface BaseBody {
 
 export type HairstyleColor = { 
     imageUrl: string;
-    thumbnailUrl?: string; // Now optional
-    name: string;
+    thumbnailUrl?: string;
 };
 
 export interface Hairstyle {
     id: string;
     styleName: string;
-    baseImageUrl: string; // The single image used for sizing
+    baseImageUrl: string;
     thumbnailUrl?: string; // Thumbnail for the main style selector
-    colors: HairstyleColor[]; // An array for all color variations
-    transforms: { // For 2D sizing
+    maleColorImages?: HairstyleColor[];
+    femaleColorImages?: HairstyleColor[];
+    transforms: {
         [bodyId: string]: {
             x: number;
             y: number;
@@ -43,10 +43,8 @@ export interface ArmorPiece {
     imageUrl: string; // This will be the display/icon image
     thumbnailUrl?: string; // Thumbnail for selection lists
     modularImageUrl: string; // This is the image for the character overlay (e.g., left glove) or fallback for chest
-    maleColorImages?: { imageUrl: string, thumbnailUrl?: string }[];
-    femaleColorImages?: { imageUrl: string, thumbnailUrl?: string }[];
-    modularImageUrlMale?: string; // For chest pieces, or comma-separated for hairstyles
-    modularImageUrlFemale?: string; // For chest pieces, or comma-separated for hairstyles
+    modularImageUrlMale?: string; 
+    modularImageUrlFemale?: string;
     modularImageUrl2?: string; // Optional second image for pairs (e.g., right glove)
     slot: ArmorSlot;
     classRequirement: ArmorClassRequirement;
@@ -71,4 +69,7 @@ export interface ArmorPiece {
     };
     isPublished: boolean;
     createdAt?: any;
+    // New fields for hairstyles
+    maleColorImages?: HairstyleColor[];
+    femaleColorImages?: HairstyleColor[];
 }
