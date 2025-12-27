@@ -109,13 +109,14 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
     const { toast } = useToast();
     const [formData, setFormData] = useState<Partial<ArmorPiece>>({});
     const [isSaving, setIsSaving] = useState(false);
-    const [isUploading, setIsUploading] = useState<'display' | 'modular' | 'modular2' | 'thumbnail' | 'modularMale' | 'modularFemale' | null>(null);
+    const [isUploading, setIsUploading] = useState<'display' | 'modular' | 'thumbnail' | 'modularMale' | 'modularFemale' | null>(null);
     
     useEffect(() => {
         if (isOpen) {
             const initialSlot = itemType === 'pet' ? 'Pet' : 'head';
             setFormData(armor || {
-                name: '', description: '', imageUrl: '', thumbnailUrl: '', modularImageUrl: '', modularImageUrlMale: '', modularImageUrlFemale: '', modularImageUrl2: '', slot: initialSlot,
+                name: '', description: '', imageUrl: '', thumbnailUrl: '', modularImageUrl: '', modularImageUrlMale: '', modularImageUrlFemale: '', 
+                slot: initialSlot,
                 classRequirement: 'Any', levelRequirement: 1, goldCost: 0, isPublished: false, setName: ''
             });
         }
@@ -130,7 +131,7 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
         handleInputChange('setName', finalValue);
     }
 
-    const handleFileUpload = async (file: File | null, type: 'display' | 'modular' | 'modular2' | 'thumbnail' | 'modularMale' | 'modularFemale') => {
+    const handleFileUpload = async (file: File | null, type: 'display' | 'modular' | 'thumbnail' | 'modularMale' | 'modularFemale') => {
         if (!file || !teacherUid) return;
         setIsUploading(type);
         try {
@@ -143,7 +144,6 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
             let fieldToUpdate: keyof ArmorPiece;
             if (type === 'display') fieldToUpdate = 'imageUrl';
             else if (type === 'modular') fieldToUpdate = 'modularImageUrl';
-            else if (type === 'modular2') fieldToUpdate = 'modularImageUrl2';
             else if (type === 'modularMale') fieldToUpdate = 'modularImageUrlMale';
             else if (type === 'modularFemale') fieldToUpdate = 'modularImageUrlFemale';
             else fieldToUpdate = 'thumbnailUrl';
@@ -202,7 +202,6 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
         }
     };
 
-    const showPairedUploader = formData.slot === 'hands' || formData.slot === 'feet';
     const needsGenderedUploader = formData.slot === 'chest' || formData.slot === 'legs';
 
     return (
@@ -264,23 +263,12 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                         </>
                      ) : (
                          <div className="p-4 border rounded-md space-y-2">
-                            <Label>Modular Overlay Image (Primary)</Label>
+                            <Label>Modular Overlay Image</Label>
                             <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'modular')} disabled={isUploading === 'modular'} />
                             {isUploading === 'modular' && <Loader2 className="animate-spin" />}
                             {formData.modularImageUrl && <NextImage src={formData.modularImageUrl} alt="Modular" width={80} height={80} className="rounded-md border" />}
                         </div>
                      )}
-                    
-                    {showPairedUploader && (
-                        <div className="p-4 border rounded-md space-y-2 animate-in fade-in-50">
-                            <Label>Modular Overlay Image (Secondary)</Label>
-                            <p className="text-xs text-muted-foreground">For paired items like gloves or boots.</p>
-                            <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'modular2')} disabled={isUploading === 'modular2'} />
-                            {isUploading === 'modular2' && <Loader2 className="animate-spin" />}
-                            {formData.modularImageUrl2 && <NextImage src={formData.modularImageUrl2} alt="Modular 2" width={80} height={80} className="rounded-md border" />}
-                        </div>
-                    )}
-
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
@@ -346,13 +334,13 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, teacherUid }: 
     teacherUid: string;
 }) => {
     const { toast } = useToast();
-    const [formData, setFormData] = useState<Partial<Hairstyle>>({ styleName: '', baseImageUrl: '', thumbnailUrl: '', colors: [], transforms: {}, isPublished: false });
+    const [formData, setFormData] = useState<Partial<Hairstyle>>({ styleName: '', baseImageUrl: '', thumbnailUrl: '', colors: [], isPublished: false });
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState<string | null>(null);
 
     useEffect(() => {
         if (isOpen) {
-            setFormData(hairstyle || { styleName: '', baseImageUrl: '', thumbnailUrl: '', colors: [], transforms: {}, isPublished: false });
+            setFormData(hairstyle || { styleName: '', baseImageUrl: '', thumbnailUrl: '', colors: [], isPublished: false });
         }
     }, [isOpen, hairstyle]);
 
@@ -1089,3 +1077,5 @@ export default function GlobalForgePage() {
         </>
     )
 }
+
+    
