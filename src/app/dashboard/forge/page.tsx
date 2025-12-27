@@ -131,14 +131,9 @@ export default function ForgePage() {
     
     const [selectedStaticAvatarUrl, setSelectedStaticAvatarUrl] = useState<string | null>(null);
 
-    // Sizer state
+    // Sizer state for Pet only
     const [activePiece, setActivePiece] = useState<ArmorPiece | Hairstyle | null>(null);
-    const [localHairstyleTransforms, setLocalHairstyleTransforms] = useState<Student['equippedHairstyleTransforms']>({});
-    const [localArmorTransforms, setLocalArmorTransforms] = useState<Student['armorTransforms']>({});
-    const [localArmorTransforms2, setLocalArmorTransforms2] = useState<Student['armorTransforms2']>({});
     const [localPetTransforms, setLocalPetTransforms] = useState<Student['petTransforms']>({});
-    
-    const [editingLayer, setEditingLayer] = useState<'primary' | 'secondary'>('primary');
     const [isDragging, setIsDragging] = useState(false);
     const [isPreviewMode, setIsPreviewMode] = useState(false);
     
@@ -188,10 +183,7 @@ export default function ForgePage() {
             if (doc.exists()) {
                 const studentData = { uid: doc.id, ...doc.data() } as Student;
                 setStudent(studentData);
-                // Initialize local transforms from student data
-                setLocalHairstyleTransforms(studentData.equippedHairstyleTransforms || {});
-                setLocalArmorTransforms(studentData.armorTransforms || {});
-                setLocalArmorTransforms2(studentData.armorTransforms2 || {});
+                // Initialize local transforms from student data - ONLY FOR PETS
                 setLocalPetTransforms(studentData.petTransforms || {});
 
                 // Set equipment based on saved data
@@ -269,7 +261,9 @@ export default function ForgePage() {
     
     const handleEquipItem = (item: ArmorPiece | Hairstyle) => {
         if ('slot' in item && item.slot === 'Pet') {
-            setEquipment(prev => ({ ...prev, petId: prev.petId === item.id ? null : item.id }));
+            const newPetId = equipment.petId === item.id ? null : item.id;
+            setEquipment(prev => ({ ...prev, petId: newPetId }));
+            setActivePiece(newPetId === item.id ? item : null);
         } else {
             setSelectedStaticAvatarUrl(null); 
             if ('slot' in item) { // ArmorPiece
@@ -281,47 +275,21 @@ export default function ForgePage() {
             } else { // Hairstyle
                 if (equipment.hairstyleId === item.id) {
                     setEquipment(prev => ({...prev, hairstyleId: null, hairstyleColor: null}));
-                    if (activePiece?.id === item.id) setActivePiece(null);
                 } else {
                     setEquipment(prev => ({...prev, hairstyleId: item.id, hairstyleColor: item.colors?.[0]?.imageUrl || null}));
                 }
             }
+             setActivePiece(null); // Deselect any active piece when equipping armor/hair
         }
     };
     
     const hairstyle = useMemo(() => allHairstyles.find(h => h.id === equipment.hairstyleId), [allHairstyles, equipment.hairstyleId]);
     const equippedPet = allArmor.find(p => p.id === equipment.petId);
 
-    const handleSliderChange = (type: 'x' | 'y' | 'scale' | 'rotation', value: number) => {
-        if (!activePiece) return;
+    const handlePetSliderChange = (type: 'x' | 'y' | 'scale' | 'rotation', value: number) => {
+        if (!activePiece || activePiece.id !== equippedPet?.id) return;
 
         const bodyId = equipment.bodyId || 'static';
-
-        const updateTransform = (prev: any) => {
-            const currentPieceTransforms = prev[activePiece.id] || {};
-            
-            const baseTransforms = 'slot' in activePiece 
-                ? (editingLayer === 'primary' ? activePiece.transforms : activePiece.transforms2)
-                : activePiece.transforms;
-                
-            const baseTransform = currentPieceTransforms[bodyId] || baseTransforms?.[bodyId] || {x:50, y:50, scale: ('slot' in activePiece ? 40 : 100), rotation: 0 };
-            
-            const newTransform = { ...baseTransform, [type]: value };
-
-            return {
-                ...prev,
-                [activePiece.id]: {
-                    ...currentPieceTransforms,
-                    [bodyId]: newTransform,
-                },
-            };
-        };
-
-        const updateHairTransform = (prev: any) => {
-            const baseTransform = prev[bodyId] || activePiece.transforms?.[bodyId] || {x:50, y:50, scale: 100, rotation: 0 };
-            const newTransform = { ...baseTransform, [type]: value };
-            return { ...prev, [bodyId]: newTransform };
-        };
 
         const updatePetTransform = (prev: any) => {
             const baseTransform = prev[bodyId] || (activePiece as ArmorPiece).transforms?.[bodyId] || {x:50, y:50, scale: 40, rotation: 0 };
@@ -329,36 +297,29 @@ export default function ForgePage() {
             return { ...prev, [bodyId]: newTransform };
         };
         
-        if (activePiece.id === equippedPet?.id) {
-            setLocalPetTransforms(updatePetTransform);
-        } else if ('slot' in activePiece) { // ArmorPiece
-             (editingLayer === 'primary' ? setLocalArmorTransforms : setLocalArmorTransforms2)(updateTransform);
-        } else { // Hairstyle
-            setLocalHairstyleTransforms(updateHairTransform);
-        }
+        setLocalPetTransforms(updatePetTransform);
     };
     
-    const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>, piece: ArmorPiece | Hairstyle, layer: 'primary' | 'secondary') => {
+    const handlePetMouseDown = (e: React.MouseEvent<HTMLDivElement>, piece: ArmorPiece) => {
         if (isPreviewMode) return;
         
         e.preventDefault();
         e.stopPropagation();
 
         setActivePiece(piece);
-        setEditingLayer(layer);
         setIsDragging(true);
     };
 
 
     const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-        if (!isDragging || !e.currentTarget || !activePiece || isPreviewMode) return;
+        if (!isDragging || !e.currentTarget || !activePiece || isPreviewMode || activePiece.id !== equippedPet?.id) return;
         e.preventDefault();
         const canvasRect = e.currentTarget.getBoundingClientRect();
         const newX = ((e.clientX - canvasRect.left) / canvasRect.width) * 100;
         const newY = ((e.clientY - canvasRect.top) / canvasRect.height) * 100;
         
-        handleSliderChange('x', newX);
-        handleSliderChange('y', newY);
+        handlePetSliderChange('x', newX);
+        handlePetSliderChange('y', newY);
     };
 
     const handleMouseUp = () => setIsDragging(false);
@@ -385,7 +346,7 @@ export default function ForgePage() {
         let nextIndex;
 
         if(currentIndex === -1) {
-            nextIndex = 0; // Start from the first one if none is selected
+            nextIndex = 0;
         } else if (direction === 'next') {
             nextIndex = (currentIndex + 1) % selectableBodies.length;
         } else {
@@ -410,15 +371,12 @@ export default function ForgePage() {
                     equippedBodyId: '',
                     equippedHairstyleId: '',
                     equippedHairstyleColor: '',
-                    equippedHairstyleTransforms: {},
                     equippedHeadId: '',
                     equippedShouldersId: '',
                     equippedChestId: '',
                     equippedHandsId: '',
                     equippedLegsId: '',
                     equippedFeetId: '',
-                    armorTransforms: {},
-                    armorTransforms2: {},
                     equippedPetId: equipment.petId || '',
                     petTransforms: localPetTransforms || {},
                 };
@@ -429,7 +387,6 @@ export default function ForgePage() {
                     equippedBodyId: equipment.bodyId,
                     equippedHairstyleId: equipment.hairstyleId,
                     equippedHairstyleColor: equipment.hairstyleColor,
-                    equippedHairstyleTransforms: localHairstyleTransforms,
                     backgroundUrl: equipment.backgroundUrl,
                     equippedHeadId: equipment.headId,
                     equippedShouldersId: equipment.shouldersId,
@@ -437,8 +394,6 @@ export default function ForgePage() {
                     equippedHandsId: equipment.handsId,
                     equippedLegsId: equipment.legsId,
                     equippedFeetId: equipment.feetId,
-                    armorTransforms: localArmorTransforms,
-                    armorTransforms2: localArmorTransforms2,
                     equippedPetId: equipment.petId,
                     petTransforms: localPetTransforms,
                 };
@@ -467,29 +422,14 @@ export default function ForgePage() {
         return slots;
     }, [ownedArmor]);
     
-    
-    const activeTransform = useMemo(() => {
-        const bodyId = equipment.bodyId || 'static'; // Use 'static' as key if no body is selected
+    const activePetTransform = useMemo(() => {
+        if (!activePiece || activePiece.id !== equippedPet?.id) return null;
+        const bodyId = equipment.bodyId || 'static';
+        return localPetTransforms?.[bodyId] || equippedPet?.transforms?.[bodyId] || { x: 50, y: 50, scale: 40, rotation: 0 };
+    }, [activePiece, equippedPet, equipment.bodyId, localPetTransforms]);
 
-        if (!activePiece) return null;
-
-        if (activePiece.id === equippedPet?.id) {
-            return localPetTransforms?.[bodyId] || equippedPet?.transforms?.[bodyId] || { x: 50, y: 50, scale: 40, rotation: 0 };
-        }
-        
-        if ('slot' in activePiece) { // Armor
-            const transforms = editingLayer === 'primary' ? localArmorTransforms : localArmorTransforms2;
-            const defaultTransforms = editingLayer === 'primary' ? activePiece.transforms : activePiece.transforms2;
-            return transforms?.[activePiece.id]?.[bodyId] || defaultTransforms?.[bodyId] || { x: 50, y: 50, scale: 40, rotation: 0 };
-        } else { // Hairstyle
-            if (!equipment.bodyId) return null; // Hairstyles can't be sized without a body
-            return localHairstyleTransforms?.[bodyId] || hairstyle?.transforms?.[bodyId] || { x: 50, y: 50, scale: 100, rotation: 0 };
-        }
-    }, [activePiece, equipment.bodyId, localArmorTransforms, localArmorTransforms2, localHairstyleTransforms, editingLayer, hairstyle, equippedPet, localPetTransforms]);
-    
     const handleStaticAvatarClick = (url: string) => {
         setSelectedStaticAvatarUrl(url);
-        // Unequip all items when a static avatar is chosen, EXCEPT pet and background
         setEquipment(prev => ({
             ...prev,
             bodyId: null,
@@ -730,13 +670,9 @@ export default function ForgePage() {
                                     allHairstyles={allHairstyles}
                                     allArmor={allArmor}
                                     equippedPet={equippedPet}
-                                    onMouseDown={handleMouseDown}
+                                    onMouseDown={handlePetMouseDown}
                                     activePieceId={activePiece?.id || null}
-                                    editingLayer={editingLayer}
                                     isPreviewMode={isPreviewMode}
-                                    localHairstyleTransforms={localHairstyleTransforms}
-                                    localArmorTransforms={localArmorTransforms}
-                                    localArmorTransforms2={localArmorTransforms2}
                                     localPetTransforms={localPetTransforms}
                                     selectedStaticAvatarUrl={selectedStaticAvatarUrl}
                                 />
@@ -764,43 +700,30 @@ export default function ForgePage() {
                                                 <ScrollArea className="flex-grow">
                                                     <CardContent className="space-y-4">
                                                         <div className="space-y-1">
-                                                          <p className="text-sm text-muted-foreground">Click a piece on the canvas to select it for editing.</p>
+                                                          <p className="text-sm text-muted-foreground">Click a pet on the canvas to select it for editing.</p>
                                                         </div>
-                                                        {activePiece ? (
-                                                            <div className="space-y-4">
-                                                                <p className="font-bold text-center">Editing: <span className="text-primary">{('styleName' in activePiece ? activePiece.styleName : activePiece.name)}</span></p>
-                                                                {('slot' in activePiece && activePiece.modularImageUrl2) && (
-                                                                    <div className="space-y-2 p-2 border rounded-md">
-                                                                        <Label className="flex items-center gap-2"><Layers/> Editing Layer</Label>
-                                                                        <div className="grid grid-cols-2 gap-2">
-                                                                            <Button variant={editingLayer === 'primary' ? 'default' : 'outline'} onClick={() => setEditingLayer('primary')} disabled={isPreviewMode}>Primary</Button>
-                                                                            <Button variant={editingLayer === 'secondary' ? 'default' : 'outline'} onClick={() => setEditingLayer('secondary')} disabled={isPreviewMode}>Secondary</Button>
-                                                                        </div>
-                                                                    </div>
-                                                                )}
-                                                                {activeTransform && (
-                                                                    <div className="space-y-4 animate-in fade-in-50">
-                                                                        <div className="space-y-2">
-                                                                            <Label htmlFor="x-pos">X Position: {activeTransform.x.toFixed(2)}%</Label>
-                                                                            <Slider id="x-pos" value={[activeTransform.x]} onValueChange={([val]) => handleSliderChange('x', val)} min={0} max={100} step={0.1} disabled={isPreviewMode}/>
-                                                                        </div>
-                                                                        <div className="space-y-2">
-                                                                            <Label htmlFor="y-pos">Y Position: {activeTransform.y.toFixed(2)}%</Label>
-                                                                            <Slider id="y-pos" value={[activeTransform.y]} onValueChange={([val]) => handleSliderChange('y', val)} min={0} max={100} step={0.1} disabled={isPreviewMode}/>
-                                                                        </div>
-                                                                        <div className="space-y-2">
-                                                                            <Label htmlFor="scale">Scale: {activeTransform.scale.toFixed(1)}%</Label>
-                                                                            <Slider id="scale" value={[activeTransform.scale]} onValueChange={([val]) => handleSliderChange('scale', val)} min={10} max={150} step={0.5} disabled={isPreviewMode}/>
-                                                                        </div>
-                                                                        <div className="space-y-2">
-                                                                            <Label htmlFor="rotation">Rotation: {activeTransform.rotation || 0}°</Label>
-                                                                            <Slider id="rotation" value={[activeTransform.rotation || 0]} onValueChange={([val]) => handleSliderChange('rotation', val)} min={-180} max={180} step={1} disabled={isPreviewMode} />
-                                                                        </div>
-                                                                    </div>
-                                                                )}
+                                                        {activePetTransform ? (
+                                                            <div className="space-y-4 animate-in fade-in-50">
+                                                                <p className="font-bold text-center">Editing: <span className="text-primary">{activePiece?.name}</span></p>
+                                                                <div className="space-y-2">
+                                                                    <Label htmlFor="x-pos">X Position: {activePetTransform.x.toFixed(2)}%</Label>
+                                                                    <Slider id="x-pos" value={[activePetTransform.x]} onValueChange={([val]) => handlePetSliderChange('x', val)} min={0} max={100} step={0.1} disabled={isPreviewMode}/>
+                                                                </div>
+                                                                <div className="space-y-2">
+                                                                    <Label htmlFor="y-pos">Y Position: {activePetTransform.y.toFixed(2)}%</Label>
+                                                                    <Slider id="y-pos" value={[activePetTransform.y]} onValueChange={([val]) => handlePetSliderChange('y', val)} min={0} max={100} step={0.1} disabled={isPreviewMode}/>
+                                                                </div>
+                                                                <div className="space-y-2">
+                                                                    <Label htmlFor="scale">Scale: {activePetTransform.scale.toFixed(1)}%</Label>
+                                                                    <Slider id="scale" value={[activePetTransform.scale]} onValueChange={([val]) => handlePetSliderChange('scale', val)} min={10} max={150} step={0.5} disabled={isPreviewMode}/>
+                                                                </div>
+                                                                <div className="space-y-2">
+                                                                    <Label htmlFor="rotation">Rotation: {activePetTransform.rotation || 0}°</Label>
+                                                                    <Slider id="rotation" value={[activePetTransform.rotation || 0]} onValueChange={([val]) => handlePetSliderChange('rotation', val)} min={-180} max={180} step={1} disabled={isPreviewMode} />
+                                                                </div>
                                                             </div>
                                                         ) : (
-                                                            <p className="text-sm text-muted-foreground text-center">Select an equipped piece to see its controls.</p>
+                                                            <p className="text-sm text-muted-foreground text-center">Select a pet to see its controls.</p>
                                                         )}
                                                     </CardContent>
                                                 </ScrollArea>

@@ -68,21 +68,13 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
     if (!student) return <Skeleton className="w-full h-full" />;
     
     const baseBody = allBodies.find(b => b.id === equipment.bodyId) || null;
-    const defaultBodyId = allBodies[0]?.id; // Fallback to the first body
 
     const hairstyle = allHairstyles.find(h => h.id === equipment.hairstyleId);
     const hairstyleColor = equipment.hairstyleColor || hairstyle?.colors[0]?.imageUrl;
-    
-    const hairstyleTransform = localHairstyleTransforms?.[baseBody?.id || ''] 
-        || hairstyle?.transforms?.[baseBody?.id || ''] 
-        || (defaultBodyId && hairstyle?.transforms?.[defaultBodyId])
-        || { x: 50, y: 50, scale: 100, rotation: 0 };
-    
+        
     const equippedArmorPieces = Object.values(equipment)
         .map(id => allArmor.find(a => a.id === id))
         .filter((p): p is ArmorPiece => !!p && p.slot !== 'Pet');
-
-    const handleHairMouseDown = onMouseDown && hairstyle ? (e: React.MouseEvent<HTMLDivElement>) => onMouseDown(e, hairstyle, 'primary') : undefined;
 
     // Determine the correct key for pet transforms. Use a special key for static avatars.
     const petTransformKey = baseBody ? baseBody.id : 'static';
@@ -113,43 +105,15 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
             
                         {baseBody && hairstyleColor && hairstyle && (
                             <div
-                                onMouseDown={handleHairMouseDown}
-                                className={cn(
-                                    "absolute",
-                                    isPreviewMode ? "cursor-default pointer-events-none" : "cursor-move pointer-events-auto",
-                                    activePieceId !== hairstyle.id && !isPreviewMode && "opacity-75"
-                                )}
-                                style={{
-                                    top: 0,
-                                    left: 0,
-                                    width: '100%',
-                                    height: '100%',
-                                    transform: `translateX(${hairstyleTransform.x}%) translateY(${hairstyleTransform.y}%) translate(-50%, -50%) scale(${hairstyleTransform.scale / 100}) rotate(${hairstyleTransform.rotation || 0}deg)`,
-                                    zIndex: isPreviewMode ? 10 : (activePieceId === hairstyle.id ? 20 : 10)
-                                }}
+                                className="absolute inset-0 flex items-center justify-center"
+                                style={{ zIndex: 10 }}
                             >
-                                <Image src={hairstyleColor} alt="Hairstyle" width={500} height={500} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 object-contain pointer-events-none" />
+                                <Image src={hairstyleColor} alt="Hairstyle" fill sizes="500px" className="object-contain pointer-events-none" />
                             </div>
                         )}
                         
                         {baseBody && equippedArmorPieces.map(piece => {
-                            const customTransform = localArmorTransforms?.[piece.id]?.[baseBody!.id];
-                            const defaultTransform = piece.transforms?.[baseBody!.id] 
-                                || (defaultBodyId && piece.transforms?.[defaultBodyId])
-                                || { x: 50, y: 50, scale: 40, rotation: 0 };
-                            const transform = customTransform || defaultTransform;
-                            
-                            const customTransform2 = localArmorTransforms2?.[piece.id]?.[baseBody!.id];
-                            const defaultTransform2 = piece.transforms2?.[baseBody!.id] 
-                                || (defaultBodyId && piece.transforms2?.[defaultBodyId]) 
-                                || { x: 50, y: 50, scale: 40, rotation: 0 };
-                            const transform2 = customTransform2 || defaultTransform2;
-
                             const zIndex = slotZIndex[piece.slot] || 1;
-                            const isActive = piece.id === activePieceId;
-
-                            const handleMouseDownPrimary = onMouseDown ? (e: React.MouseEvent<HTMLDivElement>) => onMouseDown(e, piece, 'primary') : undefined;
-                            const handleMouseDownSecondary = onMouseDown ? (e: React.MouseEvent<HTMLDivElement>) => onMouseDown(e, piece, 'secondary') : undefined;
                             
                             let primaryImageUrl = piece.modularImageUrl;
                             if (piece.slot === 'chest' || piece.slot === 'legs') {
@@ -159,41 +123,17 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                             return (
                                 <React.Fragment key={piece.id}>
                                     <div
-                                        onMouseDown={handleMouseDownPrimary}
-                                        className={cn(
-                                            "absolute",
-                                            isPreviewMode ? "cursor-default pointer-events-none" : "cursor-move pointer-events-auto",
-                                            !isActive && !isPreviewMode && "opacity-75"
-                                        )}
-                                        style={{
-                                            top: 0,
-                                            left: 0,
-                                            width: '100%',
-                                            height: '100%',
-                                            transform: `translateX(${transform.x}%) translateY(${transform.y}%) translate(-50%, -50%) scale(${transform.scale / 100}) rotate(${transform.rotation || 0}deg)`,
-                                            zIndex: isPreviewMode ? zIndex : (isActive && editingLayer === 'primary' ? 20 : zIndex),
-                                        }}
+                                        className="absolute inset-0 flex items-center justify-center"
+                                        style={{ zIndex: zIndex }}
                                     >
-                                        <Image src={primaryImageUrl} alt={piece.name} width={500} height={500} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 object-contain pointer-events-none" />
+                                        <Image src={primaryImageUrl} alt={piece.name} fill sizes="500px" className="object-contain pointer-events-none" />
                                     </div>
                                     {piece.modularImageUrl2 && (
                                         <div
-                                            onMouseDown={handleMouseDownSecondary}
-                                            className={cn(
-                                                "absolute",
-                                                isPreviewMode ? "cursor-default pointer-events-none" : "cursor-move pointer-events-auto",
-                                                !isActive && !isPreviewMode && "opacity-75"
-                                            )}
-                                            style={{
-                                                top: 0,
-                                                left: 0,
-                                                width: '100%',
-                                                height: '100%',
-                                                transform: `translateX(${transform2.x}%) translateY(${transform2.y}%) translate(-50%, -50%) scale(${transform2.scale / 100}) rotate(${transform2.rotation || 0}deg)`,
-                                                zIndex: isPreviewMode ? zIndex : (isActive && editingLayer === 'secondary' ? 20 : zIndex),
-                                            }}
+                                            className="absolute inset-0 flex items-center justify-center"
+                                            style={{ zIndex: zIndex }}
                                         >
-                                            <Image src={piece.modularImageUrl2} alt={`${'${piece.name}'} (secondary)`} width={500} height={500} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 object-contain pointer-events-none" />
+                                            <Image src={piece.modularImageUrl2} alt={`${'${piece.name}'} (secondary)`} fill sizes="500px" className="object-contain pointer-events-none" />
                                         </div>
                                     )}
                                 </React.Fragment>
@@ -203,9 +143,9 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                 )}
 
                 {/* Pet Overlay - Rendered on top of static OR custom avatar */}
-                {equippedPet && (
+                {equippedPet && onMouseDown && (
                     <div 
-                        onMouseDown={onMouseDown ? (e) => onMouseDown(e, equippedPet, 'primary') : undefined}
+                        onMouseDown={(e) => onMouseDown(e, equippedPet, 'primary')}
                         className={cn(
                             "absolute",
                             isPreviewMode ? "cursor-default pointer-events-none" : "cursor-move pointer-events-auto",

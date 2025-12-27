@@ -86,13 +86,6 @@ const adminTools = [
         path: '/admin/tools/global-forge',
         bgImage: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Classroom%20Tools%20Images%2Fenvato-labs-ai-a2624b42-7576-444f-8012-6188e7f1d441.jpg?alt=media&token=96357608-7264-4458-963d-b4b6006e8b7c'
     },
-    {
-        title: '2D Sizer',
-        description: 'Position and scale 2D assets like armor and hairstyles.',
-        icon: <Wrench className="h-10 w-10 text-primary" />,
-        path: '/admin/tools/2d-sizer',
-        bgImage: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Classroom%20Tools%20Images%2Fenvato-labs-ai-e358b5a0-a029-450f-90e6-799c424d1668.jpg?alt=media&token=9ac606d2-31f4-41d6-8480-e889a7414704'
-    },
 ];
 
 export default function ClassroomToolsPage() {
