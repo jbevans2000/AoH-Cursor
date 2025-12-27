@@ -1,12 +1,12 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, auth, app } from '@/lib/firebase';
-import { collection, onSnapshot, doc, getDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, doc, getDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, writeBatch, getDocs, where, arrayRemove } from 'firebase/firestore';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -807,9 +807,30 @@ export default function GlobalForgePage() {
     const handleDeleteHairstyle = async () => {
         if (!hairstyleToDelete || !user) return;
         setIsDeletingHairstyle(true);
+        const batch = writeBatch(db);
         try {
-            await deleteDoc(doc(db, 'hairstyles', hairstyleToDelete.id));
-            toast({ title: 'Hairstyle Deleted' });
+            // 1. Delete the main hairstyle document
+            const hairstyleRef = doc(db, 'hairstyles', hairstyleToDelete.id);
+            batch.delete(hairstyleRef);
+
+            // 2. Query all teachers and then their students
+            const teachersSnapshot = await getDocs(collection(db, 'teachers'));
+            for (const teacherDoc of teachersSnapshot.docs) {
+                const studentsRef = collection(teacherDoc.ref, 'students');
+                const q = query(studentsRef, where('equippedHairstyleId', '==', hairstyleToDelete.id));
+                const studentsSnapshot = await getDocs(q);
+
+                studentsSnapshot.forEach(studentDoc => {
+                    batch.update(studentDoc.ref, {
+                        equippedHairstyleId: null,
+                        equippedHairstyleColor: null,
+                    });
+                });
+            }
+            
+            await batch.commit();
+
+            toast({ title: 'Hairstyle Deleted', description: 'Hairstyle removed from all student inventories.' });
             setHairstyleToDelete(null);
         } catch (error: any) {
              toast({ variant: 'destructive', title: 'Delete Failed', description: error.message });
