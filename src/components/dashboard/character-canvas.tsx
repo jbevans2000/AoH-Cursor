@@ -2,7 +2,7 @@
 
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import Image from 'next/image';
 import type { Student } from '@/lib/data';
 import { type ArmorPiece, type Hairstyle, type ArmorSlot, type BaseBody } from '@/lib/forge';
@@ -168,7 +168,7 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                             zIndex: isPreviewMode ? slotZIndex.Pet : (activePieceId === equippedPet.id ? 20 : slotZIndex.Pet),
                         }}
                     >
-                         <Image src={equippedPet.modularImageUrl} alt={equippedPet.name} fill sizes="100px" className="object-contain pointer-events-none"/>
+                         <Image src={equippedPet.modularImageUrl} alt={equippedPet.name} layout="fill" className="object-contain pointer-events-none"/>
                     </div>
                 )}
             </div>
@@ -178,4 +178,5 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
 CharacterCanvas.displayName = 'CharacterCanvas';
 
 export default CharacterCanvas;
+
 
