@@ -2,9 +2,10 @@
 
 'use server';
 
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, writeBatch, query, where, arrayRemove } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { ArmorPiece } from '@/lib/forge';
+import type { Student } from '@/lib/data';
 
 type CreateArmorPieceInput = Omit<ArmorPiece, 'id' | 'createdAt'>;
 type UpdateArmorPieceInput = Partial<ArmorPiece> & { id: string };
@@ -22,11 +23,15 @@ export async function addArmorPiece(armorData: CreateArmorPieceInput): Promise<A
     return { success: false, error: 'Missing required armor data.' };
   }
   
-  if (slot === 'chest' && (!armorData.modularImageUrlMale || !armorData.modularImageUrlFemale)) {
-    return { success: false, error: 'Chest pieces require both male and female modular images.' };
-  } else if (slot !== 'chest' && !armorData.modularImageUrl) {
+  if (slot === 'chest' || slot === 'legs') {
+      if (!armorData.modularImageUrlMale || !armorData.modularImageUrlFemale) {
+          return { success: false, error: 'Chest and Leg pieces require both male and female modular images.' };
+      }
+      armorData.modularImageUrl = armorData.modularImageUrlMale; // Use male as primary for backend validation
+  } else if (slot !== 'Pet' && !armorData.modularImageUrl) {
       return { success: false, error: 'A primary modular image is required for this slot.' };
   }
+
 
   try {
     const armorRef = collection(db, 'armorPieces');
@@ -68,11 +73,48 @@ export async function deleteArmorPiece(armorId: string): Promise<ActionResponse>
     if (!armorId) {
         return { success: false, error: 'Armor piece ID is required.' };
     }
+    
+    const batch = writeBatch(db);
+
     try {
-        await deleteDoc(doc(db, 'armorPieces', armorId));
-        return { success: true, message: 'Armor piece deleted.' };
+        // 1. Delete the main armor piece document
+        const armorRef = doc(db, 'armorPieces', armorId);
+        batch.delete(armorRef);
+
+        // 2. Find and update all students who own this armor
+        const teachersSnapshot = await getDocs(collection(db, 'teachers'));
+
+        for (const teacherDoc of teachersSnapshot.docs) {
+            const studentsRef = collection(teacherDoc.ref, 'students');
+            const q = query(studentsRef, where('ownedArmorIds', 'array-contains', armorId));
+            const studentsSnapshot = await getDocs(q);
+            
+            studentsSnapshot.forEach(studentDoc => {
+                const studentRef = studentDoc.ref;
+                const studentData = studentDoc.data() as Student;
+                const updates: { [key: string]: any } = {
+                    ownedArmorIds: arrayRemove(armorId)
+                };
+
+                // Check and unequip from every possible slot
+                if (studentData.equippedHeadId === armorId) updates.equippedHeadId = null;
+                if (studentData.equippedShouldersId === armorId) updates.equippedShouldersId = null;
+                if (studentData.equippedChestId === armorId) updates.equippedChestId = null;
+                if (studentData.equippedHandsId === armorId) updates.equippedHandsId = null;
+                if (studentData.equippedLegsId === armorId) updates.equippedLegsId = null;
+                if (studentData.equippedFeetId === armorId) updates.equippedFeetId = null;
+                if (studentData.equippedPetId === armorId) updates.equippedPetId = null;
+
+                batch.update(studentRef, updates);
+            });
+        }
+        
+        // 3. Commit all deletions and updates
+        await batch.commit();
+
+        return { success: true, message: 'Armor piece deleted and removed from all student inventories.' };
     } catch (error: any) {
-        console.error("Error deleting armor piece:", error);
-        return { success: false, error: 'Failed to delete armor piece.' };
+        console.error("Error deleting armor piece and updating students:", error);
+        return { success: false, error: 'Failed to delete armor piece. ' + error.message };
     }
 }
