@@ -75,7 +75,7 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
       hairstyleId: student.equippedHairstyleId,
       hairstyleColor: student.equippedHairstyleColor,
       backgroundUrl: student.backgroundUrl,
-      headId: student.equippedHeadId,
+      HelmetId: student.equippedHeadId,
       shouldersId: student.equippedShouldersId,
       chestId: student.equippedChestId,
       handsId: student.equippedHandsId,
@@ -128,9 +128,6 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
                         allArmor={allArmor}
                         equippedPet={equippedPet}
                         isPreviewMode={true} // This is a read-only view
-                        localHairstyleTransforms={student.equippedHairstyleTransforms}
-                        localArmorTransforms={student.armorTransforms}
-                        localArmorTransforms2={student.armorTransforms2}
                         localPetTransforms={student.petTransforms}
                     />
                 </Suspense>

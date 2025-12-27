@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useMemo } from 'react';
@@ -10,6 +9,12 @@ import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import dynamic from 'next/dynamic';
 
+const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
+    ssr: false,
+    loading: () => <CharacterViewerFallback />,
+});
+
+
 const slotZIndex: Record<ArmorSlot, number> = {
     legs: 1,
     feet: 2,
@@ -18,7 +23,7 @@ const slotZIndex: Record<ArmorSlot, number> = {
     Hairstyle: 5,
     Helmet: 6,
     hands: 7,
-    Pet: 12,
+    Pet: 12, // This value is for when editing, not for display order
 };
 
 interface CharacterCanvasProps {
@@ -151,9 +156,9 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                 )}
 
                 {/* Pet Overlay - Rendered on top of static OR custom avatar */}
-                {equippedPet && onMouseDown && (
+                {equippedPet && (
                     <div 
-                        onMouseDown={(e) => onMouseDown(e, equippedPet, 'primary')}
+                        onMouseDown={onMouseDown ? (e) => onMouseDown(e, equippedPet, 'primary') : undefined}
                         className={cn(
                             "absolute",
                             isPreviewMode ? "cursor-default pointer-events-none" : "cursor-move pointer-events-auto",
@@ -165,7 +170,7 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                             width: '100%',
                             height: '100%',
                             transform: `translateX(${petTransform.x}%) translateY(${petTransform.y}%) translate(-50%, -50%) scale(${petTransform.scale / 100}) rotate(${petTransform.rotation || 0}deg)`,
-                            zIndex: isPreviewMode ? slotZIndex.Pet : (activePieceId === equippedPet.id ? 20 : slotZIndex.Pet),
+                            zIndex: 20, // Ensure pet is always on top for display
                         }}
                     >
                          <Image src={equippedPet.modularImageUrl} alt={equippedPet.name} layout="fill" className="object-contain pointer-events-none"/>
@@ -177,6 +182,12 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
 });
 CharacterCanvas.displayName = 'CharacterCanvas';
 
+function CharacterViewerFallback() {
+    return (
+        <div className="w-full h-full flex items-center justify-center bg-gray-200">
+            <Skeleton className="w-full h-full" />
+        </div>
+    );
+}
+
 export default CharacterCanvas;
-
-
