@@ -170,9 +170,9 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
     useEffect(() => {
         if (isOpen) {
             const initialSlot = itemType === 'pet' ? 'Pet' : 'Helmet';
-            const defaultData = {
+            const defaultData: Partial<ArmorPiece> = {
                 name: '', description: '', imageUrl: '', thumbnailUrl: '',
-                modularImageUrlMale: '', modularImageUrlFemale: '',
+                modularImageUrl: '', modularImageUrlMale: '', modularImageUrlFemale: '',
                 slot: initialSlot as ArmorSlot,
                 classRequirement: 'Any' as ArmorClassRequirement,
                 levelRequirement: 1, goldCost: 0, isPublished: false, setName: ''
@@ -426,6 +426,121 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
     )
 }
 
+const BaseBodyEditorDialog = ({ isOpen, onOpenChange, body, onSave }: {
+    isOpen: boolean;
+    onOpenChange: (isOpen: boolean) => void;
+    body: Partial<BaseBody> | null;
+    onSave: () => void;
+}) => {
+    const { toast } = useToast();
+    const [formData, setFormData] = useState<Partial<BaseBody>>({});
+    const [isSaving, setIsSaving] = useState(false);
+    const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (isOpen) {
+            setFormData(body || { name: '', imageUrl: '', thumbnailUrl: '', order: 0, gender: 'male' });
+        }
+    }, [isOpen, body]);
+
+    const handleInputChange = (field: keyof BaseBody, value: any) => {
+        setFormData(prev => ({...prev, [field]: value}));
+    };
+
+    const handleFileUpload = async (file: File | null, type: 'imageUrl' | 'thumbnailUrl') => {
+        if (!file) return;
+        setUploadingSlot(type);
+        try {
+            const storage = getStorage(app);
+            const imageId = uuidv4();
+            const storageRef = ref(storage, `base-bodies/${imageId}`);
+            await uploadBytes(storageRef, file);
+            const downloadUrl = await getDownloadURL(storageRef);
+            
+            handleInputChange(type, downloadUrl);
+            toast({ title: `Image for ${type} uploaded.` });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Upload Failed' });
+        } finally {
+            setUploadingSlot(null);
+        }
+    };
+
+    const handleSave = async () => {
+        if (!formData.name || !formData.imageUrl || !formData.thumbnailUrl) {
+            toast({ variant: 'destructive', title: 'Missing Fields', description: 'Name, Image, and Thumbnail are required.'});
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const collectionRef = collection(db, 'baseBodies');
+            if (formData.id) {
+                const docRef = doc(collectionRef, formData.id);
+                await updateDoc(docRef, formData);
+            } else {
+                await addDoc(collectionRef, formData);
+            }
+            toast({ title: `Base Body ${formData.id ? 'Updated' : 'Created'}`});
+            onSave();
+            onOpenChange(false);
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Save Failed' });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{body ? 'Edit' : 'Create'} Base Body</DialogTitle>
+                </DialogHeader>
+                 <div className="grid gap-4 py-4">
+                     <div className="space-y-2">
+                        <Label htmlFor="body-name">Name</Label>
+                        <Input id="body-name" value={formData.name || ''} onChange={e => handleInputChange('name', e.target.value)} />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="body-order">Order</Label>
+                        <Input id="body-order" type="number" value={formData.order || 0} onChange={e => handleInputChange('order', Number(e.target.value))} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="body-gender">Gender</Label>
+                        <Select value={formData.gender || 'male'} onValueChange={(v) => handleInputChange('gender', v as 'male' | 'female')}>
+                             <SelectTrigger><SelectValue /></SelectTrigger>
+                             <SelectContent>
+                                <SelectItem value="male">Male</SelectItem>
+                                <SelectItem value="female">Female</SelectItem>
+                             </SelectContent>
+                        </Select>
+                    </div>
+                     <div className="p-4 border rounded-md space-y-2">
+                        <Label>Full Image</Label>
+                        <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'imageUrl')} disabled={uploadingSlot === 'imageUrl'} />
+                        {uploadingSlot === 'imageUrl' && <Loader2 className="animate-spin" />}
+                        {formData.imageUrl && <NextImage src={formData.imageUrl} alt="Body" width={80} height={80} className="rounded-md border object-contain" />}
+                    </div>
+                    <div className="p-4 border rounded-md space-y-2">
+                        <Label>Thumbnail Image</Label>
+                        <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'thumbnailUrl')} disabled={uploadingSlot === 'thumbnailUrl'} />
+                        {uploadingSlot === 'thumbnailUrl' && <Loader2 className="animate-spin" />}
+                        {formData.thumbnailUrl && <NextImage src={formData.thumbnailUrl} alt="Thumbnail" width={80} height={80} className="rounded-md border object-contain" />}
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={handleSave} disabled={isSaving}>
+                        {isSaving ? <Loader2 className="mr-2 animate-spin" /> : <Save className="mr-2" />}
+                        Save
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
+
 // --- MAIN PAGE COMPONENT ---
 
 export default function GlobalForgePage() {
@@ -526,10 +641,10 @@ export default function GlobalForgePage() {
     
     // --- Armor/Pet Functions ---
     const handleNewArmor = (itemType: 'armor' | 'pet' | 'hairstyle' = 'armor') => { 
-        setEditingArmor(null); 
         if (itemType === 'hairstyle') {
             setEditingArmor({ slot: 'Hairstyle' });
         } else {
+            setEditingArmor(null);
             setItemTypeToEdit(itemType);
         }
         setIsArmorEditorOpen(true); 
@@ -873,3 +988,5 @@ export default function GlobalForgePage() {
         </>
     )
 }
+
+    
