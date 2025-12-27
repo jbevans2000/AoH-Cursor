@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, auth, app } from '@/lib/firebase';
-import { collection, onSnapshot, doc, getDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, doc, getDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy } from 'firestore';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -48,6 +48,18 @@ async function createNewSet(teacherUid: string, setName: string) {
         return { success: false, error: error.message };
     }
 }
+
+async function deleteSet(teacherUid: string, setId: string) {
+    if (!setId) return { success: false, error: 'Set ID cannot be empty.' };
+    try {
+        const setRef = doc(db, 'teachers', teacherUid, 'armorSets', setId);
+        await deleteDoc(setRef);
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
 
 // --- DIALOGS ---
 
@@ -95,6 +107,50 @@ const SetCreatorDialog = ({ isOpen, onOpenChange, teacherUid, onSetCreated }: {
             </DialogContent>
         </Dialog>
     )
+}
+
+const ManageSetsDialog = ({ isOpen, onOpenChange, armorSets, teacherUid }: {
+    isOpen: boolean;
+    onOpenChange: (isOpen: boolean) => void;
+    armorSets: {id: string, name: string}[];
+    teacherUid: string;
+}) => {
+    const { toast } = useToast();
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+
+    const handleDeleteSet = async (setId: string) => {
+        setDeletingId(setId);
+        const result = await deleteSet(teacherUid, setId);
+        if (result.success) {
+            toast({ title: 'Set Deleted' });
+        } else {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        }
+        setDeletingId(null);
+    }
+    
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Manage Armor Sets</DialogTitle>
+                    <DialogDescription>Delete sets you no longer need. This will not affect armor pieces already assigned to this set name.</DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="max-h-96">
+                    <div className="py-4 space-y-2">
+                        {armorSets.length > 0 ? armorSets.map(set => (
+                            <div key={set.id} className="flex items-center justify-between p-2 border rounded-md">
+                                <span className="font-semibold">{set.name}</span>
+                                 <Button variant="ghost" size="icon" onClick={() => handleDeleteSet(set.id)} disabled={deletingId === set.id}>
+                                    {deletingId === set.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 text-destructive" />}
+                                </Button>
+                            </div>
+                        )) : <p className="text-muted-foreground text-center">No sets created yet.</p>}
+                    </div>
+                </ScrollArea>
+            </DialogContent>
+        </Dialog>
+    );
 }
 
 const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, existingSetNames, itemType = 'armor' }: {
@@ -173,13 +229,10 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                  toast({ variant: 'destructive', title: 'Missing Fields', description: 'Chest and Leg armor require both a male and female modular image.' });
                  return;
             }
-            // For gendered slots, use the male image as the primary `modularImageUrl` to pass validation in the backend function.
             dataToSave.modularImageUrl = dataToSave.modularImageUrlMale;
-        } else {
-            if (!dataToSave.modularImageUrl) {
-                 toast({ variant: 'destructive', title: 'Missing Fields', description: 'A primary modular overlay image is required for this armor slot.' });
-                 return;
-            }
+        } else if (dataToSave.slot !== 'Pet' && !dataToSave.modularImageUrl) {
+             toast({ variant: 'destructive', title: 'Missing Fields', description: 'A primary modular overlay image is required for this armor slot.' });
+             return;
         }
         
         setIsSaving(true);
@@ -261,14 +314,14 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                                 {formData.modularImageUrlFemale && <NextImage src={formData.modularImageUrlFemale} alt="Modular Female" width={80} height={80} className="rounded-md border" />}
                             </div>
                         </>
-                     ) : (
+                     ) : itemType !== 'pet' ? (
                          <div className="p-4 border rounded-md space-y-2">
                             <Label>Modular Overlay Image</Label>
                             <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null, 'modular')} disabled={isUploading === 'modular'} />
                             {isUploading === 'modular' && <Loader2 className="animate-spin" />}
                             {formData.modularImageUrl && <NextImage src={formData.modularImageUrl} alt="Modular" width={80} height={80} className="rounded-md border" />}
                         </div>
-                     )}
+                     ) : null}
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
@@ -634,8 +687,9 @@ export default function GlobalForgePage() {
     const [isDeletingArmor, setIsDeletingArmor] = useState(false);
     const [itemTypeToEdit, setItemTypeToEdit] = useState<'armor' | 'pet'>('armor');
     
-    // Set Creator Dialog
+    // Set Creator/Manager Dialogs
     const [isSetCreatorOpen, setIsSetCreatorOpen] = useState(false);
+    const [isSetManagerOpen, setIsSetManagerOpen] = useState(false);
 
     // Hairstyle Dialog state
     const [isHairstyleEditorOpen, setIsHairstyleEditorOpen] = useState(false);
@@ -798,6 +852,12 @@ export default function GlobalForgePage() {
                 teacherUid={user.uid}
                 onSetCreated={() => { /* Listener will update */}}
             />}
+            {user && <ManageSetsDialog 
+                isOpen={isSetManagerOpen}
+                onOpenChange={setIsSetManagerOpen}
+                armorSets={armorSets}
+                teacherUid={user.uid}
+            />}
              {user && <HairstyleEditorDialog 
                 isOpen={isHairstyleEditorOpen}
                 onOpenChange={setIsHairstyleEditorOpen}
@@ -813,7 +873,7 @@ export default function GlobalForgePage() {
             <AlertDialog open={!!armorToDelete} onOpenChange={() => setArmorToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Delete {armorToDelete?.name}?</AlertDialogTitle></AlertDialogHeader>
-                    <AlertDialogDescription>This will permanently remove this item. This cannot be undone.</AlertDialogDescription>
+                    <AlertDialogDescription>This will permanently remove this item from the database and all student inventories. This cannot be undone.</AlertDialogDescription>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDeleteArmor} disabled={isDeletingArmor} className="bg-destructive hover:bg-destructive/90">
@@ -952,9 +1012,9 @@ export default function GlobalForgePage() {
                                             <CardTitle className="flex items-center gap-2"><Diamond className="text-primary"/> Armor Management</CardTitle>
                                             <CardDescription>Manage all armor pieces available in the game.</CardDescription>
                                         </div>
-                                         <div className="flex gap-2 items-center pt-4">
+                                         <div className="flex flex-wrap gap-2 items-center pt-4">
                                             <Select value={filterSet} onValueChange={setFilterSet}>
-                                                <SelectTrigger className="w-[180px]">
+                                                <SelectTrigger className="w-full md:w-[180px]">
                                                     <SelectValue placeholder="Filter by set..." />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -965,7 +1025,10 @@ export default function GlobalForgePage() {
                                                     ))}
                                                 </SelectContent>
                                             </Select>
-                                            <Button onClick={() => setIsSetCreatorOpen(true)} variant="secondary" size="sm"><PlusCircle className="mr-2 h-4 w-4" /> New Set</Button>
+                                            <div className="flex-grow flex gap-2">
+                                                <Button onClick={() => setIsSetCreatorOpen(true)} variant="secondary" size="sm"><PlusCircle className="mr-2 h-4 w-4" /> New Set</Button>
+                                                <Button onClick={() => setIsSetManagerOpen(true)} variant="outline" size="sm">Manage Sets</Button>
+                                            </div>
                                             <Button onClick={() => handleNewArmor('armor')} size="sm"><PlusCircle className="mr-2 h-4 w-4" /> New Armor</Button>
                                         </div>
                                     </CardHeader>
@@ -1078,4 +1141,3 @@ export default function GlobalForgePage() {
     )
 }
 
-    
