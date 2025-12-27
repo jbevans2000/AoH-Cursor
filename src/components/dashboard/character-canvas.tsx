@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React from 'react';
@@ -7,15 +8,17 @@ import type { Student } from '@/lib/data';
 import { type ArmorPiece, type Hairstyle, type ArmorSlot, type BaseBody } from '@/lib/forge';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import dynamic from 'next/dynamic';
 
 const slotZIndex: Record<ArmorSlot, number> = {
     legs: 1,
     feet: 2,
     chest: 3,
     shoulders: 4,
-    head: 5,
-    hands: 5,
-    Pet: 12, // Pets should be on top
+    Hairstyle: 5,
+    Helmet: 6,
+    hands: 7,
+    Pet: 12,
 };
 
 interface CharacterCanvasProps {
@@ -26,7 +29,7 @@ interface CharacterCanvasProps {
         hairstyleId: string | null;
         hairstyleColor: string | null;
         backgroundUrl: string | null;
-        headId: string | null;
+        HelmetId: string | null;
         shouldersId: string | null;
         chestId: string | null;
         handsId: string | null;
@@ -38,13 +41,10 @@ interface CharacterCanvasProps {
     allArmor: ArmorPiece[];
     equippedPet?: ArmorPiece | null;
     selectedStaticAvatarUrl?: string | null;
-    onMouseDown?: (e: React.MouseEvent<HTMLDivElement>, piece: ArmorPiece | Hairstyle, layer: 'primary' | 'secondary') => void;
+    onMouseDown?: (e: React.MouseEvent<HTMLDivElement>, piece: ArmorPiece, layer: 'primary' | 'secondary') => void;
     activePieceId?: string | null;
     editingLayer?: 'primary' | 'secondary';
     isPreviewMode?: boolean;
-    localHairstyleTransforms?: Student['equippedHairstyleTransforms'];
-    localArmorTransforms?: Student['armorTransforms'];
-    localArmorTransforms2?: Student['armorTransforms2'];
     localPetTransforms?: Student['petTransforms'];
 }
 
@@ -58,23 +58,30 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
     selectedStaticAvatarUrl,
     onMouseDown,
     activePieceId,
-    editingLayer,
     isPreviewMode,
-    localHairstyleTransforms,
-    localArmorTransforms,
-    localArmorTransforms2,
     localPetTransforms,
 }, ref) => {
     if (!student) return <Skeleton className="w-full h-full" />;
     
     const baseBody = allBodies.find(b => b.id === equipment.bodyId) || null;
 
-    const hairstyle = allHairstyles.find(h => h.id === equipment.hairstyleId);
-    const hairstyleColor = equipment.hairstyleColor || hairstyle?.colors[0]?.imageUrl;
-        
-    const equippedArmorPieces = Object.values(equipment)
-        .map(id => allArmor.find(a => a.id === id))
-        .filter((p): p is ArmorPiece => !!p && p.slot !== 'Pet');
+    const equippedArmorPieces = Object.entries(equipment)
+        .filter(([key, value]) => key.endsWith('Id') && value && key !== 'bodyId' && key !== 'hairstyleId' && key !== 'petId')
+        .map(([_, id]) => allArmor.find(a => a.id === id))
+        .filter((p): p is ArmorPiece => !!p);
+    
+    // Separate hairstyle for special rendering
+    const hairstyle = allArmor.find(a => a.id === equipment.hairstyleId && a.slot === 'Hairstyle');
+
+    // Determine which color to show for the hairstyle
+    const hairstyleColorUrl = useMemo(() => {
+        if (!hairstyle) return null;
+        const colorString = baseBody?.gender === 'female' ? hairstyle.modularImageUrlFemale : hairstyle.modularImageUrlMale;
+        const colors = colorString?.split(',') || [];
+        const selectedColorIndex = student.equippedHairstyleColorIndex ?? 0;
+        return colors[selectedColorIndex] || colors[0] || null;
+    }, [hairstyle, baseBody?.gender, student.equippedHairstyleColorIndex]);
+
 
     // Determine the correct key for pet transforms. Use a special key for static avatars.
     const petTransformKey = baseBody ? baseBody.id : 'static';
@@ -103,20 +110,21 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
                         {/* Custom Character Components */}
                         {baseBody && <Image src={baseBody.imageUrl} alt="Base Body" fill sizes="500px" className="object-contain" priority />}
             
-                        {baseBody && hairstyleColor && hairstyle && (
+                        {baseBody && hairstyleColorUrl && (
                             <div
                                 className="absolute inset-0 flex items-center justify-center"
-                                style={{ zIndex: 10 }}
+                                style={{ zIndex: slotZIndex.Hairstyle }}
                             >
-                                <Image src={hairstyleColor} alt="Hairstyle" fill sizes="500px" className="object-contain pointer-events-none" />
+                                <Image src={hairstyleColorUrl} alt="Hairstyle" fill sizes="500px" className="object-contain pointer-events-none" />
                             </div>
                         )}
                         
                         {baseBody && equippedArmorPieces.map(piece => {
+                            if (piece.slot === 'Hairstyle') return null; // Rendered separately
                             const zIndex = slotZIndex[piece.slot] || 1;
                             
                             let primaryImageUrl = piece.modularImageUrl;
-                            if (piece.slot === 'chest' || piece.slot === 'legs' || piece.slot === 'hands' || piece.slot === 'feet') {
+                             if (['Helmet', 'chest', 'legs', 'hands', 'feet'].includes(piece.slot)) {
                                 primaryImageUrl = baseBody?.gender === 'female' ? piece.modularImageUrlFemale || piece.modularImageUrlMale || '' : piece.modularImageUrlMale || piece.modularImageUrlFemale || '';
                             }
 
@@ -170,3 +178,4 @@ const CharacterCanvas = React.forwardRef<HTMLDivElement, CharacterCanvasProps>((
 CharacterCanvas.displayName = 'CharacterCanvas';
 
 export default CharacterCanvas;
+

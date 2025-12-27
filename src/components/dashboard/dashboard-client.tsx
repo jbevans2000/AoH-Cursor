@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -217,13 +218,8 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
       }
   }
 
-  const handleOpenPowerDialog = (powerName: string) => {
-      const allPowers = Object.values(outOfCombatPowers).flat();
-      const power = allPowers.find(p => p.name === powerName);
-      if (power) {
-        setPowerToCast(power);
+  const handleOpenPowerDialog = () => {
         setIsPowerDialogOpen(true);
-      }
   };
   
 
@@ -411,9 +407,9 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
           </TooltipProvider>
 
           {/* Out of Combat Powers Section */}
-          {(student.class === 'Healer' || student.class === 'Guardian') && !isTeacherPreview && (
+          {(student.class === 'Healer' || student.class === 'Guardian' || student.class === 'Mage') && !isTeacherPreview && (
             <div className="pt-6">
-                 <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={() => setIsPowerDialogOpen(true)}>
+                 <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
                     <Flame className="mr-4 h-8 w-8" />
                     Cast Powers
                 </Button>

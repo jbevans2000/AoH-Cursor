@@ -1,4 +1,5 @@
 
+
 export interface BaseBody {
     id: string;
     name: string;
@@ -32,7 +33,7 @@ export interface Hairstyle {
     createdAt?: any;
 }
 
-export type ArmorSlot = 'head' | 'shoulders' | 'chest' | 'hands' | 'legs' | 'feet' | 'Pet';
+export type ArmorSlot = 'Helmet' | 'shoulders' | 'chest' | 'hands' | 'legs' | 'feet' | 'Pet' | 'Hairstyle';
 export type ArmorClassRequirement = 'Any' | 'Guardian' | 'Healer' | 'Mage';
 
 export interface ArmorPiece {
@@ -42,8 +43,8 @@ export interface ArmorPiece {
     imageUrl: string; // This will be the display/icon image
     thumbnailUrl?: string; // Thumbnail for selection lists
     modularImageUrl: string; // This is the image for the character overlay (e.g., left glove) or fallback for chest
-    modularImageUrlMale?: string; // For chest pieces
-    modularImageUrlFemale?: string; // For chest pieces
+    modularImageUrlMale?: string; // For chest pieces, or comma-separated for hairstyles
+    modularImageUrlFemale?: string; // For chest pieces, or comma-separated for hairstyles
     modularImageUrl2?: string; // Optional second image for pairs (e.g., right glove)
     slot: ArmorSlot;
     classRequirement: ArmorClassRequirement;
