@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
@@ -119,7 +120,7 @@ export default function ForgePage() {
     const [equipment, setEquipment] = useState({
         bodyId: null as string | null,
         hairstyleId: null as string | null,
-        hairstyleColor: null as string | null,
+        hairstyleColorIndex: null as number | null,
         backgroundUrl: null as string | null,
         HelmetId: null as string | null,
         shouldersId: null as string | null,
@@ -184,14 +185,12 @@ export default function ForgePage() {
             if (doc.exists()) {
                 const studentData = { uid: doc.id, ...doc.data() } as Student;
                 setStudent(studentData);
-                // Initialize local transforms from student data - ONLY FOR PETS
                 setLocalPetTransforms(studentData.petTransforms || {});
 
-                // Set equipment based on saved data
                 setEquipment({
                     bodyId: studentData.equippedBodyId || null,
                     hairstyleId: studentData.equippedHairstyleId || null,
-                    hairstyleColor: studentData.equippedHairstyleColor || null,
+                    hairstyleColorIndex: studentData.equippedHairstyleColorIndex ?? null,
                     backgroundUrl: studentData.backgroundUrl || null,
                     HelmetId: studentData.equippedHeadId || null,
                     shouldersId: studentData.equippedShouldersId || null,
@@ -202,7 +201,6 @@ export default function ForgePage() {
                     petId: studentData.equippedPetId || null,
                 });
                 
-                // Determine if the last saved avatar was static or custom
                 if (studentData.avatarUrl && !studentData.useCustomAvatar) {
                     setSelectedStaticAvatarUrl(studentData.avatarUrl);
                 } else {
@@ -264,33 +262,26 @@ export default function ForgePage() {
     };
     
     const handleEquipItem = (item: ArmorPiece) => {
-        const isPet = item.slot === 'Pet';
-    
-        if (!isPet) {
-            setSelectedStaticAvatarUrl(null);
-        }
-
-        if (isPet) {
+        if (item.slot === 'Pet') {
             const newPetId = equipment.petId === item.id ? null : item.id;
             setEquipment(prev => ({ ...prev, petId: newPetId }));
             setActivePiece(newPetId === item.id ? item : null);
         } else if (item.slot === 'Hairstyle') {
              if (equipment.hairstyleId === item.id) {
-                setEquipment(prev => ({...prev, hairstyleId: null, hairstyleColor: null}));
+                setEquipment(prev => ({...prev, hairstyleId: null, hairstyleColorIndex: null}));
             } else {
-                const baseBody = allBodies.find(b => b.id === equipment.bodyId);
-                const colorString = baseBody?.gender === 'female' ? item.modularImageUrlFemale : item.modularImageUrlMale;
-                const firstColor = colorString?.split(',')[0] || null;
-                setEquipment(prev => ({...prev, hairstyleId: item.id, hairstyleColor: firstColor}));
+                setEquipment(prev => ({...prev, hairstyleId: item.id, hairstyleColorIndex: 0}));
             }
              setActivePiece(null);
-        } else { // ArmorPiece
+             setSelectedStaticAvatarUrl(null);
+        } else {
             const slotKey = `${item.slot}Id` as keyof typeof equipment;
             setEquipment(prev => ({
                 ...prev,
                 [slotKey]: prev[slotKey as keyof typeof equipment] === item.id ? null : item.id
             }));
-            setActivePiece(null); // Deselect any active piece when equipping armor/hair
+            setActivePiece(null);
+            setSelectedStaticAvatarUrl(null);
         }
     };
     
@@ -339,7 +330,7 @@ export default function ForgePage() {
         setEquipment(prev => ({
             ...prev,
             bodyId: null,
-            hairstyleId: null, hairstyleColor: null,
+            hairstyleId: null, hairstyleColorIndex: null,
             backgroundUrl: null,
             HelmetId: null, shouldersId: null, chestId: null, handsId: null, legsId: null, feetId: null, petId: null
         }));
@@ -374,32 +365,29 @@ export default function ForgePage() {
             let updates: Partial<Student> = {};
 
             if (selectedStaticAvatarUrl) {
-                // --- Saving a STATIC avatar ---
                 updates = {
                     avatarUrl: selectedStaticAvatarUrl,
-                    useCustomAvatar: false, // Explicitly set to false
+                    useCustomAvatar: false,
                     equippedBodyId: null,
                     equippedHairstyleId: null,
-                    equippedHairstyleColor: null,
+                    equippedHairstyleColorIndex: null,
                     equippedHeadId: null,
                     equippedShouldersId: null,
                     equippedChestId: null,
                     equippedHandsId: null,
                     equippedLegsId: null,
                     equippedFeetId: null,
-                    // Note: We keep pet and background as they can overlay static avatars
                     equippedPetId: equipment.petId,
                     backgroundUrl: equipment.backgroundUrl,
                     petTransforms: localPetTransforms,
                 };
             } else if (equipment.bodyId) {
-                // --- Saving a CUSTOM 2D avatar ---
                 updates = {
-                    avatarUrl: student.avatarUrl, // This might need updating if we generate a new composite image
+                    avatarUrl: student.avatarUrl,
                     useCustomAvatar: true,
                     equippedBodyId: equipment.bodyId,
                     equippedHairstyleId: equipment.hairstyleId,
-                    equippedHairstyleColor: equipment.hairstyleColor,
+                    equippedHairstyleColorIndex: equipment.hairstyleColorIndex,
                     backgroundUrl: equipment.backgroundUrl,
                     equippedHeadId: equipment.HelmetId,
                     equippedShouldersId: equipment.shouldersId,
@@ -411,10 +399,12 @@ export default function ForgePage() {
                     petTransforms: localPetTransforms,
                 };
             } else {
-                // Fallback / Clear case
                  updates = {
                     useCustomAvatar: false,
-                    avatarUrl: student.avatarUrl, // Keep original if nothing is set
+                    avatarUrl: student.avatarUrl,
+                    equippedPetId: equipment.petId,
+                    backgroundUrl: equipment.backgroundUrl,
+                    petTransforms: localPetTransforms,
                 };
             }
             
@@ -456,7 +446,7 @@ export default function ForgePage() {
         setEquipment(prev => ({
             ...prev,
             bodyId: null,
-            hairstyleId: null, hairstyleColor: null,
+            hairstyleId: null, hairstyleColorIndex: null,
             HelmetId: null, shouldersId: null, chestId: null, handsId: null, legsId: null, feetId: null,
         }));
     };
@@ -529,7 +519,7 @@ export default function ForgePage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            {student && <ArmoryDialog isOpen={isArmoryOpen} onOpenChange={setIsArmoryOpen} student={student} allArmor={allArmor} />}
+            {student && <ArmoryDialog isOpen={isArmoryOpen} onOpenChange={setIsArmoryOpen} student={student} allArmor={allArmor} itemType='armor' />}
             {student && <ArmoryDialog isOpen={isStableOpen} onOpenChange={setIsStableOpen} student={student} allArmor={allArmor} itemType='pet' />}
             <DashboardHeader />
             <main className="flex-1 p-4 md:p-6 lg:p-8">
@@ -614,8 +604,8 @@ export default function ForgePage() {
                                                                 {(student.gender === 'female' ? equippedHairstyle.modularImageUrlFemale : equippedHairstyle.modularImageUrlMale)?.split(',').map((colorUrl, index) => colorUrl && (
                                                                     <div 
                                                                         key={index} 
-                                                                        className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColor === colorUrl ? "border-primary ring-2 ring-primary" : "border-transparent")}
-                                                                        onClick={() => setEquipment(prev => ({...prev, hairstyleColor: colorUrl}))} >
+                                                                        className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColorIndex === index ? "border-primary ring-2 ring-primary" : "border-transparent")}
+                                                                        onClick={() => setEquipment(prev => ({...prev, hairstyleColorIndex: index}))} >
                                                                         <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={colorUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
                                                                     </div>
                                                                 ))}
@@ -786,3 +776,4 @@ export default function ForgePage() {
         </div>
     );
 }
+
