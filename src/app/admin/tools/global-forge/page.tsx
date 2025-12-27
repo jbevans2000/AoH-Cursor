@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, auth, app } from '@/lib/firebase';
-import { collection, onSnapshot, doc, getDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, writeBatch, getDocs, where, arrayRemove } from 'firestore';
+import { collection, onSnapshot, doc, getDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, writeBatch, getDocs, where, arrayRemove } from 'firebase/firestore';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -304,6 +304,7 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
     const [formData, setFormData] = useState<Partial<ArmorPiece>>({});
     const [isSaving, setIsSaving] = useState(false);
     const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+    const defaultColors = Array(8).fill({ imageUrl: '', thumbnailUrl: '' });
     
     useEffect(() => {
         if (isOpen) {
@@ -314,8 +315,8 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
                 slot: initialSlot as ArmorSlot,
                 classRequirement: 'Any' as ArmorClassRequirement,
                 levelRequirement: 1, goldCost: 0, isPublished: false, setName: '',
-                maleColorImages: Array(8).fill({ imageUrl: '', thumbnailUrl: '' }),
-                femaleColorImages: Array(8).fill({ imageUrl: '', thumbnailUrl: '' }),
+                maleColorImages: defaultColors,
+                femaleColorImages: defaultColors,
             };
             
             const armorData = armor ? {
@@ -955,7 +956,7 @@ export default function GlobalForgePage() {
                                         </ScrollArea>
                                     </CardContent>
                                 </Card>
-                                 <Card>
+                                <Card>
                                     <CardHeader className="flex-row justify-between items-start">
                                         <div>
                                             <CardTitle className="flex items-center gap-2"><Scissors className="text-pink-500"/> Hairstyle Management</CardTitle>
