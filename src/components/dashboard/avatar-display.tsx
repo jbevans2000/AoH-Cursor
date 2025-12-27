@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { Suspense, lazy } from 'react';
@@ -83,7 +82,6 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
   
   const isFallen = student.hp <= 0;
 
-  // Determine the correct key for pet transforms. Use a special key for static avatars.
   const petTransformKey = equipment.bodyId ? equipment.bodyId : 'static';
   const petTransform = student.petTransforms?.[petTransformKey] 
         || equippedPet?.transforms?.[petTransformKey] 
@@ -113,7 +111,7 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
                     ))}
                 </div>
             )}
-            {showCustomCharacter && equipment.bodyId && allBodies.length > 0 ? (
+            {showCustomCharacter ? (
                 <Suspense fallback={<CharacterViewerFallback />}>
                     <CharacterCanvas 
                         student={student}
@@ -128,7 +126,7 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
                 </Suspense>
             ) : (
                 <>
-                    {student.backgroundUrl && <Image src={student.backgroundUrl} alt="background" fill className="object-cover" />}
+                    {student.backgroundUrl && <Image src={student.backgroundUrl} alt="background" fill className="object-cover z-0" />}
                     <Image
                         src={student.avatarUrl || 'https://placehold.co/400x400.png'}
                         alt="Selected avatar"
@@ -158,3 +156,6 @@ export function AvatarDisplay({ student }: AvatarDisplayProps) {
     </div>
   );
 }
+
+
+    

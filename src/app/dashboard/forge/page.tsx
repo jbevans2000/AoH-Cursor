@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
@@ -361,50 +360,53 @@ export default function ForgePage() {
         setIsSettingAvatar(true);
 
         try {
-            const storage = getStorage(app);
-            const imageRef = ref(storage, `user-avatars/${user.uid}/${Date.now()}.png`);
-            
-            // This is a placeholder for a canvas-to-blob function
-            // In a real scenario, you'd get the canvas element and export its data
-            const canvasElement = document.getElementById('character-canvas-container'); // This ID needs to be on your canvas container
-            // Simulating blob creation for now
-            const placeholderBlob = new Blob(['placeholder'], { type: 'image/png' });
-            
-            // In a real implementation:
-            // const blob = await new Promise(resolve => canvasElement.toBlob(resolve, 'image/png'));
-            // if (!blob) throw new Error("Could not capture avatar image.");
-            // await uploadBytes(imageRef, blob);
+            let updates: Partial<Student> = {};
 
-            // For now, using a placeholder logic:
-            const downloadUrl = student.avatarUrl; // Keep old one for now as placeholder
-            
-             const result = await saveCustomAvatar({
-                teacherUid: student.teacherUid,
-                studentUid: student.uid,
-                downloadUrl: downloadUrl,
-            });
-
-             if (!result.success) {
-                throw new Error(result.error);
+            if (selectedStaticAvatarUrl) {
+                // --- Saving a STATIC avatar ---
+                updates = {
+                    avatarUrl: selectedStaticAvatarUrl,
+                    useCustomAvatar: false, // Explicitly set to false
+                    equippedBodyId: null,
+                    equippedHairstyleId: null,
+                    equippedHairstyleColor: null,
+                    equippedHeadId: null,
+                    equippedShouldersId: null,
+                    equippedChestId: null,
+                    equippedHandsId: null,
+                    equippedLegsId: null,
+                    equippedFeetId: null,
+                    // Note: We keep pet and background as they can overlay static avatars
+                    equippedPetId: equipment.petId,
+                    backgroundUrl: equipment.backgroundUrl,
+                    petTransforms: localPetTransforms,
+                };
+            } else if (equipment.bodyId) {
+                // --- Saving a CUSTOM 2D avatar ---
+                updates = {
+                    avatarUrl: student.avatarUrl, // This might need updating if we generate a new composite image
+                    useCustomAvatar: true,
+                    equippedBodyId: equipment.bodyId,
+                    equippedHairstyleId: equipment.hairstyleId,
+                    equippedHairstyleColor: equipment.hairstyleColor,
+                    backgroundUrl: equipment.backgroundUrl,
+                    equippedHeadId: equipment.HelmetId,
+                    equippedShouldersId: equipment.shouldersId,
+                    equippedChestId: equipment.chestId,
+                    equippedHandsId: equipment.handsId,
+                    equippedLegsId: equipment.legsId,
+                    equippedFeetId: equipment.feetId,
+                    equippedPetId: equipment.petId,
+                    petTransforms: localPetTransforms,
+                };
+            } else {
+                // Fallback / Clear case
+                 updates = {
+                    useCustomAvatar: false,
+                    avatarUrl: student.avatarUrl, // Keep original if nothing is set
+                };
             }
-
-            const updates: Partial<Student> = {
-                avatarUrl: downloadUrl,
-                useCustomAvatar: true,
-                equippedBodyId: equipment.bodyId,
-                equippedHairstyleId: equipment.hairstyleId,
-                equippedHairstyleColor: equipment.hairstyleColor,
-                backgroundUrl: equipment.backgroundUrl,
-                equippedHeadId: equipment.HelmetId,
-                equippedShouldersId: equipment.shouldersId,
-                equippedChestId: equipment.chestId,
-                equippedHandsId: equipment.handsId,
-                equippedLegsId: equipment.legsId,
-                equippedFeetId: equipment.feetId,
-                equippedPetId: equipment.petId,
-                petTransforms: localPetTransforms,
-            };
-
+            
             const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
             await updateDoc(studentRef, updates);
             
@@ -773,3 +775,6 @@ export default function ForgePage() {
         </div>
     );
 }
+
+
+    
