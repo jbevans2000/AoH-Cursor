@@ -1,6 +1,6 @@
 
 
-'use server';
+'use client';
 
 import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, writeBatch, query, where, arrayRemove } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -118,4 +118,5 @@ export async function deleteArmorPiece(armorId: string): Promise<ActionResponse>
         return { success: false, error: 'Failed to delete armor piece. ' + error.message };
     }
 }
+
 

@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
@@ -825,7 +826,7 @@ export default function GlobalForgePage() {
             });
         };
 
-        const unsubArmor = createSnapshotListener('armorPieces', setAllArmorPieces, 'createdAt');
+        const unsubArmor = createSnapshotListener('armorPieces', setAllArmorPieces);
         const unsubBaseBodies = createSnapshotListener('baseBodies', setBaseBodies, 'order');
         
         const setsQuery = collection(db, 'teachers', user.uid, 'armorSets');
