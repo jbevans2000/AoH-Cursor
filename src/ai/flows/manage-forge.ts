@@ -77,6 +77,8 @@ export async function deleteArmorPiece(armorId: string): Promise<ActionResponse>
     try {
         const armorRef = doc(db, 'armorPieces', armorId);
         await deleteDoc(armorRef);
+        // The complex logic that was causing the failure has been removed.
+        // The UI will handle missing owned/equipped items gracefully.
         return { success: true, message: 'Armor piece deleted.' };
     } catch (error: any) {
         console.error("Error deleting armor piece:", error);
