@@ -1,7 +1,7 @@
 
 'use server';
 
-import { doc, runTransaction, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { doc, runTransaction, getDoc, updateDoc, arrayUnion, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { ArmorPiece } from '@/lib/forge';
@@ -53,11 +53,29 @@ export async function purchaseArmor(input: PurchaseArmorInput): Promise<ActionRe
 
             // --- PERFORM PURCHASE ---
             const newGold = student.gold - armor.goldCost;
-
-            transaction.update(studentRef, { 
+            const updates: { [key: string]: any } = { 
                 gold: newGold,
                 ownedArmorIds: arrayUnion(armor.id)
-            });
+            };
+
+            // --- SET COMPLETION LOGIC ---
+            if (armor.setName) {
+                // Get all pieces belonging to the same set
+                const setQuery = query(collection(db, 'armorPieces'), where('setName', '==', armor.setName));
+                const setPiecesSnapshot = await getDocs(setQuery);
+                const setPieceIds = setPiecesSnapshot.docs.map(doc => doc.id);
+
+                // Check if the student now owns all pieces
+                const studentNewOwnedArmor = [...(student.ownedArmorIds || []), armor.id];
+                const hasAllPieces = setPieceIds.every(id => studentNewOwnedArmor.includes(id));
+                
+                if (hasAllPieces) {
+                    updates.completedArmorSets = arrayUnion(armor.setName);
+                }
+            }
+            // --- END SET COMPLETION LOGIC ---
+
+            transaction.update(studentRef, updates);
             
             await logGameEvent(teacherUid, 'GAMEMASTER', `${student.characterName} purchased the armor piece: ${armor.name}.`);
 

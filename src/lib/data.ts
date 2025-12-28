@@ -86,6 +86,7 @@ export type Student = {
     inDuel?: boolean;
     inventory?: { [boonId: string]: number }; // Map of boonId to quantity
     ownedArmorIds?: string[]; // IDs of armor pieces the student owns
+    completedArmorSets?: string[]; // New: Names of completed armor sets
     equippedHeadId?: string;
     equippedShouldersId?: string;
     equippedChestId?: string;
