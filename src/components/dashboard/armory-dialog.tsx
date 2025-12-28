@@ -131,9 +131,10 @@ export function ArmoryDialog({ isOpen, onOpenChange, student, allArmor, itemType
   
   const filteredArmor = useMemo(() => {
     return allArmor.filter(armor => 
-        (itemType === 'pet' ? armor.slot === 'Pet' : armor.slot !== 'Pet')
+      (itemType === 'pet' ? armor.slot === 'Pet' : armor.slot !== 'Pet') &&
+      (armor.classRequirement === 'Any' || armor.classRequirement === student.class)
     );
-  }, [allArmor, itemType]);
+  }, [allArmor, itemType, student.class]);
 
   const armorBySlot = useMemo(() => {
     const slots: Record<string, ArmorPiece[]> = {};
