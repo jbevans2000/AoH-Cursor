@@ -197,7 +197,7 @@ function ArmoryPageComponent() {
                 return !boon.hiddenFromGuilds?.includes(studentGuildId);
             });
             
-            setBoons(visibleBoons);
+            setBoons(visibleBoons.sort((a,b) => (a.order || 0) - (b.order || 0)));
             setIsLoading(false);
         }, (error) => {
             console.error("Error fetching boons: ", error);
