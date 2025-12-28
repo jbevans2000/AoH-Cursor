@@ -19,7 +19,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+} from "@/components/ui/alert-dialog";
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import type { Student } from '@/lib/data';
@@ -61,7 +61,7 @@ const ArmorCard = ({ armor, student, onPurchaseClick, isPurchasing }: ArmorCardP
       <CardContent className="flex-grow space-y-1 p-2">
         <h4 className="font-bold">{armor.name}</h4>
         <div className="flex justify-center items-center gap-4 text-xs text-muted-foreground">
-          {armor.slot !== 'Hairstyle' && (
+          {armor.slot !== 'Hairstyle' && armor.slot !== 'Pet' && (
             <span className="flex items-center gap-1">
               <ShieldCheck className="h-3 w-3" /> {armor.classRequirement}
             </span>
@@ -193,34 +193,52 @@ export function ArmoryDialog({ isOpen, onOpenChange, student, allArmor, itemType
               Browse and purchase new {itemType === 'pet' ? 'pets' : 'items'}. Owned items will be available in The Forge.
             </DialogDescription>
           </DialogHeader>
-          <Tabs defaultValue={itemType === 'pet' ? undefined : armorSlotOrder[0]} className="w-full h-full flex flex-col">
-              <TabsList className="grid w-full grid-cols-7">
-                {armorSlotOrder.map(slot => (
-                    <TabsTrigger key={slot} value={slot} disabled={armorBySlot[slot]?.length === 0}>
-                        {slot.charAt(0).toUpperCase() + slot.slice(1)}
-                    </TabsTrigger>
-                ))}
-              </TabsList>
-              <div className="flex-grow mt-4 overflow-hidden">
-                {armorSlotOrder.map(slot => (
-                    <TabsContent key={slot} value={slot} className="h-full">
-                        <ScrollArea className="h-full w-full rounded-md border p-4">
-                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                {armorBySlot[slot].map(armor => (
-                                    <ArmorCard 
-                                        key={armor.id} 
-                                        armor={armor} 
-                                        student={student} 
-                                        onPurchaseClick={handlePurchaseClick}
-                                        isPurchasing={isPurchasing}
-                                    />
-                                ))}
-                            </div>
-                        </ScrollArea>
-                    </TabsContent>
-                ))}
-              </div>
-          </Tabs>
+          
+          {itemType === 'pet' ? (
+              <ScrollArea className="h-full w-full rounded-md border p-4">
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                      {filteredArmor.map(armor => (
+                          <ArmorCard 
+                              key={armor.id} 
+                              armor={armor} 
+                              student={student} 
+                              onPurchaseClick={handlePurchaseClick}
+                              isPurchasing={isPurchasing}
+                          />
+                      ))}
+                  </div>
+              </ScrollArea>
+          ) : (
+            <Tabs defaultValue={armorSlotOrder[0]} className="w-full h-full flex flex-col">
+                <TabsList className="grid w-full grid-cols-7">
+                  {armorSlotOrder.map(slot => (
+                      <TabsTrigger key={slot} value={slot} disabled={armorBySlot[slot]?.length === 0}>
+                          {slot.charAt(0).toUpperCase() + slot.slice(1)}
+                      </TabsTrigger>
+                  ))}
+                </TabsList>
+                <div className="flex-grow mt-4 overflow-hidden">
+                  {armorSlotOrder.map(slot => (
+                      <TabsContent key={slot} value={slot} className="h-full">
+                          <ScrollArea className="h-full w-full rounded-md border p-4">
+                               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                  {armorBySlot[slot].map(armor => (
+                                      <ArmorCard 
+                                          key={armor.id} 
+                                          armor={armor} 
+                                          student={student} 
+                                          onPurchaseClick={handlePurchaseClick}
+                                          isPurchasing={isPurchasing}
+                                      />
+                                  ))}
+                              </div>
+                          </ScrollArea>
+                      </TabsContent>
+                  ))}
+                </div>
+            </Tabs>
+          )}
+
           <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Close
