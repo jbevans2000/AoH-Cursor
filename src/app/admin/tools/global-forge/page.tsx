@@ -39,10 +39,10 @@ import { Switch } from '@/components/ui/switch';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 
-async function createNewSet(teacherUid: string, setName: string) {
+async function createNewSet(setName: string) {
     if (!setName.trim()) return { success: false, error: 'Set name cannot be empty.' };
     try {
-        const setsRef = collection(db, 'teachers', teacherUid, 'armorSets');
+        const setsRef = collection(db, 'armorSets');
         await addDoc(setsRef, { name: setName, createdAt: serverTimestamp() });
         return { success: true };
     } catch (error: any) {
@@ -50,10 +50,10 @@ async function createNewSet(teacherUid: string, setName: string) {
     }
 }
 
-async function deleteSet(teacherUid: string, setId: string) {
+async function deleteSet(setId: string) {
     if (!setId) return { success: false, error: 'Set ID cannot be empty.' };
     try {
-        const setRef = doc(db, 'teachers', teacherUid, 'armorSets', setId);
+        const setRef = doc(db, 'armorSets', setId);
         await deleteDoc(setRef);
         return { success: true };
     } catch (error: any) {
@@ -64,12 +64,11 @@ async function deleteSet(teacherUid: string, setId: string) {
 
 // --- DIALOGS ---
 
-const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, teacherUid, existingSetNames }: {
+const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, existingSetNames }: {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
     hairstyle: Partial<ArmorPiece> | null;
     onSave: () => void;
-    teacherUid: string;
     existingSetNames: string[];
 }) => {
     const { toast } = useToast();
@@ -119,13 +118,13 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, teache
     const handleFileUpload = async (file: File, path: string) => {
         const storage = getStorage(app);
         const imageId = uuidv4();
-        const storageRef = ref(storage, `${path}/${teacherUid}/${imageId}`);
+        const storageRef = ref(storage, `${path}/${imageId}`);
         await uploadBytes(storageRef, file);
         return await getDownloadURL(storageRef);
     };
 
     const handleSingleImageUpload = async (file: File | null, type: 'imageUrl' | 'thumbnailUrl') => {
-        if (!file || !teacherUid) return;
+        if (!file) return;
         setUploadingSlot(type);
         try {
             const downloadUrl = await handleFileUpload(file, 'armor-pieces');
@@ -315,10 +314,9 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, teache
 }
 
 
-const SetCreatorDialog = ({ isOpen, onOpenChange, teacherUid, onSetCreated }: {
+const SetCreatorDialog = ({ isOpen, onOpenChange, onSetCreated }: {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
-    teacherUid: string;
     onSetCreated: () => void;
 }) => {
     const { toast } = useToast();
@@ -327,7 +325,7 @@ const SetCreatorDialog = ({ isOpen, onOpenChange, teacherUid, onSetCreated }: {
 
     const handleSave = async () => {
         setIsSaving(true);
-        const result = await createNewSet(teacherUid, setName);
+        const result = await createNewSet(setName);
         if (result.success) {
             toast({ title: 'Set Created', description: `The set "${setName}" is now available.` });
             onSetCreated();
@@ -361,18 +359,17 @@ const SetCreatorDialog = ({ isOpen, onOpenChange, teacherUid, onSetCreated }: {
     )
 }
 
-const ManageSetsDialog = ({ isOpen, onOpenChange, armorSets, teacherUid }: {
+const ManageSetsDialog = ({ isOpen, onOpenChange, armorSets }: {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
     armorSets: {id: string, name: string}[];
-    teacherUid: string;
 }) => {
     const { toast } = useToast();
     const [deletingId, setDeletingId] = useState<string | null>(null);
 
     const handleDeleteSet = async (setId: string) => {
         setDeletingId(setId);
-        const result = await deleteSet(teacherUid, setId);
+        const result = await deleteSet(setId);
         if (result.success) {
             toast({ title: 'Set Deleted' });
         } else {
@@ -405,11 +402,10 @@ const ManageSetsDialog = ({ isOpen, onOpenChange, armorSets, teacherUid }: {
     );
 }
 
-const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, existingSetNames, itemType = 'armor' }: {
+const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, onSave, existingSetNames, itemType = 'armor' }: {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
     armor: Partial<ArmorPiece> | null;
-    teacherUid: string;
     onSave: () => void;
     existingSetNames: string[];
     itemType?: 'armor' | 'pet';
@@ -448,13 +444,13 @@ const ArmorEditorDialog = ({ isOpen, onOpenChange, armor, teacherUid, onSave, ex
     const handleFileUpload = async (file: File, path: string) => {
         const storage = getStorage(app);
         const imageId = uuidv4();
-        const storageRef = ref(storage, `${path}/${teacherUid}/${imageId}`);
+        const storageRef = ref(storage, `${path}/${imageId}`);
         await uploadBytes(storageRef, file);
         return await getDownloadURL(storageRef);
     };
 
     const handleSingleImageUpload = async (file: File | null, type: 'imageUrl' | 'thumbnailUrl' | 'modularImageUrl' | 'modularImageUrlMale' | 'modularImageUrlFemale') => {
-        if (!file || !teacherUid) return;
+        if (!file) return;
         
         setUploadingSlot(type);
 
@@ -828,11 +824,7 @@ export default function GlobalForgePage() {
 
         const unsubArmor = createSnapshotListener('armorPieces', setAllArmorPieces);
         const unsubBaseBodies = createSnapshotListener('baseBodies', setBaseBodies, 'order');
-        
-        const setsQuery = collection(db, 'teachers', user.uid, 'armorSets');
-        const unsubSets = onSnapshot(setsQuery, (snapshot) => {
-            setArmorSets(snapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name })));
-        });
+        const unsubSets = createSnapshotListener('armorSets', setArmorSets, 'name');
 
         setIsLoading(false);
 
@@ -905,7 +897,6 @@ export default function GlobalForgePage() {
                 isOpen={isArmorEditorOpen}
                 onOpenChange={setIsArmorEditorOpen}
                 armor={editingArmor}
-                teacherUid={user.uid}
                 onSave={() => { /* Real-time listener will update UI */}}
                 existingSetNames={existingSetNames}
                 itemType={itemTypeToEdit}
@@ -915,20 +906,17 @@ export default function GlobalForgePage() {
                 onOpenChange={setIsHairstyleEditorOpen}
                 hairstyle={editingHairstyle}
                 onSave={() => {}}
-                teacherUid={user.uid}
                 existingSetNames={existingSetNames}
             />}
             {user && <SetCreatorDialog
                 isOpen={isSetCreatorOpen}
                 onOpenChange={setIsSetCreatorOpen}
-                teacherUid={user.uid}
                 onSetCreated={() => { /* Listener will update */}}
             />}
             {user && <ManageSetsDialog 
                 isOpen={isSetManagerOpen}
                 onOpenChange={setIsSetManagerOpen}
                 armorSets={armorSets}
-                teacherUid={user.uid}
             />}
              {user && <BaseBodyEditorDialog 
                 isOpen={isBodyEditorOpen}
@@ -939,7 +927,7 @@ export default function GlobalForgePage() {
             <AlertDialog open={!!armorToDelete} onOpenChange={() => setArmorToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Delete {armorToDelete?.name}?</AlertDialogTitle></AlertDialogHeader>
-                    <AlertDialogDescription>This will permanently remove this item from the database and all student inventories. This cannot be undone.</AlertDialogDescription>
+                    <AlertDialogDescription>This will permanently remove this item from the database. This cannot be undone.</AlertDialogDescription>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDeleteArmor} disabled={isDeletingArmor} className="bg-destructive hover:bg-destructive/90">

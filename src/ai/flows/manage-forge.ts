@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, writeBatch, query, where, arrayRemove } from 'firebase/firestore';
@@ -6,7 +7,7 @@ import { db } from '@/lib/firebase';
 import type { ArmorPiece } from '@/lib/forge';
 import type { Student } from '@/lib/data';
 
-type CreateArmorPieceInput = Omit<ArmorPiece, 'id' | 'createdAt'>;
+type CreateArmorPieceInput = Omit<ArmorPiece, 'id'>;
 type UpdateArmorPieceInput = Partial<ArmorPiece> & { id: string };
 
 
