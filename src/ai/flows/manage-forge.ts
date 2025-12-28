@@ -27,7 +27,7 @@ export async function addArmorPiece(armorData: CreateArmorPieceInput): Promise<A
       if (!armorData.modularImageUrlMale || !armorData.modularImageUrlFemale) {
           return { success: false, error: 'This armor slot requires both male and female modular images.' };
       }
-      armorData.modularImageUrl = armorData.modularImageUrlMale; // Use male as primary for backend validation
+      armorData.modularImageUrl = armorData.modularImageUrlMale;
   } else if (slot !== 'Pet' && slot !== 'Hairstyle' && !armorData.modularImageUrl) {
       return { success: false, error: 'A primary modular image is required for this slot.' };
   }
@@ -74,49 +74,12 @@ export async function deleteArmorPiece(armorId: string): Promise<ActionResponse>
         return { success: false, error: 'Armor piece ID is required.' };
     }
     
-    const batch = writeBatch(db);
-
     try {
-        // 1. Delete the main armor piece document
         const armorRef = doc(db, 'armorPieces', armorId);
-        batch.delete(armorRef);
-
-        // 2. Find and update all students who own this armor
-        const teachersSnapshot = await getDocs(collection(db, 'teachers'));
-
-        for (const teacherDoc of teachersSnapshot.docs) {
-            const studentsRef = collection(teacherDoc.ref, 'students');
-            const q = query(studentsRef, where('ownedArmorIds', 'array-contains', armorId));
-            const studentsSnapshot = await getDocs(q);
-            
-            studentsSnapshot.forEach(studentDoc => {
-                const studentRef = studentDoc.ref;
-                const studentData = studentDoc.data() as Student;
-                const updates: { [key: string]: any } = {
-                    ownedArmorIds: arrayRemove(armorId)
-                };
-
-                // Check and unequip from every possible slot
-                if (studentData.equippedHeadId === armorId) updates.equippedHeadId = null;
-                if (studentData.equippedShouldersId === armorId) updates.equippedShouldersId = null;
-                if (studentData.equippedChestId === armorId) updates.equippedChestId = null;
-                if (studentData.equippedHandsId === armorId) updates.equippedHandsId = null;
-                if (studentData.equippedLegsId === armorId) updates.equippedLegsId = null;
-                if (studentData.equippedFeetId === armorId) updates.equippedFeetId = null;
-                if (studentData.equippedPetId === armorId) updates.equippedPetId = null;
-
-                batch.update(studentRef, updates);
-            });
-        }
-        
-        // 3. Commit all deletions and updates
-        await batch.commit();
-
-        return { success: true, message: 'Armor piece deleted and removed from all student inventories.' };
+        await deleteDoc(armorRef);
+        return { success: true, message: 'Armor piece deleted.' };
     } catch (error: any) {
-        console.error("Error deleting armor piece and updating students:", error);
+        console.error("Error deleting armor piece:", error);
         return { success: false, error: 'Failed to delete armor piece. ' + error.message };
     }
 }
-
-
