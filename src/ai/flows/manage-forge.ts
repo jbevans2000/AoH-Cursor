@@ -35,7 +35,7 @@ export async function addArmorPiece(armorData: CreateArmorPieceInput): Promise<A
 
   try {
     const armorRef = collection(db, 'armorPieces');
-    await addDoc(armorRef, {
+    const newDocRef = await addDoc(armorRef, {
         ...armorData,
         setName: armorData.setName || '',
         levelRequirement: Number(armorData.levelRequirement) || 1,
@@ -47,6 +47,9 @@ export async function addArmorPiece(armorData: CreateArmorPieceInput): Promise<A
         modularImageUrl2: armorData.modularImageUrl2 || '',
         createdAt: serverTimestamp(),
     });
+    // *** FIX: Update the new document with its own ID ***
+    await updateDoc(newDocRef, { id: newDocRef.id });
+
     return { success: true, message: 'Armor piece added to the forge.' };
   } catch (error: any) {
     console.error('Error adding armor piece: ', error);
