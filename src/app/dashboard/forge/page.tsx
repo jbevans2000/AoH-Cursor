@@ -203,7 +203,7 @@ export default function ForgePage() {
                     shouldersId: studentData.equippedShouldersId || null,
                     chestId: studentData.equippedChestId || null,
                     handsId: studentData.equippedHandsId || null,
-                    legsId: studentData.equippedLegsId || null,
+                    legsId: studentData.equippedLegsId,
                     feetId: studentData.equippedFeetId,
                     petId: studentData.equippedPetId || null,
                 });
@@ -242,7 +242,9 @@ export default function ForgePage() {
 
     const ownedArmor = useMemo(() => {
         if (student?.ownedArmorIds && allArmor.length > 0) {
-            return allArmor.filter(armor => student.ownedArmorIds?.includes(armor.id) && armor.slot !== 'Pet' && armor.slot !== 'Hairstyle');
+            return allArmor
+                .filter(armor => student.ownedArmorIds?.includes(armor.id) && armor.slot !== 'Pet' && armor.slot !== 'Hairstyle')
+                .sort((a,b) => (a.levelRequirement || 0) - (b.levelRequirement || 0));
         }
         return [];
     }, [student?.ownedArmorIds, allArmor]);
