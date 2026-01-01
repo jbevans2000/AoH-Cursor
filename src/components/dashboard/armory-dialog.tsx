@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -30,6 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Coins, Star, ShieldCheck, ShoppingCart } from 'lucide-react';
 import { purchaseArmor } from '@/ai/flows/manage-armor';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 interface ArmorCardProps {
   armor: ArmorPiece;
@@ -52,36 +52,45 @@ const ArmorCard = ({ armor, student, onPurchaseClick, isPurchasing }: ArmorCardP
   else if (!canAfford) buttonText = 'Not Enough Gold';
 
   return (
-    <Card className="flex flex-col text-center">
-      <CardHeader className="p-2">
-        <div className="aspect-square relative w-full bg-secondary rounded-md overflow-hidden">
-          <Image src={armor.imageUrl} alt={armor.name} fill className="object-contain" />
-        </div>
-      </CardHeader>
-      <CardContent className="flex-grow space-y-1 p-2">
-        <h4 className="font-bold">{armor.name}</h4>
-        <div className="flex justify-center items-center gap-4 text-xs text-muted-foreground">
-          {armor.slot !== 'Hairstyle' && armor.slot !== 'Pet' && (
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3" /> {armor.classRequirement}
-            </span>
-          )}
-          <span className="flex items-center gap-1">
-            <Star className="h-3 w-3" /> Lvl {armor.levelRequirement}
-          </span>
-        </div>
-      </CardContent>
-      <CardFooter className="flex-col gap-2 p-2">
-        <div className="flex items-center gap-2 text-lg font-bold text-amber-600">
-          <Coins className="h-5 w-5" />
-          <span>{armor.goldCost.toLocaleString()}</span>
-        </div>
-        <Button className="w-full" onClick={() => onPurchaseClick(armor)} disabled={buttonDisabled}>
-          <ShoppingCart className="mr-2 h-4 w-4" />
-          {buttonText}
-        </Button>
-      </CardFooter>
-    </Card>
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Card className="flex flex-col text-center">
+            <CardHeader className="p-2">
+              <div className="aspect-square relative w-full bg-secondary rounded-md overflow-hidden">
+                <Image src={armor.imageUrl} alt={armor.name} fill className="object-contain" />
+              </div>
+            </CardHeader>
+            <CardContent className="flex-grow space-y-1 p-2">
+              <h4 className="font-bold">{armor.name}</h4>
+              <div className="flex justify-center items-center gap-4 text-xs text-muted-foreground">
+                {armor.slot !== 'Hairstyle' && armor.slot !== 'Pet' && (
+                  <span className="flex items-center gap-1">
+                    <ShieldCheck className="h-3 w-3" /> {armor.classRequirement}
+                  </span>
+                )}
+                <span className="flex items-center gap-1">
+                  <Star className="h-3 w-3" /> Lvl {armor.levelRequirement}
+                </span>
+              </div>
+            </CardContent>
+            <CardFooter className="flex-col gap-2 p-2">
+              <div className="flex items-center gap-2 text-lg font-bold text-amber-600">
+                <Coins className="h-5 w-5" />
+                <span>{armor.goldCost.toLocaleString()}</span>
+              </div>
+              <Button className="w-full" onClick={() => onPurchaseClick(armor)} disabled={buttonDisabled}>
+                <ShoppingCart className="mr-2 h-4 w-4" />
+                {buttonText}
+              </Button>
+            </CardFooter>
+          </Card>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="max-w-xs bg-background border-border text-foreground">
+          <p>{armor.description}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 };
 
