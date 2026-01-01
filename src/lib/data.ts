@@ -47,6 +47,7 @@ export type Teacher = {
     isForumEnabled?: boolean;
     canStudentsCreateTopics?: boolean;
     requireApproval?: boolean; // New setting for moderation
+    dailyReminderId?: string; // New field for the reminder ID
 }
 
 export type Student = {
@@ -104,7 +105,7 @@ export type Student = {
     };
     equippedBodyId?: string; // The ID of the base body model
     equippedHairstyleId?: string;
-    equippedHairstyleColor?: string; // The URL of the specific color variation
+    equippedHairstyleColorIndex?: number;
     equippedHairstyleTransforms?: { // Student-specific overrides for hairstyle positions
         [bodyId: string]: {
             x: number;

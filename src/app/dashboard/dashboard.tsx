@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -25,6 +26,8 @@ import { useToast } from '@/hooks/use-toast';
 import { MeditationChamber } from '@/components/dashboard/meditation-chamber';
 import { calculateHpGain, calculateMpGain } from '@/lib/game-mechanics';
 import { InstantBroadcastListener } from '@/components/dashboard/InstantBroadcastListener';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 
 
 const isSameDay = (d1: Date, d2: Date) => {
@@ -39,6 +42,7 @@ interface TeacherData {
     isDailyReminderActive?: boolean;
     dailyReminderTitle?: string;
     dailyReminderMessage?: string;
+    dailyReminderId?: string; // New field for unique reminder ID
     worldMapUrl?: string;
 }
 
@@ -61,7 +65,8 @@ export default function Dashboard() {
 
   // Daily Reminder State
   const [showReminderDialog, setShowReminderDialog] = useState(false);
-  const [reminder, setReminder] = useState<{ title: string; message: string } | null>(null);
+  const [dontShowAgain, setDontShowAgain] = useState(false);
+  const [reminder, setReminder] = useState<{ id: string, title: string; message: string } | null>(null);
 
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -183,15 +188,12 @@ export default function Dashboard() {
               // --- END REGENERATION LOGIC ---
               
               // --- DAILY REMINDER LOGIC ---
-              const reminderShown = sessionStorage.getItem('dailyReminderShown');
-              if (!reminderShown && fetchedTeacherData) {
-                if (fetchedTeacherData.isDailyReminderActive) {
-                    const title = fetchedTeacherData.dailyReminderTitle || "A Hero's Duty Awaits!";
-                    const message = fetchedTeacherData.dailyReminderMessage || "Greetings, adventurer! A new day dawns, and the realm of Luminaria has a quest with your name on it. Your legend will not write itself! Embark on a chapter from the World Map to continue your training. For each quest you complete, you will be rewarded with valuable **Experience (XP)** to grow stronger and **Gold** to fill your coffers.\\n\\nYour next great deed awaits!";
-                    setReminder({ title, message });
-                    setShowReminderDialog(true);
-                    sessionStorage.setItem('dailyReminderShown', 'true');
-                }
+              const dismissedReminders = JSON.parse(localStorage.getItem('dismissedReminders') || '[]');
+              if (fetchedTeacherData?.isDailyReminderActive && fetchedTeacherData.dailyReminderId && !dismissedReminders.includes(fetchedTeacherData.dailyReminderId)) {
+                  const title = fetchedTeacherData.dailyReminderTitle || "A Hero's Duty Awaits!";
+                  const message = fetchedTeacherData.dailyReminderMessage || "A new day dawns! Your legend will not write itself. Embark on a chapter from the World Map to continue your training.";
+                  setReminder({ id: fetchedTeacherData.dailyReminderId, title, message });
+                  setShowReminderDialog(true);
               }
               // --- END REMINDER LOGIC ---
               setIsLoading(false); // Data is loaded or initial logic is complete
@@ -235,6 +237,17 @@ export default function Dashboard() {
       }
     }
     router.replace('/dashboard', { scroll: false });
+  };
+  
+  const handleCloseReminderDialog = () => {
+    if (dontShowAgain && reminder) {
+        const dismissed = JSON.parse(localStorage.getItem('dismissedReminders') || '[]');
+        if (!dismissed.includes(reminder.id)) {
+            localStorage.setItem('dismissedReminders', JSON.stringify([...dismissed, reminder.id]));
+        }
+    }
+    setShowReminderDialog(false);
+    setDontShowAgain(false); // Reset checkbox for next time
   };
 
   const handleCloseLevelUpDialog = async () => {
@@ -320,8 +333,12 @@ export default function Dashboard() {
                   {reminder?.message}
                 </AlertDialogDescription>
             </AlertDialogHeader>
+            <div className="flex items-center space-x-2">
+                <Checkbox id="dont-show-again" checked={dontShowAgain} onCheckedChange={(checked) => setDontShowAgain(!!checked)} />
+                <Label htmlFor="dont-show-again">Don't show this message again</Label>
+            </div>
             <AlertDialogFooter>
-                <AlertDialogAction>Got it!</AlertDialogAction>
+                <AlertDialogAction onClick={handleCloseReminderDialog}>Got it!</AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

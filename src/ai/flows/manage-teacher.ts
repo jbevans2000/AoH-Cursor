@@ -1,4 +1,5 @@
 
+
 'use server';
 /**
  * @fileOverview A server-side flow for managing teacher accounts and data.
@@ -6,6 +7,7 @@
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { logGameEvent } from '@/lib/gamelog';
+import { v4 as uuidv4 } from 'uuid';
 
 
 interface ActionResponse {
@@ -67,6 +69,7 @@ export async function updateDailyReminder(input: UpdateReminderInput): Promise<A
       dailyReminderTitle: input.title,
       dailyReminderMessage: input.message,
       isDailyReminderActive: input.isActive,
+      dailyReminderId: uuidv4(), // Generate a new unique ID for the reminder
     });
     return { success: true, message: 'Daily reminder updated successfully!' };
   } catch (e: any) {
