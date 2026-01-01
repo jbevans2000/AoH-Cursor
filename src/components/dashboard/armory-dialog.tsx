@@ -186,7 +186,7 @@ export function ArmoryDialog({ isOpen, onOpenChange, student, allArmor, itemType
         </AlertDialogContent>
       </AlertDialog>
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl h-[90vh]">
+        <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>The {itemType === 'pet' ? 'Stable' : 'Armory'}</DialogTitle>
             <DialogDescription>
@@ -209,7 +209,7 @@ export function ArmoryDialog({ isOpen, onOpenChange, student, allArmor, itemType
                   </div>
               </ScrollArea>
           ) : (
-            <Tabs defaultValue={armorSlotOrder[0]} className="w-full h-full flex flex-col">
+            <Tabs defaultValue={armorSlotOrder[0]} className="w-full flex-grow flex flex-col min-h-0">
                 <TabsList className="grid w-full grid-cols-7">
                   {armorSlotOrder.map(slot => (
                       <TabsTrigger key={slot} value={slot} disabled={armorBySlot[slot]?.length === 0}>
@@ -219,7 +219,7 @@ export function ArmoryDialog({ isOpen, onOpenChange, student, allArmor, itemType
                 </TabsList>
                 <div className="flex-grow mt-4 overflow-hidden">
                   {armorSlotOrder.map(slot => (
-                      <TabsContent key={slot} value={slot} className="h-full">
+                      <TabsContent key={slot} value={slot} className="h-full m-0">
                           <ScrollArea className="h-full w-full rounded-md border p-4">
                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                                   {armorBySlot[slot].map(armor => (
@@ -239,7 +239,7 @@ export function ArmoryDialog({ isOpen, onOpenChange, student, allArmor, itemType
             </Tabs>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="pt-4">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Close
             </Button>
