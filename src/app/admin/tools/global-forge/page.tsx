@@ -80,7 +80,7 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, existi
 
     useEffect(() => {
         if (isOpen) {
-            const defaultColors = Array(8).fill({ imageUrl: '', thumbnailUrl: '' });
+            const defaultColors = Array(8).fill({ name: '', imageUrl: '', thumbnailUrl: '' });
             const defaultData: Partial<ArmorPiece> = {
                 name: '', description: '', imageUrl: '', thumbnailUrl: '',
                 slot: 'Hairstyle' as ArmorSlot,
@@ -93,8 +93,8 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, existi
             const hairstyleData = hairstyle ? {
                 ...defaultData,
                 ...hairstyle,
-                 maleColorImages: hairstyle.maleColorImages && hairstyle.maleColorImages.length > 0 ? [...hairstyle.maleColorImages, ...defaultColors].slice(0, 8) : defaultColors,
-                 femaleColorImages: hairstyle.femaleColorImages && hairstyle.femaleColorImages.length > 0 ? [...hairstyle.femaleColorImages, ...defaultColors].slice(0, 8) : defaultColors,
+                 maleColorImages: hairstyle.maleColorImages && hairstyle.maleColorImages.length > 0 ? [...hairstyle.maleColorImages, ...Array(8).fill({name: '', imageUrl: '', thumbnailUrl: ''})].slice(0, 8) : defaultColors,
+                 femaleColorImages: hairstyle.femaleColorImages && hairstyle.femaleColorImages.length > 0 ? [...hairstyle.femaleColorImages, ...Array(8).fill({name: '', imageUrl: '', thumbnailUrl: ''})].slice(0, 8) : defaultColors,
             } : defaultData;
 
             setFormData(hairstyleData);
@@ -110,6 +110,17 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, existi
         const finalValue = value === '--none--' ? '' : value;
         handleInputChange('setName', finalValue);
     }
+    
+    const handleColorInputChange = (gender: 'male' | 'female', index: number, field: 'name', value: string) => {
+        setFormData(prev => {
+            const newColors = [...(gender === 'male' ? prev.maleColorImages : prev.femaleColorImages) || []] as HairstyleColor[];
+            newColors[index] = { ...newColors[index], [field]: value };
+            return {
+                ...prev,
+                [gender === 'male' ? 'maleColorImages' : 'femaleColorImages']: newColors,
+            };
+        });
+    };
     
     const handleColorFileSelect = (key: string, file: File | null) => {
         setColorImageFiles(prev => ({ ...prev, [key]: file }));
@@ -252,13 +263,20 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, existi
                                     {Array.from({length: 8}, (_,i) => i).map(index => (
                                         <div key={`male-${index}`} className="p-2 border rounded-md space-y-2">
                                             <Label className="font-medium">Color {index + 1}</Label>
-                                            <div>
-                                                <Label htmlFor={`male_imageUrl_${index}`} className="text-xs">Modular Image</Label>
-                                                <Input type="file" id={`male_imageUrl_${index}`} onChange={(e) => handleColorFileSelect(`male-imageUrl-${index}`, e.target.files?.[0] || null)} />
+                                            <Input placeholder="Color Name (e.g., Blonde)" value={formData.maleColorImages?.[index]?.name || ''} onChange={(e) => handleColorInputChange('male', index, 'name', e.target.value)} />
+                                            <div className="flex gap-2 items-start">
+                                                <div className="flex-1">
+                                                    <Label htmlFor={`male_imageUrl_${index}`} className="text-xs">Modular Image</Label>
+                                                    <Input type="file" id={`male_imageUrl_${index}`} onChange={(e) => handleColorFileSelect(`male-imageUrl-${index}`, e.target.files?.[0] || null)} />
+                                                </div>
+                                                {formData.maleColorImages?.[index]?.imageUrl && <NextImage src={formData.maleColorImages[index].imageUrl} alt="Modular" width={40} height={40} className="rounded-sm border"/>}
                                             </div>
-                                            <div>
-                                                <Label htmlFor={`male_thumbnailUrl_${index}`} className="text-xs">Thumbnail Image</Label>
-                                                <Input type="file" id={`male_thumbnailUrl_${index}`} onChange={(e) => handleColorFileSelect(`male-thumbnailUrl-${index}`, e.target.files?.[0] || null)} />
+                                             <div className="flex gap-2 items-start">
+                                                <div className="flex-1">
+                                                    <Label htmlFor={`male_thumbnailUrl_${index}`} className="text-xs">Thumbnail Image</Label>
+                                                    <Input type="file" id={`male_thumbnailUrl_${index}`} onChange={(e) => handleColorFileSelect(`male-thumbnailUrl-${index}`, e.target.files?.[0] || null)} />
+                                                </div>
+                                                {formData.maleColorImages?.[index]?.thumbnailUrl && <NextImage src={formData.maleColorImages[index].thumbnailUrl} alt="Thumbnail" width={40} height={40} className="rounded-sm border"/>}
                                             </div>
                                         </div>
                                     ))}
@@ -268,13 +286,20 @@ const HairstyleEditorDialog = ({ isOpen, onOpenChange, hairstyle, onSave, existi
                                      {Array.from({length: 8}, (_,i) => i).map(index => (
                                         <div key={`female-${index}`} className="p-2 border rounded-md space-y-2">
                                             <Label className="font-medium">Color {index + 1}</Label>
-                                            <div>
-                                                <Label htmlFor={`female_imageUrl_${index}`} className="text-xs">Modular Image</Label>
-                                                <Input type="file" id={`female_imageUrl_${index}`} onChange={(e) => handleColorFileSelect(`female-imageUrl-${index}`, e.target.files?.[0] || null)} />
+                                            <Input placeholder="Color Name (e.g., Blonde)" value={formData.femaleColorImages?.[index]?.name || ''} onChange={(e) => handleColorInputChange('female', index, 'name', e.target.value)} />
+                                            <div className="flex gap-2 items-start">
+                                                <div className="flex-1">
+                                                    <Label htmlFor={`female_imageUrl_${index}`} className="text-xs">Modular Image</Label>
+                                                    <Input type="file" id={`female_imageUrl_${index}`} onChange={(e) => handleColorFileSelect(`female-imageUrl-${index}`, e.target.files?.[0] || null)} />
+                                                </div>
+                                                {formData.femaleColorImages?.[index]?.imageUrl && <NextImage src={formData.femaleColorImages[index].imageUrl} alt="Modular" width={40} height={40} className="rounded-sm border"/>}
                                             </div>
-                                            <div>
-                                                <Label htmlFor={`female_thumbnailUrl_${index}`} className="text-xs">Thumbnail Image</Label>
-                                                <Input type="file" id={`female_thumbnailUrl_${index}`} onChange={(e) => handleColorFileSelect(`female-thumbnailUrl-${index}`, e.target.files?.[0] || null)} />
+                                            <div className="flex gap-2 items-start">
+                                                <div className="flex-1">
+                                                    <Label htmlFor={`female_thumbnailUrl_${index}`} className="text-xs">Thumbnail Image</Label>
+                                                    <Input type="file" id={`female_thumbnailUrl_${index}`} onChange={(e) => handleColorFileSelect(`female-thumbnailUrl-${index}`, e.target.files?.[0] || null)} />
+                                                </div>
+                                                {formData.femaleColorImages?.[index]?.thumbnailUrl && <NextImage src={formData.femaleColorImages[index].thumbnailUrl} alt="Thumbnail" width={40} height={40} className="rounded-sm border"/>}
                                             </div>
                                         </div>
                                     ))}

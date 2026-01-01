@@ -10,6 +10,7 @@ export interface BaseBody {
 }
 
 export type HairstyleColor = { 
+    name?: string;
     imageUrl: string;
     thumbnailUrl?: string;
 };
