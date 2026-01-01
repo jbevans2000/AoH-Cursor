@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
@@ -589,15 +588,21 @@ export default function ForgePage() {
                                                     <ScrollArea className="h-[55vh] pr-2">
                                                         <div className="grid grid-cols-3 gap-2">
                                                             {ownedHairstyles.map(item => (
-                                                                <Card 
-                                                                    key={item.id} 
-                                                                    className={cn( "cursor-pointer hover:border-primary", equipment.hairstyleId === item.id && "border-2 border-primary" )}
-                                                                    onClick={() => handleEquipItem(item)}
-                                                                >
-                                                                    <CardContent className="p-1 aspect-square">
-                                                                        <Image src={item.thumbnailUrl || item.imageUrl} alt={item.name} width={100} height={100} className="w-full h-full object-contain rounded-sm bg-secondary" />
-                                                                    </CardContent>
-                                                                </Card>
+                                                                <Tooltip key={item.id}>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Card 
+                                                                            className={cn( "cursor-pointer hover:border-primary", equipment.hairstyleId === item.id && "border-2 border-primary" )}
+                                                                            onClick={() => handleEquipItem(item)}
+                                                                        >
+                                                                            <CardContent className="p-1 aspect-square">
+                                                                                <Image src={item.thumbnailUrl || item.imageUrl} alt={item.name} width={100} height={100} className="w-full h-full object-contain rounded-sm bg-secondary" />
+                                                                            </CardContent>
+                                                                        </Card>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
+                                                                        <p>{item.name}</p>
+                                                                    </TooltipContent>
+                                                                </Tooltip>
                                                             ))}
                                                         </div>
                                                         {equippedHairstyle && (
@@ -608,12 +613,19 @@ export default function ForgePage() {
                                                                         const thumbnailUrl = color.thumbnailUrl || color.imageUrl; // Fallback
                                                                         if (!thumbnailUrl) return null;
                                                                         return (
-                                                                            <div 
-                                                                                key={index} 
-                                                                                className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColorIndex === index ? "border-primary ring-2 ring-primary" : "border-transparent")}
-                                                                                onClick={() => setEquipment(prev => ({...prev, hairstyleColorIndex: index}))} >
-                                                                                <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={thumbnailUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
-                                                                            </div>
+                                                                            <Tooltip key={index}>
+                                                                                <TooltipTrigger asChild>
+                                                                                    <div 
+                                                                                        key={index} 
+                                                                                        className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColorIndex === index ? "border-primary ring-2 ring-primary" : "border-transparent")}
+                                                                                        onClick={() => setEquipment(prev => ({...prev, hairstyleColorIndex: index}))} >
+                                                                                        <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={thumbnailUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
+                                                                                    </div>
+                                                                                </TooltipTrigger>
+                                                                                <TooltipContent>
+                                                                                    <p>{color.name || `Color ${index + 1}`}</p>
+                                                                                </TooltipContent>
+                                                                            </Tooltip>
                                                                         )
                                                                     })}
                                                                 </div>
