@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -61,7 +62,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { getGlobalSettings } from '@/ai/flows/manage-settings';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { updateStudentStats, logBestowRewards } from '@/ai/flows/manage-student-stats';
+import { updateStudentStats, logBestowRewards, setGoldToZero, setXpToZero } from '@/ai/flows/manage-student-stats';
 import { TeacherNotesDialog } from '@/components/teacher/teacher-notes-dialog';
 import { HpMpDialog } from '@/components/teacher/hp-mp-dialog';
 import { ImpersonationBanner } from '@/components/dashboard/impersonation-banner';
@@ -163,13 +164,13 @@ export default function Dashboard() {
 
   const [searchTerm, setSearchTerm] = useState('');
 
-  // State for the new guild assignment dialog
   const [isAssignGuildOpen, setIsAssignGuildOpen] = useState(false);
   const [studentToAssign, setStudentToAssign] = useState<Student | null>(null);
   const [destinationGuildId, setDestinationGuildId] = useState<string | null>(null);
   const [isAssigning, setIsAssigning] = useState(false);
   const [studentsToUpdate, setStudentsToUpdate] = useState<Student[]>([]);
 
+    const [isConfirmingZero, setIsConfirmingZero] = useState<'gold' | 'xp' | null>(null);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -204,7 +205,6 @@ export default function Dashboard() {
     }
   }, [companyFilters]);
 
-    // Reset company filter when guild changes
     useEffect(() => {
         if (activeGuild) {
             setCompanyFilters(['all']);
@@ -498,7 +498,6 @@ export default function Dashboard() {
       setIsAwarding(true);
       
       try {
-          // First, update the stats
           const updateResult = await updateStudentStats({
               teacherUid: teacherUidToUse,
               studentUids: selectedStudents,
@@ -511,19 +510,6 @@ export default function Dashboard() {
               throw new Error(updateResult.error || "Failed to update stats.");
           }
 
-          // Then, log the rewards separately
-          const logResult = await logBestowRewards({
-              teacherUid: teacherUidToUse,
-              studentUids: selectedStudents,
-              xp: xpValue,
-              gold: goldValue,
-              reason: awardReason || 'Rewards bestowed by the Guild Leader.',
-          });
-
-          if (!logResult.success) {
-              console.warn("Logging failed after stat update:", logResult.error);
-          }
-          
           toast({
               title: 'Rewards Bestowed!',
               description: `Successfully awarded rewards to ${updateResult.studentCount} student(s).`,
@@ -798,6 +784,29 @@ export default function Dashboard() {
         setIsQuestProgressOpen(true);
     };
 
+    const handleZeroStat = async () => {
+        if (!teacherUidToUse || !isConfirmingZero || selectedStudents.length === 0) return;
+        setIsAwarding(true);
+        try {
+            let result;
+            if (isConfirmingZero === 'gold') {
+                result = await setGoldToZero({ teacherUid: teacherUidToUse, studentUids: selectedStudents });
+                toast({ title: 'Success!', description: `Gold for ${result.studentCount} student(s) has been set to 0.` });
+            } else {
+                result = await setXpToZero({ teacherUid: teacherUidToUse, studentUids: selectedStudents });
+                toast({ title: 'Success!', description: `XP and stats for ${result.studentCount} student(s) have been reset to Level 1.` });
+            }
+            if (!result.success) throw new Error(result.error);
+            setSelectedStudents([]);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Action Failed', description: error.message });
+        } finally {
+            setIsAwarding(false);
+            setIsConfirmingZero(null);
+        }
+    };
+
+
     const visibleStudentUids = getVisibleStudentUids();
     const allVisibleSelected = visibleStudentUids.length > 0 && visibleStudentUids.every(uid => selectedStudents.includes(uid));
 
@@ -1037,7 +1046,7 @@ export default function Dashboard() {
                                     <Check className="mr-2 h-4 w-4" />
                                     <span>Manage Quest Completion</span>
                                 </DropdownMenuItem>
-                                 <DropdownMenuItem onClick={handleOpenBulkQuestProgressDialog} disabled={selectedStudents.length === 0}>
+                                 <DropdownMenuItem onSelect={handleOpenBulkQuestProgressDialog} disabled={selectedStudents.length === 0}>
                                     <BookOpen className="mr-2 h-4 w-4" />
                                     Set Quest Progress
                                 </DropdownMenuItem>
@@ -1048,6 +1057,15 @@ export default function Dashboard() {
                                 <DropdownMenuItem onClick={() => router.push('/teacher/gamelog')}>
                                     <BookOpen className="mr-2 h-4 w-4" />
                                     <span>The Chronicler's Scroll</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => setIsConfirmingZero('gold')} disabled={selectedStudents.length === 0} className="text-destructive focus:text-destructive">
+                                    <Coins className="mr-2 h-4 w-4"/>
+                                    Set Selected Gold to 0
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setIsConfirmingZero('xp')} disabled={selectedStudents.length === 0} className="text-destructive focus:text-destructive">
+                                    <Star className="mr-2 h-4 w-4"/>
+                                    Set Selected XP to 0
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 {(!isCoTeacher || teacherData?.permissions?.canSetDailyReminder) && (
@@ -1126,7 +1144,7 @@ export default function Dashboard() {
                             </DropdownMenuContent>
                         </DropdownMenu>
                         
-                         <Button variant="outline" onClick={() => handleOpenMessageCenter()} className="text-black border-black">
+                         <Button variant="outline" className="border border-black" onClick={() => handleOpenMessageCenter()}>
                             <MessageSquare className="mr-2 h-4 w-4" /> Student Messages
                         </Button>
                         
@@ -1441,6 +1459,25 @@ export default function Dashboard() {
                     companies={companies}
                     activeGuildId={activeGuild?.id || 'primary'}
                 />
+                 <AlertDialog open={isConfirmingZero !== null} onOpenChange={() => setIsConfirmingZero(null)}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                {isConfirmingZero === 'gold' 
+                                ? `This will permanently set the Gold for ${selectedStudents.length} student(s) to 0. This cannot be undone.`
+                                : `This will permanently reset all XP and stats to Level 1 for ${selectedStudents.length} student(s). This cannot be undone.`
+                                }
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleZeroStat} disabled={isAwarding} className="bg-destructive hover:bg-destructive/90">
+                                {isAwarding ? <Loader2 className="h-4 w-4 animate-spin"/> : `Yes, Set to 0`}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </div>
       );

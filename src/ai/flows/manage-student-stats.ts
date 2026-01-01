@@ -5,8 +5,10 @@
 import { doc, writeBatch, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { logAvatarEvent, type LogEventSource } from '@/lib/avatar-log';
-import { handleLevelChange, MAX_LEVEL, XP_FOR_MAX_LEVEL } from '@/lib/game-mechanics';
+import { handleLevelChange, MAX_LEVEL, XP_FOR_MAX_LEVEL, calculateBaseMaxHp } from '@/lib/game-mechanics';
 import type { Student } from '@/lib/data';
+import { classData } from '@/lib/data';
+
 
 interface UpdateStatsInput {
     teacherUid: string;
@@ -89,7 +91,6 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                 if (Object.keys(updates).length > 0) {
                     batch.update(studentRef, updates);
                     
-                    // Always log the event and collect the promise
                     if (xpChange !== 0 || goldChange !== 0 || hpChange !== 0 || mpChange !== 0) {
                         const logPromise = logAvatarEvent(teacherUid, uid, {
                             source: 'Teacher Award',
@@ -196,7 +197,6 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
     
     await updateDoc(studentRef, updates);
     
-    // Log the change if it's not a max stat change
     if (stat === 'xp' || stat === 'gold' || stat === 'hp' || stat === 'mp') {
         const logData: {
             source: LogEventSource;
@@ -226,4 +226,84 @@ export async function setStudentStat(input: SetStatInput): Promise<{success: boo
     console.error("Error in setStudentStat:", error);
     return { success: false, error: error.message || 'Failed to update stat.' };
   }
+}
+
+interface ZeroStatInput {
+    teacherUid: string;
+    studentUids: string[];
+}
+
+export async function setGoldToZero(input: ZeroStatInput): Promise<UpdateStatsResponse> {
+    const { teacherUid, studentUids } = input;
+    if (!teacherUid || studentUids.length === 0) {
+        return { success: false, error: 'Invalid input provided.' };
+    }
+    
+    const batch = writeBatch(db);
+    const logPromises: Promise<void>[] = [];
+    
+    for (const uid of studentUids) {
+        const studentRef = doc(db, 'teachers', teacherUid, 'students', uid);
+        batch.update(studentRef, { gold: 0 });
+        
+        const logPromise = logAvatarEvent(teacherUid, uid, {
+            source: 'Manual Edit',
+            reason: "Teacher set all Gold to 0.",
+        });
+        logPromises.push(logPromise);
+    }
+    
+    try {
+        await batch.commit();
+        await Promise.all(logPromises);
+        return { success: true, studentCount: studentUids.length };
+    } catch (error: any) {
+        console.error("Error setting gold to zero:", error);
+        return { success: false, error: error.message || "Failed to set gold to zero." };
+    }
+}
+
+export async function setXpToZero(input: ZeroStatInput): Promise<UpdateStatsResponse> {
+    const { teacherUid, studentUids } = input;
+    if (!teacherUid || studentUids.length === 0) {
+        return { success: false, error: 'Invalid input provided.' };
+    }
+
+    const batch = writeBatch(db);
+    const logPromises: Promise<void>[] = [];
+    
+    for (const uid of studentUids) {
+        const studentRef = doc(db, 'teachers', teacherUid, 'students', uid);
+        const studentSnap = await getDoc(studentRef);
+
+        if (studentSnap.exists()) {
+            const studentData = studentSnap.data() as Student;
+            const baseStats = classData[studentData.class]?.baseStats || { hp: 10, mp: 10 };
+            
+            batch.update(studentRef, {
+                xp: 0,
+                level: 1,
+                maxHp: baseStats.hp,
+                maxMp: baseStats.mp,
+                hp: baseStats.hp,
+                mp: baseStats.mp,
+                unseenLevelUp: false,
+            });
+            
+            const logPromise = logAvatarEvent(teacherUid, uid, {
+                source: 'Manual Edit',
+                reason: "Teacher reset all XP and stats to Level 1.",
+            });
+            logPromises.push(logPromise);
+        }
+    }
+    
+    try {
+        await batch.commit();
+        await Promise.all(logPromises);
+        return { success: true, studentCount: studentUids.length };
+    } catch (error: any) {
+        console.error("Error setting XP to zero:", error);
+        return { success: false, error: error.message || "Failed to set XP to zero." };
+    }
 }
