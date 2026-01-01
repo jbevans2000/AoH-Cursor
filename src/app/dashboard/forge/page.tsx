@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
@@ -11,7 +12,7 @@ import type { Student } from '@/lib/data';
 import { type ArmorPiece, type Hairstyle, type BaseBody, type ArmorSlot, type HairstyleColor } from '@/lib/forge';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Save, Loader2, Hammer, Layers, Eye, Camera, X, Shirt, ArrowRight, ChevronsRight, ChevronsLeft, ShirtIcon, UserCheck, ChevronDown, Wand2, Scaling, Orbit, Scissors, Edit, Trash2, Gem, Package } from 'lucide-react';
+import { ArrowLeft, Save, Loader2, Hammer, Layers, Eye, Camera, X, Shirt, ArrowRight, ChevronsRight, ChevronsLeft, ShirtIcon, UserCheck, ChevronDown, Wand2, Scaling, Orbit, Scissors, Edit, Trash2, Gem, Package, Star, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -38,6 +39,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { avatarData } from '@/lib/avatars';
 import dynamic from 'next/dynamic';
 import { saveCustomAvatar } from '@/ai/flows/manage-avatar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const CharacterCanvas = dynamic(() => import('@/components/dashboard/character-canvas'), {
     ssr: false,
@@ -503,272 +511,287 @@ export default function ForgePage() {
     }
 
     return (
-        <div className="flex min-h-screen w-full flex-col bg-muted/40">
-             <AlertDialog open={isAvatarSetDialogOpen} onOpenChange={setIsAvatarSetDialogOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Avatar Set!</AlertDialogTitle>
-                        <AlertDialogDescription>
-                           Your new look is now your main avatar!
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogAction onClick={() => { router.push('/dashboard') }}>
-                            Return to Dashboard
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-            {student && <ArmoryDialog isOpen={isArmoryOpen} onOpenChange={setIsArmoryOpen} student={student} allArmor={allArmor} itemType='armor' />}
-            {student && <ArmoryDialog isOpen={isStableOpen} onOpenChange={setIsStableOpen} student={student} allArmor={allArmor} itemType='pet' />}
-            <DashboardHeader />
-            <main className="flex-1 p-4 md:p-6 lg:p-8">
-                 <div className="w-full max-w-7xl mx-auto space-y-4">
-                     <div className="flex justify-between items-center">
-                        <Button variant="outline" onClick={() => router.push('/dashboard')}><ArrowLeft className="mr-2 h-4 w-4"/> Back to Dashboard</Button>
-                        <div className="flex gap-2">
-                             <Button onClick={() => setIsArmoryOpen(true)}>
-                                <Hammer className="mr-2 h-4 w-4"/>
-                                The Armory
-                             </Button>
-                             <Button onClick={() => setIsStableOpen(true)}>
-                                <Gem className="mr-2 h-4 w-4"/>
-                                The Stable
-                             </Button>
-                             <Button variant="secondary" onClick={handleUnequipAll}><ShirtIcon className="mr-2 h-4 w-4" />Unequip All</Button>
-                            <Button variant="default" onClick={handleSetAvatar} disabled={isSettingAvatar || (!selectedStaticAvatarUrl && !equipment.bodyId && !equipment.petId)}>
-                                {isSettingAvatar ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Camera className="mr-2 h-4 w-4" />}
-                                Set as Custom Avatar
-                            </Button>
+        <TooltipProvider>
+            <div className="flex min-h-screen w-full flex-col bg-muted/40">
+                <AlertDialog open={isAvatarSetDialogOpen} onOpenChange={setIsAvatarSetDialogOpen}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Avatar Set!</AlertDialogTitle>
+                            <AlertDialogDescription>
+                            Your new look is now your main avatar!
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogAction onClick={() => { router.push('/dashboard') }}>
+                                Return to Dashboard
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+                {student && <ArmoryDialog isOpen={isArmoryOpen} onOpenChange={setIsArmoryOpen} student={student} allArmor={allArmor} itemType='armor' />}
+                {student && <ArmoryDialog isOpen={isStableOpen} onOpenChange={setIsStableOpen} student={student} allArmor={allArmor} itemType='pet' />}
+                <DashboardHeader />
+                <main className="flex-1 p-4 md:p-6 lg:p-8">
+                    <div className="w-full max-w-7xl mx-auto space-y-4">
+                        <div className="flex justify-between items-center">
+                            <Button variant="outline" onClick={() => router.push('/dashboard')}><ArrowLeft className="mr-2 h-4 w-4"/> Back to Dashboard</Button>
+                            <div className="flex gap-2">
+                                <Button onClick={() => setIsArmoryOpen(true)}>
+                                    <Hammer className="mr-2 h-4 w-4"/>
+                                    The Armory
+                                </Button>
+                                <Button onClick={() => setIsStableOpen(true)}>
+                                    <Gem className="mr-2 h-4 w-4"/>
+                                    The Stable
+                                </Button>
+                                <Button variant="secondary" onClick={handleUnequipAll}><ShirtIcon className="mr-2 h-4 w-4" />Unequip All</Button>
+                                <Button variant="default" onClick={handleSetAvatar} disabled={isSettingAvatar || (!selectedStaticAvatarUrl && !equipment.bodyId && !equipment.petId)}>
+                                    {isSettingAvatar ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Camera className="mr-2 h-4 w-4" />}
+                                    Set as Custom Avatar
+                                </Button>
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                        <div className="lg:col-span-3 flex flex-col gap-6">
-                            <Card className="h-auto flex flex-col">
-                                <CardHeader>
-                                    <CardTitle>The Forge</CardTitle>
-                                    <CardDescription>Select your equipment.</CardDescription>
-                                </CardHeader>
-                                <CardContent className="flex-grow overflow-hidden">
-                                    <Tabs defaultValue="body" className="w-full h-full flex flex-col">
-                                        <TabsList className="grid w-full grid-cols-3">
-                                            <TabsTrigger value="body">Body</TabsTrigger>
-                                            <TabsTrigger value="hair">Hair</TabsTrigger>
-                                            <TabsTrigger value="armor">Armor</TabsTrigger>
-                                        </TabsList>
-                                        <div className="flex-grow mt-4">
-                                            <TabsContent value="body" className="p-1">
-                                                {allBodies && allBodies.length > 0 ? (
-                                                    <div className="grid grid-cols-3 gap-2">
-                                                        {allBodies.map(item => (
-                                                            <Card 
-                                                                key={item.id} 
-                                                                className={cn( "cursor-pointer hover:border-primary", equipment.bodyId === item.id && "border-2 border-primary" )}
-                                                                onClick={() => handleBodySelect(item.id)} >
-                                                                <CardContent className="p-1 aspect-square">
-                                                                    <Image src={item.thumbnailUrl || item.imageUrl} alt={item.name} width={100} height={100} className="w-full h-full object-contain rounded-sm bg-secondary" />
-                                                                </CardContent>
-                                                            </Card>
-                                                        ))}
-                                                    </div>
-                                                ) : <p className="text-muted-foreground text-sm col-span-3 text-center py-2">No base bodies found.</p>}
-                                            </TabsContent>
-                                            <TabsContent value="hair" className="p-1">
-                                                <ScrollArea className="h-[55vh] pr-2">
-                                                    <div className="grid grid-cols-3 gap-2">
-                                                        {ownedHairstyles.map(item => (
-                                                            <Card 
-                                                                key={item.id} 
-                                                                className={cn( "cursor-pointer hover:border-primary", equipment.hairstyleId === item.id && "border-2 border-primary" )}
-                                                                onClick={() => handleEquipItem(item)}
-                                                            >
-                                                                <CardContent className="p-1 aspect-square">
-                                                                    <Image src={item.thumbnailUrl || item.imageUrl} alt={item.name} width={100} height={100} className="w-full h-full object-contain rounded-sm bg-secondary" />
-                                                                </CardContent>
-                                                            </Card>
-                                                        ))}
-                                                    </div>
-                                                     {equippedHairstyle && (
-                                                        <div className="mt-4">
-                                                            <Label className="font-semibold">Color</Label>
-                                                            <div className="grid grid-cols-5 gap-2 mt-2">
-                                                                {(student.gender === 'female' ? equippedHairstyle.femaleColorImages : equippedHairstyle.maleColorImages)?.map((color, index) => {
-                                                                    const thumbnailUrl = color.thumbnailUrl || color.imageUrl; // Fallback
-                                                                    if (!thumbnailUrl) return null;
-                                                                    return (
-                                                                        <div 
-                                                                            key={index} 
-                                                                            className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColorIndex === index ? "border-primary ring-2 ring-primary" : "border-transparent")}
-                                                                            onClick={() => setEquipment(prev => ({...prev, hairstyleColorIndex: index}))} >
-                                                                            <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={thumbnailUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
-                                                                        </div>
-                                                                    )
-                                                                })}
-                                                            </div>
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            <div className="lg:col-span-3 flex flex-col gap-6">
+                                <Card className="h-auto flex flex-col">
+                                    <CardHeader>
+                                        <CardTitle>The Forge</CardTitle>
+                                        <CardDescription>Select your equipment.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="flex-grow overflow-hidden">
+                                        <Tabs defaultValue="body" className="w-full h-full flex flex-col">
+                                            <TabsList className="grid w-full grid-cols-3">
+                                                <TabsTrigger value="body">Body</TabsTrigger>
+                                                <TabsTrigger value="hair">Hair</TabsTrigger>
+                                                <TabsTrigger value="armor">Armor</TabsTrigger>
+                                            </TabsList>
+                                            <div className="flex-grow mt-4">
+                                                <TabsContent value="body" className="p-1">
+                                                    {allBodies && allBodies.length > 0 ? (
+                                                        <div className="grid grid-cols-3 gap-2">
+                                                            {allBodies.map(item => (
+                                                                <Card 
+                                                                    key={item.id} 
+                                                                    className={cn( "cursor-pointer hover:border-primary", equipment.bodyId === item.id && "border-2 border-primary" )}
+                                                                    onClick={() => handleBodySelect(item.id)} >
+                                                                    <CardContent className="p-1 aspect-square">
+                                                                        <Image src={item.thumbnailUrl || item.imageUrl} alt={item.name} width={100} height={100} className="w-full h-full object-contain rounded-sm bg-secondary" />
+                                                                    </CardContent>
+                                                                </Card>
+                                                            ))}
                                                         </div>
-                                                     )}
-                                                </ScrollArea>
-                                            </TabsContent>
-                                            <TabsContent value="armor" className="p-1">
-                                                <ScrollArea className="h-[55vh] pr-2">
-                                                    <div className="space-y-4">
-                                                        {armorSlotOrder.map(slot => (
-                                                            <div key={slot}>
-                                                                <h4 className="capitalize font-semibold mb-2 text-center border-b pb-1">{slot}</h4>
-                                                                <div className="grid grid-cols-3 gap-2">
-                                                                    {armorBySlot[slot]?.length === 0 ? (
-                                                                        <p className="text-muted-foreground text-sm col-span-3 text-center py-2">No items owned.</p>
-                                                                    ) : (
-                                                                        armorBySlot[slot].map(item => {
-                                                                            const slotKey = `${item.slot}Id` as keyof typeof equipment;
-                                                                            const isEquipped = equipment[slotKey as keyof typeof equipment] === item.id;
-                                                                            return (
-                                                                                <Card 
-                                                                                    key={item.id} 
-                                                                                    className={cn("cursor-pointer hover:border-primary", isEquipped && "border-2 border-primary")}
-                                                                                    onClick={() => handleEquipItem(item)} >
-                                                                                    <CardContent className="p-1 aspect-square">
-                                                                                        <Image src={item.thumbnailUrl || item.imageUrl} alt={item.name} width={100} height={100} className="w-full h-full object-contain rounded-sm bg-secondary" />
-                                                                                    </CardContent>
-                                                                                </Card>
-                                                                            )
-                                                                        })
-                                                                    )}
+                                                    ) : <p className="text-muted-foreground text-sm col-span-3 text-center py-2">No base bodies found.</p>}
+                                                </TabsContent>
+                                                <TabsContent value="hair" className="p-1">
+                                                    <ScrollArea className="h-[55vh] pr-2">
+                                                        <div className="grid grid-cols-3 gap-2">
+                                                            {ownedHairstyles.map(item => (
+                                                                <Card 
+                                                                    key={item.id} 
+                                                                    className={cn( "cursor-pointer hover:border-primary", equipment.hairstyleId === item.id && "border-2 border-primary" )}
+                                                                    onClick={() => handleEquipItem(item)}
+                                                                >
+                                                                    <CardContent className="p-1 aspect-square">
+                                                                        <Image src={item.thumbnailUrl || item.imageUrl} alt={item.name} width={100} height={100} className="w-full h-full object-contain rounded-sm bg-secondary" />
+                                                                    </CardContent>
+                                                                </Card>
+                                                            ))}
+                                                        </div>
+                                                        {equippedHairstyle && (
+                                                            <div className="mt-4">
+                                                                <Label className="font-semibold">Color</Label>
+                                                                <div className="grid grid-cols-5 gap-2 mt-2">
+                                                                    {(student.gender === 'female' ? equippedHairstyle.femaleColorImages : equippedHairstyle.maleColorImages)?.map((color, index) => {
+                                                                        const thumbnailUrl = color.thumbnailUrl || color.imageUrl; // Fallback
+                                                                        if (!thumbnailUrl) return null;
+                                                                        return (
+                                                                            <div 
+                                                                                key={index} 
+                                                                                className={cn("h-12 w-12 rounded-md border-2 cursor-pointer", equipment.hairstyleColorIndex === index ? "border-primary ring-2 ring-primary" : "border-transparent")}
+                                                                                onClick={() => setEquipment(prev => ({...prev, hairstyleColorIndex: index}))} >
+                                                                                <div className="w-full h-full rounded-sm bg-secondary p-1"><Image src={thumbnailUrl} alt={`Color ${index+1}`} width={48} height={48} className="w-full h-full object-contain"/></div>
+                                                                            </div>
+                                                                        )
+                                                                    })}
                                                                 </div>
                                                             </div>
-                                                        ))}
-                                                    </div>
-                                                </ScrollArea>
-                                            </TabsContent>
-                                        </div>
-                                    </Tabs>
+                                                        )}
+                                                    </ScrollArea>
+                                                </TabsContent>
+                                                <TabsContent value="armor" className="p-1">
+                                                    <ScrollArea className="h-[55vh] pr-2">
+                                                        <Accordion type="multiple" defaultValue={armorSlotOrder} className="w-full">
+                                                            {armorSlotOrder.map(slot => (
+                                                                <AccordionItem value={slot} key={slot}>
+                                                                    <AccordionTrigger className="capitalize text-lg font-semibold">
+                                                                        {slot}
+                                                                    </AccordionTrigger>
+                                                                    <AccordionContent>
+                                                                        <div className="grid grid-cols-3 gap-2">
+                                                                            {armorBySlot[slot]?.length === 0 ? (
+                                                                                <p className="text-muted-foreground text-sm col-span-3 text-center py-2">No items owned.</p>
+                                                                            ) : (
+                                                                                armorBySlot[slot].map(item => {
+                                                                                    const slotKey = `${item.slot}Id` as keyof typeof equipment;
+                                                                                    const isEquipped = equipment[slotKey as keyof typeof equipment] === item.id;
+                                                                                    return (
+                                                                                        <Tooltip key={item.id}>
+                                                                                            <TooltipTrigger asChild>
+                                                                                                <Card 
+                                                                                                    className={cn("cursor-pointer hover:border-primary", isEquipped && "border-2 border-primary")}
+                                                                                                    onClick={() => handleEquipItem(item)} >
+                                                                                                    <CardContent className="p-1 aspect-square">
+                                                                                                        <Image src={item.thumbnailUrl || item.imageUrl} alt={item.name} width={100} height={100} className="w-full h-full object-contain rounded-sm bg-secondary" />
+                                                                                                    </CardContent>
+                                                                                                </Card>
+                                                                                            </TooltipTrigger>
+                                                                                            <TooltipContent>
+                                                                                                <p className="font-bold">{item.name}</p>
+                                                                                                {item.setName && <p className="font-semibold text-primary">{item.setName}</p>}
+                                                                                                <p><span className="flex items-center gap-1"><Star className="h-4 w-4" /> Lvl {item.levelRequirement}</span></p>
+                                                                                                <p><span className="flex items-center gap-1"><ShieldCheck className="h-4 w-4" /> {item.classRequirement}</span></p>
+                                                                                            </TooltipContent>
+                                                                                        </Tooltip>
+                                                                                    )
+                                                                                })
+                                                                            )}
+                                                                        </div>
+                                                                    </AccordionContent>
+                                                                </AccordionItem>
+                                                            ))}
+                                                        </Accordion>
+                                                    </ScrollArea>
+                                                </TabsContent>
+                                            </div>
+                                        </Tabs>
+                                    </CardContent>
+                                </Card>
+                                <div className="grid grid-cols-1 gap-6">
+                                    <Card>
+                                        <CardHeader><CardTitle>Backgrounds</CardTitle></CardHeader>
+                                        <CardContent className="grid grid-cols-3 gap-2">
+                                            {backgroundImages.map((bg, index) => (
+                                                <div key={index} className={cn("border p-1 rounded-md cursor-pointer hover:border-primary", equipment.backgroundUrl === bg.imageUrl && "border-primary ring-2 ring-primary")} onClick={() => setEquipment(prev => ({...prev, backgroundUrl: bg.imageUrl}))}>
+                                                    <Image src={bg.thumbnailUrl} alt="Background" width={150} height={100} className="w-full h-auto object-cover rounded-sm" />
+                                                </div>
+                                            ))}
+                                        </CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardHeader><CardTitle>My Pets</CardTitle></CardHeader>
+                                        <CardContent className="grid grid-cols-3 gap-2">
+                                            {ownedPets.length > 0 ? ownedPets.map(pet => (
+                                                <div key={pet.id} className={cn("border p-1 rounded-md cursor-pointer hover:border-primary", equipment.petId === pet.id && "border-primary ring-2 ring-primary")} onClick={() => handleEquipItem(pet)}>
+                                                    <Image src={pet.thumbnailUrl || pet.imageUrl} alt={pet.name} width={100} height={100} className="w-full h-auto object-contain rounded-sm bg-secondary" />
+                                                </div>
+                                            )) : <p className="text-muted-foreground text-sm col-span-3 text-center py-2">Visit The Stable to purchase pets.</p>}
+                                        </CardContent>
+                                    </Card>
+                                </div>
+                            </div>
+                            
+                            <div className="lg:col-span-9 relative" onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+                            <div
+                                    className="relative w-full aspect-square bg-gray-700 rounded-lg p-2"
+                                    onMouseMove={handleMouseMove}
+                                >
+                                    <CharacterCanvas 
+                                        student={student}
+                                        allBodies={allBodies}
+                                        equipment={equipment}
+                                        allHairstyles={allArmor.filter(a=>a.slot === 'Hairstyle') as ArmorPiece[]}
+                                        allArmor={allArmor}
+                                        equippedPet={equippedPet}
+                                        onMouseDown={handlePetMouseDown}
+                                        activePieceId={activePiece?.id || null}
+                                        isPreviewMode={isPreviewMode}
+                                        localPetTransforms={localPetTransforms}
+                                        selectedStaticAvatarUrl={selectedStaticAvatarUrl}
+                                    />
+
+                                    <div className="absolute top-0 right-0 h-full p-2 z-20">
+                                        <Collapsible
+                                            open={isControlsOpen}
+                                            onOpenChange={setIsControlsOpen}
+                                            className="relative h-full"
+                                        >
+                                            <CollapsibleTrigger asChild>
+                                                <Button variant="secondary" size="icon" className="absolute top-0 -left-12">
+                                                    {isControlsOpen ? <ChevronsRight /> : <ChevronsLeft />}
+                                                </Button>
+                                            </CollapsibleTrigger>
+                                            <CollapsibleContent asChild>
+                                                <Card className="w-64 h-full bg-background/80 backdrop-blur-sm flex flex-col">
+                                                    <CardHeader>
+                                                        <CardTitle>Controls</CardTitle>
+                                                        <div className="flex items-center space-x-2 pt-2">
+                                                            <Label htmlFor="preview-mode" className="flex items-center gap-1 cursor-pointer"><Eye className="h-4 w-4"/> Preview</Label>
+                                                            <Switch id="preview-mode" checked={isPreviewMode} onCheckedChange={setIsPreviewMode} />
+                                                        </div>
+                                                    </CardHeader>
+                                                    <ScrollArea className="flex-grow">
+                                                        <CardContent className="space-y-4">
+                                                            <div className="space-y-1">
+                                                            <p className="text-sm text-muted-foreground">Click a pet on the canvas to select it for editing.</p>
+                                                            </div>
+                                                            {activePetTransform ? (
+                                                                <div className="space-y-4 animate-in fade-in-50">
+                                                                    <p className="font-bold text-center">Editing: <span className="text-primary">{activePiece?.name}</span></p>
+                                                                    <div className="space-y-2">
+                                                                        <Label htmlFor="x-pos">X Position: {activePetTransform.x.toFixed(2)}%</Label>
+                                                                        <Slider id="x-pos" value={[activePetTransform.x]} onValueChange={([val]) => handlePetSliderChange('x', val)} min={0} max={100} step={0.1} disabled={isPreviewMode}/>
+                                                                    </div>
+                                                                    <div className="space-y-2">
+                                                                        <Label htmlFor="y-pos">Y Position: {activePetTransform.y.toFixed(2)}%</Label>
+                                                                        <Slider id="y-pos" value={[activePetTransform.y]} onValueChange={([val]) => handlePetSliderChange('y', val)} min={0} max={100} step={0.1} disabled={isPreviewMode}/>
+                                                                    </div>
+                                                                    <div className="space-y-2">
+                                                                        <Label htmlFor="scale">Scale: {activePetTransform.scale.toFixed(1)}%</Label>
+                                                                        <Slider id="scale" value={[activePetTransform.scale]} onValueChange={([val]) => handlePetSliderChange('scale', val)} min={10} max={150} step={0.5} disabled={isPreviewMode}/>
+                                                                    </div>
+                                                                    <div className="space-y-2">
+                                                                        <Label htmlFor="rotation">Rotation: {activePetTransform.rotation || 0}°</Label>
+                                                                        <Slider id="rotation" value={[activePetTransform.rotation || 0]} onValueChange={([val]) => handlePetSliderChange('rotation', val)} min={-180} max={180} step={1} disabled={isPreviewMode} />
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                <p className="text-sm text-muted-foreground text-center">Select a pet to see its controls.</p>
+                                                            )}
+                                                        </CardContent>
+                                                    </ScrollArea>
+                                                </Card>
+                                            </CollapsibleContent>
+                                        </Collapsible>
+                                    </div>
+                            </div>
+                            {equipment.bodyId && (
+                                    <div className="flex justify-between items-center w-full max-w-sm mt-2 mx-auto">
+                                        <Button variant="outline" onClick={() => handleBodyCycle('prev')}>
+                                            <ArrowLeft className="h-5 w-5" />
+                                        </Button>
+                                        <span className="font-semibold">{allBodies.find(b => b.id === equipment.bodyId)?.name || 'Body Type'}</span>
+                                        <Button variant="outline" onClick={() => handleBodyCycle('next')}>
+                                            <ArrowRight className="h-5 w-5" />
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        <div className="mt-8">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Or, Choose from a Pre-Made Avatar You Have Unlocked!</CardTitle>
+                                    <CardDescription>Select one of your unlocked static avatars. This will unequip any custom items.</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    {renderStaticAvatarGroups()}
                                 </CardContent>
                             </Card>
-                             <div className="grid grid-cols-1 gap-6">
-                                <Card>
-                                    <CardHeader><CardTitle>Backgrounds</CardTitle></CardHeader>
-                                    <CardContent className="grid grid-cols-3 gap-2">
-                                        {backgroundImages.map((bg, index) => (
-                                            <div key={index} className={cn("border p-1 rounded-md cursor-pointer hover:border-primary", equipment.backgroundUrl === bg.imageUrl && "border-primary ring-2 ring-primary")} onClick={() => setEquipment(prev => ({...prev, backgroundUrl: bg.imageUrl}))}>
-                                                <Image src={bg.thumbnailUrl} alt="Background" width={150} height={100} className="w-full h-auto object-cover rounded-sm" />
-                                            </div>
-                                        ))}
-                                    </CardContent>
-                                </Card>
-                                <Card>
-                                    <CardHeader><CardTitle>My Pets</CardTitle></CardHeader>
-                                    <CardContent className="grid grid-cols-3 gap-2">
-                                        {ownedPets.length > 0 ? ownedPets.map(pet => (
-                                            <div key={pet.id} className={cn("border p-1 rounded-md cursor-pointer hover:border-primary", equipment.petId === pet.id && "border-primary ring-2 ring-primary")} onClick={() => handleEquipItem(pet)}>
-                                                <Image src={pet.thumbnailUrl || pet.imageUrl} alt={pet.name} width={100} height={100} className="w-full h-auto object-contain rounded-sm bg-secondary" />
-                                            </div>
-                                        )) : <p className="text-muted-foreground text-sm col-span-3 text-center py-2">Visit The Stable to purchase pets.</p>}
-                                    </CardContent>
-                                </Card>
-                             </div>
                         </div>
-                        
-                        <div className="lg:col-span-9 relative" onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
-                           <div
-                                className="relative w-full aspect-square bg-gray-700 rounded-lg p-2"
-                                onMouseMove={handleMouseMove}
-                            >
-                                <CharacterCanvas 
-                                    student={student}
-                                    allBodies={allBodies}
-                                    equipment={equipment}
-                                    allHairstyles={allArmor.filter(a=>a.slot === 'Hairstyle') as ArmorPiece[]}
-                                    allArmor={allArmor}
-                                    equippedPet={equippedPet}
-                                    onMouseDown={handlePetMouseDown}
-                                    activePieceId={activePiece?.id || null}
-                                    isPreviewMode={isPreviewMode}
-                                    localPetTransforms={localPetTransforms}
-                                    selectedStaticAvatarUrl={selectedStaticAvatarUrl}
-                                />
-
-                                <div className="absolute top-0 right-0 h-full p-2 z-20">
-                                    <Collapsible
-                                        open={isControlsOpen}
-                                        onOpenChange={setIsControlsOpen}
-                                        className="relative h-full"
-                                    >
-                                        <CollapsibleTrigger asChild>
-                                            <Button variant="secondary" size="icon" className="absolute top-0 -left-12">
-                                                {isControlsOpen ? <ChevronsRight /> : <ChevronsLeft />}
-                                            </Button>
-                                        </CollapsibleTrigger>
-                                        <CollapsibleContent asChild>
-                                            <Card className="w-64 h-full bg-background/80 backdrop-blur-sm flex flex-col">
-                                                <CardHeader>
-                                                    <CardTitle>Controls</CardTitle>
-                                                    <div className="flex items-center space-x-2 pt-2">
-                                                        <Label htmlFor="preview-mode" className="flex items-center gap-1 cursor-pointer"><Eye className="h-4 w-4"/> Preview</Label>
-                                                        <Switch id="preview-mode" checked={isPreviewMode} onCheckedChange={setIsPreviewMode} />
-                                                    </div>
-                                                </CardHeader>
-                                                <ScrollArea className="flex-grow">
-                                                    <CardContent className="space-y-4">
-                                                        <div className="space-y-1">
-                                                          <p className="text-sm text-muted-foreground">Click a pet on the canvas to select it for editing.</p>
-                                                        </div>
-                                                        {activePetTransform ? (
-                                                            <div className="space-y-4 animate-in fade-in-50">
-                                                                <p className="font-bold text-center">Editing: <span className="text-primary">{activePiece?.name}</span></p>
-                                                                <div className="space-y-2">
-                                                                    <Label htmlFor="x-pos">X Position: {activePetTransform.x.toFixed(2)}%</Label>
-                                                                    <Slider id="x-pos" value={[activePetTransform.x]} onValueChange={([val]) => handlePetSliderChange('x', val)} min={0} max={100} step={0.1} disabled={isPreviewMode}/>
-                                                                </div>
-                                                                <div className="space-y-2">
-                                                                    <Label htmlFor="y-pos">Y Position: {activePetTransform.y.toFixed(2)}%</Label>
-                                                                    <Slider id="y-pos" value={[activePetTransform.y]} onValueChange={([val]) => handlePetSliderChange('y', val)} min={0} max={100} step={0.1} disabled={isPreviewMode}/>
-                                                                </div>
-                                                                <div className="space-y-2">
-                                                                    <Label htmlFor="scale">Scale: {activePetTransform.scale.toFixed(1)}%</Label>
-                                                                    <Slider id="scale" value={[activePetTransform.scale]} onValueChange={([val]) => handlePetSliderChange('scale', val)} min={10} max={150} step={0.5} disabled={isPreviewMode}/>
-                                                                </div>
-                                                                <div className="space-y-2">
-                                                                    <Label htmlFor="rotation">Rotation: {activePetTransform.rotation || 0}°</Label>
-                                                                    <Slider id="rotation" value={[activePetTransform.rotation || 0]} onValueChange={([val]) => handlePetSliderChange('rotation', val)} min={-180} max={180} step={1} disabled={isPreviewMode} />
-                                                                </div>
-                                                            </div>
-                                                        ) : (
-                                                            <p className="text-sm text-muted-foreground text-center">Select a pet to see its controls.</p>
-                                                        )}
-                                                    </CardContent>
-                                                </ScrollArea>
-                                            </Card>
-                                        </CollapsibleContent>
-                                    </Collapsible>
-                                </div>
-                           </div>
-                           {equipment.bodyId && (
-                                <div className="flex justify-between items-center w-full max-w-sm mt-2 mx-auto">
-                                    <Button variant="outline" onClick={() => handleBodyCycle('prev')}>
-                                        <ArrowLeft className="h-5 w-5" />
-                                    </Button>
-                                    <span className="font-semibold">{allBodies.find(b => b.id === equipment.bodyId)?.name || 'Body Type'}</span>
-                                    <Button variant="outline" onClick={() => handleBodyCycle('next')}>
-                                        <ArrowRight className="h-5 w-5" />
-                                    </Button>
-                                </div>
-                            )}
-                        </div>
-                     </div>
-                     <div className="mt-8">
-                         <Card>
-                             <CardHeader>
-                                 <CardTitle>Or, Choose from a Pre-Made Avatar You Have Unlocked!</CardTitle>
-                                 <CardDescription>Select one of your unlocked static avatars. This will unequip any custom items.</CardDescription>
-                             </CardHeader>
-                             <CardContent>
-                                {renderStaticAvatarGroups()}
-                             </CardContent>
-                         </Card>
-                     </div>
-                 </div>
-            </main>
-        </div>
+                    </div>
+                </main>
+            </div>
+        </TooltipProvider>
     );
 }
