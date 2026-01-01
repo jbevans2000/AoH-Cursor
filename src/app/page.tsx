@@ -88,7 +88,7 @@ export default function SplashPage() {
         <div className="w-full max-w-4xl mx-auto aspect-video rounded-xl overflow-hidden shadow-2xl border-4 border-primary/50 my-8">
             <iframe
                 className="w-full h-full"
-                src={getYouTubeEmbedUrl("https://www.youtube.com/watch?v=7-pLyi3D9Bg")}
+                src={getYouTubeEmbedUrl("https://youtu.be/McpmDwA4uw8")}
                 title="YouTube video player"
                 frameBorder="0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
