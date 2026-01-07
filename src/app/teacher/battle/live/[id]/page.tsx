@@ -892,25 +892,20 @@ export default function TeacherLiveBattlePage() {
 
         const batch = writeBatch(db);
         const battleLogRef = collection(db, 'teachers', teacherUid, 'liveBattles/active-battle/battleLog');
+        const updates: { [key: string]: any } = { voteState: null };
+
 
         if (outcome === 'empower') {
              const buffAmount = Math.ceil((caster?.level || 1) * 0.25);
              const livingStudents = allStudents.filter(s => s.inBattle && s.hp > 0);
              livingStudents.forEach(student => {
-                 const studentRef = doc(db, 'teachers', teacherUid!, 'students', student.uid);
-                 batch.update(studentRef, {
-                     maxHp: increment(buffAmount),
-                     hp: increment(buffAmount)
-                 });
-             });
-             batch.update(liveBattleRef, { 
-                 voteState: null 
+                 updates[`damageShields.${student.uid}`] = increment(buffAmount);
              });
               batch.set(doc(battleLogRef), {
                 round: liveState.currentQuestionIndex + 1,
                 casterName: caster?.characterName || 'A Healer',
                 powerName: 'Divine Judgment (Empower)',
-                description: `Empowered party for +${buffAmount} HP.`,
+                description: `Granted party a ${buffAmount} HP damage shield.`,
                 timestamp: serverTimestamp()
             });
         } else { // Damage
@@ -920,11 +915,9 @@ export default function TeacherLiveBattlePage() {
             }
             totalDamage += (caster?.level || 1);
             
-            batch.update(liveBattleRef, {
-                totalPowerDamage: increment(totalDamage),
-                lastRoundPowerDamage: increment(totalDamage),
-                voteState: null,
-            });
+            updates.totalPowerDamage = increment(totalDamage);
+            updates.lastRoundPowerDamage = increment(totalDamage);
+
             batch.set(doc(battleLogRef), {
                 round: liveState.currentQuestionIndex + 1,
                 casterName: caster?.characterName || 'A Healer',
@@ -933,6 +926,8 @@ export default function TeacherLiveBattlePage() {
                 timestamp: serverTimestamp()
             });
         }
+        
+        batch.update(liveBattleRef, updates);
         await batch.commit();
     }, timeUntilExpiry > 0 ? timeUntilExpiry : 0);
 
@@ -1743,5 +1738,3 @@ export default function TeacherLiveBattlePage() {
     </div>
   );
 }
-
-    
