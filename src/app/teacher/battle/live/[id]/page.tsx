@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { onSnapshot, doc, getDoc, collection, query, updateDoc, getDocs, writeBatch, serverTimestamp, setDoc, deleteDoc, arrayUnion, arrayRemove, addDoc, orderBy, increment, where } from 'firebase/firestore';
+import { onSnapshot, doc, getDoc, collection, query, updateDoc, getDocs, writeBatch, serverTimestamp, setDoc, deleteDoc, arrayUnion, arrayRemove, addDoc, orderBy, increment, where, Timestamp } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
@@ -915,6 +915,7 @@ export default function TeacherLiveBattlePage() {
             }
             totalDamage += (caster?.level || 1);
             
+            updates.totalDamage = increment(totalDamage);
             updates.totalPowerDamage = increment(totalDamage);
             updates.lastRoundPowerDamage = increment(totalDamage);
 
@@ -1738,3 +1739,5 @@ export default function TeacherLiveBattlePage() {
     </div>
   );
 }
+
+    
