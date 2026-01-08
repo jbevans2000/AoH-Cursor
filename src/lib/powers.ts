@@ -42,7 +42,7 @@ export const classPowers: ClassPowers = {
     },
     {
       name: 'Sorcerer’s Intuition',
-      description: "Your answer is considered correct this round. Additionally, the Oracle's insight randomly corrects the answers of up to 3 allies who answered incorrectly, allowing their conditional powers (like Wildfire) to trigger.",
+      description: "Your answer is considered correct this round. Additionally, the Oracle's insight randomly corrects the answers of one other ally who answered incorrectly, allowing their conditional powers (like Wildfire) to trigger.",
       level: 5,
       mpCost: 10,
       type: 'utility',
@@ -164,7 +164,7 @@ export const classPowers: ClassPowers = {
     },
     {
       name: 'Lesser Heal',
-      description: 'You call upon the powers of life to soothe your party’s wounds!',
+      description: 'You call upon the powers of life to soothe your party’s wounds! Restore 2d6 + Level split between up to 2 targets',
       level: 2,
       mpCost: 3,
       type: 'healing',
@@ -193,7 +193,7 @@ export const classPowers: ClassPowers = {
     },
     {
       name: 'Focused Restoration',
-      description: 'You point your healing energy towards a single ally, restoring a large amount of their health. Ally must have less than 50% health.',
+      description: 'You point your healing energy towards a single ally, restoring 3d8 + Caster level hit points to the target. Ally must have less than 50% health.',
       level: 8,
       mpCost: 12,
       type: 'healing',
@@ -204,7 +204,7 @@ export const classPowers: ClassPowers = {
     },
     {
       name: 'Divine Judgment',
-      description: "Channel the party's collective will. A vote is called to either empower the party with a temporary HP boost or unleash divine energy on the boss. The effect triggers instantly after the vote. (Max 1 use per Healer per battle)",
+      description: "Channel the party's collective will. A vote is called to either empower the party with a damage buff, or do a large amount of damage to the boss directly. Empower = +2 Additional Damage per corrent question for the duration of the battle. Damage = 4d20 + the caster's level. The effect triggers instantly after the vote. (Max 1 use per Healer per battle)",
       level: 10,
       mpCost: 15,
       type: 'utility',

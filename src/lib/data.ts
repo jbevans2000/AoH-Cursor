@@ -12,6 +12,14 @@ export type Company = {
     guildId?: string;
 }
 
+export type Guild = {
+    id: string;
+    name: string;
+    worldMapUrl?: string;
+    isPrimary?: boolean;
+    createdAt?: any;
+}
+
 export interface Message {
   id: string;
   text: string;
@@ -20,14 +28,6 @@ export interface Message {
   isRead: boolean;
   imageUrl?: string; // New field for image attachments
   senderName?: string; // For student->teacher or teacher->admin messages
-}
-
-export type Guild = {
-    id: string;
-    name: string;
-    worldMapUrl?: string;
-    isPrimary?: boolean;
-    createdAt?: any;
 }
 
 export type Teacher = {
@@ -212,3 +212,15 @@ export const classData = {
     baseStats: { hp: 6, mp: 15 },
   },
 };
+
+// New Type for Static Pages
+export interface StaticPage {
+    id: string;
+    title: string;
+    slug: string; // URL path
+    content: string; // HTML content
+    isPublished: boolean;
+    showPrintButton: boolean;
+    createdAt: any;
+    updatedAt: any;
+}
