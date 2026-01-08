@@ -28,7 +28,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Edit, Trash2, Loader2, Save, Eye, FilePlus } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Edit, Trash2, Loader2, Save, Eye, FilePlus, Upload } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 
@@ -45,6 +45,7 @@ function PageEditorDialog({
 }) {
   const [formData, setFormData] = useState<Partial<StaticPage>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     if (isOpen) {
@@ -56,6 +57,26 @@ function PageEditorDialog({
     setIsSaving(true);
     await onSave(formData);
     setIsSaving(false);
+  };
+  
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (file.type === "text/html") {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const content = e.target?.result as string;
+          setFormData(prev => ({ ...prev, content }));
+          toast({ title: "File Loaded", description: "The HTML content has been loaded into the editor." });
+        };
+        reader.onerror = () => {
+          toast({ variant: 'destructive', title: 'Error', description: 'Failed to read the file.' });
+        };
+        reader.readAsText(file);
+      } else {
+        toast({ variant: 'destructive', title: 'Invalid File Type', description: 'Please upload an HTML file.' });
+      }
+    }
   };
 
   return (
@@ -76,6 +97,10 @@ function PageEditorDialog({
             <Label htmlFor="slug">URL Path (Slug)</Label>
             <Input id="slug" value={formData.slug || ''} onChange={e => setFormData(prev => ({...prev, slug: e.target.value.toLowerCase().replace(/\s+/g, '-')}))} placeholder="e.g., about-us" />
             <p className="text-xs text-muted-foreground">The final URL will be /p/{formData.slug || 'your-path'}</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="html-upload">Upload HTML File</Label>
+            <Input id="html-upload" type="file" accept=".html" onChange={handleFileChange} />
           </div>
           <div className="space-y-2 flex-grow flex flex-col">
              <Label htmlFor="content">Page Content (HTML)</Label>
