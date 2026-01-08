@@ -111,6 +111,7 @@ interface LiveBattleState {
   arcaneSacrificeCasterUid?: string | null; // Tracks if the power has been used
   divineSacrificeCasterUid?: string | null;
   isChatDisabled?: boolean;
+  partyDamageBuff?: number; // New field for Divine Judgment buff
 }
 
 interface PowerActivation {
@@ -776,9 +777,10 @@ export default function TeacherLiveBattlePage() {
             }
         }
         
+        const damageBuff = currentLiveState.partyDamageBuff || 0;
         finalRoundResponses.forEach(res => {
             if (res.isCorrect) {
-                baseDamageFromAnswers++;
+                baseDamageFromAnswers += (1 + damageBuff);
             }
         });
         
@@ -875,7 +877,10 @@ export default function TeacherLiveBattlePage() {
     const timer = setTimeout(async () => {
         const battleSnap = await getDoc(liveBattleRef);
         if (!battleSnap.exists()) return;
-        const currentVoteState = battleSnap.data().voteState as VoteState;
+        const currentLiveState = battleSnap.data() as LiveBattleState;
+        const currentVoteState = currentLiveState.voteState as VoteState;
+        if (!currentVoteState.isActive) return;
+
         const caster = allStudents.find(s => s.characterName === currentVoteState.casterName);
 
         let empowerVotes = currentVoteState.votesFor.length;
@@ -892,20 +897,17 @@ export default function TeacherLiveBattlePage() {
 
         const batch = writeBatch(db);
         const battleLogRef = collection(db, 'teachers', teacherUid, 'liveBattles/active-battle/battleLog');
-        const updates: { [key: string]: any } = { voteState: null };
+        
+        let updates: { [key: string]: any } = { voteState: null };
 
 
         if (outcome === 'empower') {
-             const buffAmount = Math.ceil((caster?.level || 1) * 0.25);
-             const livingStudents = allStudents.filter(s => s.inBattle && s.hp > 0);
-             livingStudents.forEach(student => {
-                 updates[`damageShields.${student.uid}`] = increment(buffAmount);
-             });
-              batch.set(doc(battleLogRef), {
-                round: liveState.currentQuestionIndex + 1,
+            updates.partyDamageBuff = increment(2);
+            batch.set(doc(battleLogRef), {
+                round: currentLiveState.currentQuestionIndex + 1,
                 casterName: caster?.characterName || 'A Healer',
                 powerName: 'Divine Judgment (Empower)',
-                description: `Granted party a ${buffAmount} HP damage shield.`,
+                description: "Granted party a +2 base damage buff for the rest of the battle.",
                 timestamp: serverTimestamp()
             });
         } else { // Damage
@@ -920,7 +922,7 @@ export default function TeacherLiveBattlePage() {
             updates.lastRoundPowerDamage = increment(totalDamage);
 
             batch.set(doc(battleLogRef), {
-                round: liveState.currentQuestionIndex + 1,
+                round: currentLiveState.currentQuestionIndex + 1,
                 casterName: caster?.characterName || 'A Healer',
                 powerName: 'Divine Judgment (Damage)',
                 description: `Dealt ${totalDamage} direct damage.`,
@@ -1384,6 +1386,7 @@ export default function TeacherLiveBattlePage() {
         arcaneSacrificeCasterUid: null,
         divineSacrificeCasterUid: null,
         isChatDisabled: false,
+        partyDamageBuff: 0,
     });
     await logGameEvent(teacherUid, 'BOSS_BATTLE', `Round 1 of '${battle.battleName}' has started.`);
   };
@@ -1739,5 +1742,3 @@ export default function TeacherLiveBattlePage() {
     </div>
   );
 }
-
-    
