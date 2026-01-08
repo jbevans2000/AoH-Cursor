@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -28,7 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Edit, Trash2, Loader2, Save, Eye, FilePlus } from 'lucide-react';
-import RichTextEditor from '@/components/teacher/rich-text-editor';
+import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 
 function PageEditorDialog({
@@ -76,9 +77,15 @@ function PageEditorDialog({
             <Input id="slug" value={formData.slug || ''} onChange={e => setFormData(prev => ({...prev, slug: e.target.value.toLowerCase().replace(/\s+/g, '-')}))} placeholder="e.g., about-us" />
             <p className="text-xs text-muted-foreground">The final URL will be /p/{formData.slug || 'your-path'}</p>
           </div>
-          <div className="space-y-2">
-             <Label htmlFor="content">Page Content</Label>
-             <RichTextEditor value={formData.content || ''} onChange={(value) => setFormData(prev => ({...prev, content: value}))} />
+          <div className="space-y-2 flex-grow flex flex-col">
+             <Label htmlFor="content">Page Content (HTML)</Label>
+             <Textarea 
+                id="content"
+                value={formData.content || ''}
+                onChange={(e) => setFormData(prev => ({...prev, content: e.target.value}))}
+                placeholder="Enter your HTML code here..."
+                className="font-mono flex-grow"
+             />
           </div>
         </div>
         <DialogFooter className="flex-col sm:flex-row sm:justify-between items-center pt-4 border-t">
