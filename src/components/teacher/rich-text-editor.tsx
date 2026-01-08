@@ -85,7 +85,7 @@ const RichTextEditor = forwardRef<TinyMCEEditor | null, RichTextEditorProps>(
         toolbar:
           'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | ' +
           'link image media table | align lineheight | numlist bullist indent outdent | ' +
-          'emoticons charmap | removeformat',
+          'emoticons charmap | removeformat | formTextBox',
 
         paste_as_text: false,
         paste_data_images: true,
@@ -99,6 +99,16 @@ const RichTextEditor = forwardRef<TinyMCEEditor | null, RichTextEditorProps>(
         autoresize_overflow_padding: 16,
         min_height: MIN_H,
         max_height: MAX_H,
+        
+        setup: function (editor: TinyMCEEditor) {
+            editor.ui.registry.addButton('formTextBox', {
+                text: 'Form Text Box',
+                tooltip: 'Insert a form-fillable text box',
+                onAction: function (_) {
+                    editor.insertContent('<textarea rows="4" cols="50" style="width: 95%; border: 1px solid #ccc; border-radius: 4px; padding: 8px; font-family: sans-serif; font-size: 14px;" placeholder="Type your answer here..."></textarea>');
+                }
+            });
+        },
 
         content_css: prefersDark ? ['dark', fontsUrl] : ['default', fontsUrl],
 
