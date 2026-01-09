@@ -33,7 +33,7 @@ import { Slider } from '@/components/ui/slider';
 
 
 interface DuelState {
-    status: 'pending' | 'active' | 'round_result' | 'finished' | 'abandoned' | 'sudden_death';
+    status: 'pending' | 'active' | 'round_result' | 'summary_ready' | 'finished' | 'abandoned' | 'sudden_death';
     challengerUid: string;
     opponentUid: string;
     challengerName: string;
@@ -274,7 +274,7 @@ export default function DuelPage() {
                 transaction.update(winnerRef, { gold: increment(refundAmount) });
                 transaction.update(loserRef, { gold: increment(refundAmount) });
             }
-            transaction.update(duelRef, { status: 'finished', isDraw: true, winnerUid: null, loserUid: null, forfeiterUid: null }); 
+            transaction.update(duelRef, { status: 'summary_ready', isDraw: true, winnerUid: null, loserUid: null, forfeiterUid: null }); 
         } else {
             const duelCost = duel.cost || 0;
             const xpGained = duelSettings.rewardXp;
@@ -291,7 +291,7 @@ export default function DuelPage() {
             }
             
             transaction.update(duelRef, { 
-                status: isForfeit ? 'abandoned' : 'finished', 
+                status: isForfeit ? 'abandoned' : 'summary_ready', 
                 winnerUid, 
                 loserUid, 
                 isDraw: duel.isDraw ?? false,
@@ -483,14 +483,19 @@ export default function DuelPage() {
                     setSelectedAnswer(null);
                 }
 
-                if ((prevStatus !== 'finished' && duelData.status === 'finished') || (prevStatus !== 'abandoned' && duelData.status === 'abandoned')) {
-                    // Small delay to ensure the final answer write completes before redirecting
+                if (prevStatus !== 'summary_ready' && duelData.status === 'summary_ready') {
                     setTimeout(async () => {
-                        const batch = writeBatch(db);
-                        await setPlayerDuelStatus(batch, [duelData.challengerUid, duelData.opponentUid], false);
-                        await batch.commit();
-                        router.push(`/duel/summary/${duelId}`);
-                    }, 500); 
+                         const batch = writeBatch(db);
+                         await setPlayerDuelStatus(batch, [duelData.challengerUid, duelData.opponentUid], false);
+                         batch.update(duelRef, { status: 'finished' });
+                         await batch.commit();
+                    }, 1500); // 1.5 second delay before finalizing
+                    return;
+                } else if (prevStatus !== 'finished' && duelData.status === 'finished') {
+                    router.push(`/duel/summary/${duelId}`);
+                    return;
+                } else if (prevStatus !== 'abandoned' && duelData.status === 'abandoned') {
+                    router.push(`/duel/summary/${duelId}`);
                     return;
                 } else if (prevStatus !== 'declined' && duelData.status === 'declined') {
                     if (user?.uid === duelData.challengerUid) {
@@ -704,7 +709,7 @@ export default function DuelPage() {
     return (
         <div className="relative flex h-screen flex-col items-center justify-center p-4 text-white"
             style={{
-                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FDual%20Page%20Battle.png?alt=media&token=7db8be1d-0318-4dd5-b621-bf007d15dbf6')`,
+                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.googleapis.com/o/Web%20Backgrounds%2FDual%20Page%20Battle.png?alt=media&token=7db8be1d-0318-4dd5-b621-bf007d15dbf6')`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
             }}
