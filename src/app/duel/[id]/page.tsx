@@ -45,9 +45,11 @@ interface DuelState {
     answers?: { [uid: string]: number[] }; // { studentUid: [answerForQ1, answerForQ2, ...] }
     currentQuestionIndex: number;
     winnerUid?: string;
+    loserUid?: string;
     isDraw?: boolean;
     cost?: number;
     costsDeducted?: boolean; 
+    forfeiterUid?: string;
     timerEndsAt?: Timestamp;
     resultEndsAt?: Timestamp | null; // For the 5-second result screen
 }
@@ -181,6 +183,15 @@ const AudioPlayer = ({ duel, musicUrl, audioRef, onFirstInteraction }: {
     );
 }
 
+const shuffleArray = <T,>(array: T[]): T[] => {
+    const newArray = [...array];
+    for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+    }
+    return newArray;
+};
+
 export default function DuelPage() {
     const router = useRouter();
     const params = useParams();
@@ -259,9 +270,6 @@ export default function DuelPage() {
         const winnerDoc = await transaction.get(winnerRef);
         const loserDoc = await transaction.get(loserRef);
         if (!winnerDoc.exists() || !loserDoc.exists()) throw new Error("A duelist could not be found.");
-
-        const winnerData = winnerDoc.data() as Student;
-        const loserData = loserDoc.data() as Student;
         
         if (isDrawByExhaustion) {
             const refundAmount = duel.cost || 0;
@@ -269,7 +277,7 @@ export default function DuelPage() {
                 transaction.update(winnerRef, { gold: increment(refundAmount) });
                 transaction.update(loserRef, { gold: increment(refundAmount) });
             }
-            transaction.update(duelRef, { status: 'finished', isDraw: true, winnerUid: null }); 
+            transaction.update(duelRef, { status: 'finished', isDraw: true, winnerUid: null, loserUid: null, forfeiterUid: null }); 
         } else {
             const duelCost = duel.cost || 0;
             const xpGained = duelSettings.rewardXp;
@@ -285,23 +293,43 @@ export default function DuelPage() {
                 }
             }
             
-            logAvatarEvent(teacherUid, winnerUid, {
-                source: 'Duel Victory',
-                xp: xpGained,
-                gold: totalGoldChange,
-                reason: `Defeated ${loserData.characterName} in a duel.`
+            transaction.update(duelRef, { 
+                status: 'finished', 
+                winnerUid, 
+                loserUid, 
+                isDraw: duel.isDraw ?? false,
+                forfeiterUid: isForfeit ? loserUid : null
             });
-
-            transaction.update(duelRef, { status: 'finished', winnerUid, isDraw: duel.isDraw ?? false });
         }
 
         transaction.update(winnerRef, { dailyDuelCount: increment(1) });
         transaction.update(loserRef, { dailyDuelCount: increment(1) });
-
-        const winnerName = winnerData.characterName;
-        const loserName = loserData.characterName;
-        await logGameEvent(teacherUid, 'DUEL', `${winnerName} defeated ${loserName} in a duel.`);
+        
     }, [duel, teacherUid, duelSettings, duelRef]);
+
+    useEffect(() => {
+        if (!duel || duel.status !== 'finished' || !teacherUid || !duelSettings) return;
+
+        const logReward = async () => {
+            if (duel.winnerUid && duel.loserUid) {
+                const loserSnap = await getDoc(doc(db, 'teachers', teacherUid, 'students', duel.loserUid));
+                const loserData = loserSnap.exists() ? loserSnap.data() as Student : null;
+
+                if (loserData) {
+                    await logAvatarEvent(teacherUid, duel.winnerUid, {
+                        source: 'Duel Victory',
+                        xp: duelSettings.rewardXp,
+                        gold: duelSettings.rewardGold + (duel.forfeiterUid ? 0 : (duel.cost || 0)),
+                        reason: `Defeated ${loserData.characterName} in a duel.`
+                    });
+                }
+            }
+        };
+
+        logReward();
+
+    }, [duel, duel?.status, teacherUid, duelSettings]);
+
 
     const processRoundResults = useCallback(async () => {
         if (!user || !duelRef || !teacherUid || !duelSettings || !duel) return;
@@ -371,7 +399,7 @@ export default function DuelPage() {
                 const questionsSnapshot = await getDocs(collection(sectionDoc.ref, 'questions'));
                 questionsSnapshot.forEach(qDoc => allQuestions.push({id: qDoc.id, ...qDoc.data()} as DuelQuestion));
             }
-            const shuffled = allQuestions.sort(() => 0.5 - Math.random());
+            const shuffled = shuffleArray(allQuestions);
             const totalQuestionsNeeded = (duelSettings.numNormalQuestions ?? 10) + (duelSettings.numSuddenDeathQuestions ?? 10);
             const selectedQuestions = shuffled.slice(0, totalQuestionsNeeded).map(q => ({...q, id: q.id}));
 
@@ -687,6 +715,25 @@ export default function DuelPage() {
             </AlertDialog>
         )
     }
+    
+    if (duel.status === 'abandoned') {
+        const didIForfeit = duel.forfeiterUid === user?.uid;
+        const messageTitle = didIForfeit ? "You have exited the Arena!" : "Your opponent has left the Arena!";
+        const messageDescription = didIForfeit ? `You have forfeited your entry fee of ${duel.cost || 0} Gold.` : `Your entry fee of ${duel.cost || 0} Gold has been refunded.`;
+
+        return (
+             <div className="flex h-screen items-center justify-center bg-gray-900 text-white">
+                <Card className="text-center p-8 bg-card/80 backdrop-blur-sm">
+                    <Shield className="h-16 w-16 mx-auto text-primary" />
+                    <CardTitle className="text-4xl mt-4">{messageTitle}</CardTitle>
+                    <CardDescription>{messageDescription}</CardDescription>
+                    <CardContent>
+                        <Button className="mt-4" onClick={() => router.push('/dashboard')}>Return to Dashboard</Button>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     if (duel.status === 'finished') {
         const winner = duel.winnerUid === challenger.uid ? challenger : opponent;
@@ -742,25 +789,6 @@ export default function DuelPage() {
         )
     }
 
-    if (duel.status === 'abandoned') {
-        const didIForfeit = duel.winnerUid !== user?.uid;
-        const messageTitle = didIForfeit ? "You have exited the Arena!" : "Your opponent has left the Arena!";
-        const messageDescription = didIForfeit ? "You have forfeited your entry fee." : "Your entry fee has been refunded.";
-
-        return (
-             <div className="flex h-screen items-center justify-center bg-gray-900 text-white">
-                <Card className="text-center p-8 bg-card/80 backdrop-blur-sm">
-                    <Shield className="h-16 w-16 mx-auto text-primary" />
-                    <CardTitle className="text-4xl mt-4">{messageTitle}</CardTitle>
-                    <CardDescription>{messageDescription}</CardDescription>
-                    <CardContent>
-                        <Button className="mt-4" onClick={() => router.push('/dashboard')}>Return to Dashboard</Button>
-                    </CardContent>
-                </Card>
-            </div>
-        );
-    }
-    
     if (duel.status === 'active' && (!duel.questions || duel.questions.length === 0)) {
         return (
             <div className="flex h-screen items-center justify-center bg-gray-900 text-white">
@@ -892,3 +920,5 @@ export default function DuelPage() {
         </div>
     )
 }
+
+    
