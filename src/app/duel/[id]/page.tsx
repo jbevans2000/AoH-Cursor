@@ -212,11 +212,7 @@ export default function DuelPage() {
     const audioRef = useRef<HTMLAudioElement>(null);
     const [hasInteracted, setHasInteracted] = useState(false);
     
-    const musicUrl = useMemo(() => {
-        if (royaltyFreeTracks.length === 0) return '';
-        const randomIndex = Math.floor(Math.random() * royaltyFreeTracks.length);
-        return royaltyFreeTracks[randomIndex].url;
-    }, []);
+    const musicUrl = "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Sound%20FX%2FDuel%20Fanfare.mp3?alt=media&token=77fe55fe-5ebd-4f24-8329-2d0a128b3bf3";
 
     const onFirstInteraction = () => {
       if (!hasInteracted) {
