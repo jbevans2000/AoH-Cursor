@@ -16,8 +16,6 @@ import type { DuelQuestion, DuelQuestionSection, DuelSettings } from '@/lib/duel
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { logGameEvent } from '@/lib/gamelog';
-import { logAvatarEvent } from '@/lib/avatar-log';
-import { calculateLevel } from '@/lib/game-mechanics';
 import { getDuelSettings, updateDuelSettings } from '@/ai/flows/manage-duels';
 import { format } from 'date-fns';
 import {
@@ -368,8 +366,12 @@ export default function DuelPage() {
     const handleDuelStart = useCallback(async (duelData: DuelState) => {
         if (!teacherUid || !duelRef || !duelSettings) return;
         try {
+            const studentGuildId = user?.uid === duelData.challengerUid 
+                ? (challenger?.guildId || 'primary') 
+                : (opponent?.guildId || 'primary');
+
              // Fetch questions BEFORE the transaction
-            const activeSectionsSnapshot = await getDocs(query(collection(db, 'teachers', teacherUid, 'duelQuestionSections'), where('isActive', '==', true)));
+            const activeSectionsSnapshot = await getDocs(query(collection(db, 'teachers', teacherUid, 'duelQuestionSections'), where('isActive', '==', true), where('guildId', '==', studentGuildId)));
             let allQuestions: DuelQuestion[] = [];
             for (const sectionDoc of activeSectionsSnapshot.docs) {
                 const questionsSnapshot = await getDocs(collection(sectionDoc.ref, 'questions'));
@@ -422,7 +424,7 @@ export default function DuelPage() {
              console.error("Duel start transaction failed: ", e);
              toast({ variant: "destructive", title: "Error Starting Duel", description: "Could not deduct gold and start the duel." });
         }
-    }, [teacherUid, duelRef, toast, duelSettings]);
+    }, [teacherUid, duelRef, toast, duelSettings, user, challenger, opponent]);
     
     const handleSubmitAnswer = useCallback(async (isTimeout = false) => {
         if (!user || !duelRef || hasAnswered || !teacherUid || !duel) return;
@@ -485,18 +487,16 @@ export default function DuelPage() {
                     setSelectedAnswer(null);
                 }
 
-                if (prevStatus !== 'finished' && duelData.status === 'finished') {
+                if ((prevStatus !== 'finished' && duelData.status === 'finished') || (prevStatus !== 'abandoned' && duelData.status === 'abandoned')) {
                     const batch = writeBatch(db);
                     await setPlayerDuelStatus(batch, [duelData.challengerUid, duelData.opponentUid], false);
                     await batch.commit();
+                    router.push(`/duel/summary/${duelId}`);
+                    return;
                 } else if (prevStatus !== 'declined' && duelData.status === 'declined') {
                     if (user?.uid === duelData.challengerUid) {
                         setShowDeclinedDialog(true);
                     }
-                } else if (prevStatus !== 'abandoned' && duelData.status === 'abandoned') {
-                    const batch = writeBatch(db);
-                    await setPlayerDuelStatus(batch, [duelData.challengerUid, duelData.opponentUid], false);
-                    await batch.commit();
                 }
 
                 setDuel(duelData);
@@ -504,8 +504,6 @@ export default function DuelPage() {
             } else {
                  if (duel?.status === 'declined' || duel?.status === 'abandoned') {
                     if (user?.uid === duel?.challengerUid) {
-                        // The document was deleted, which is expected after declining/abandoning.
-                        // We can now safely redirect.
                         router.push('/dashboard');
                     }
                 }
@@ -689,79 +687,6 @@ export default function DuelPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        )
-    }
-    
-    if (duel.status === 'abandoned') {
-        const didIForfeit = duel.forfeiterUid === user?.uid;
-        const messageTitle = didIForfeit ? "You have exited the Arena!" : "Your opponent has left the Arena!";
-        const messageDescription = didIForfeit ? `You have forfeited your entry fee of ${duel.cost || 0} Gold.` : `Your entry fee of ${duel.cost || 0} Gold has been refunded.`;
-
-        return (
-             <div className="flex h-screen items-center justify-center bg-gray-900 text-white">
-                <Card className="text-center p-8 bg-card/80 backdrop-blur-sm">
-                    <Shield className="h-16 w-16 mx-auto text-primary" />
-                    <CardTitle className="text-4xl mt-4">{messageTitle}</CardTitle>
-                    <CardDescription>{messageDescription}</CardDescription>
-                    <CardContent>
-                        <Button className="mt-4" onClick={() => router.push('/dashboard')}>Return to Dashboard</Button>
-                    </CardContent>
-                </Card>
-            </div>
-        );
-    }
-
-    if (duel.status === 'finished') {
-        const winner = duel.winnerUid === challenger.uid ? challenger : opponent;
-        const isTiebreaker = duel.isDraw && duel.winnerUid !== null;
-        const isDraw = duel.isDraw && duel.winnerUid === null;
-
-        let rewardsMessage = '';
-        if (isDraw) {
-            rewardsMessage = `The duel ended in a draw after all questions were exhausted! Your entry fee of ${duel.cost} Gold has been refunded.`;
-        } else if (winner && duelSettings) {
-            const winnerRewardText = `You have been awarded ${duelSettings.rewardXp} XP and ${duelSettings.rewardGold} Gold! Your entry fee of ${duel.cost} gold has been returned.`;
-            const loserRewardText = `50% of your entry fee has been refunded for valiantly completing the training exercise.`;
-            rewardsMessage = user?.uid === winner.uid ? winnerRewardText : loserRewardText;
-        }
-
-        return (
-             <div className="relative flex h-screen flex-col items-center justify-center p-4 text-white overflow-hidden">
-                <audio ref={audioRef} src="https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Battle%20Music%2FVictory%20Theme.mp3?alt=media&token=846c832f-bd29-4ba4-8ad8-680eb8f1689a" autoPlay loop />
-                <div
-                    className="absolute inset-0 -z-10"
-                    style={{
-                        backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FVictory%20Page.png?alt=media&token=eb9314d1-7673-4987-9fdf-b46186275947')`,
-                        backgroundSize: 'cover',
-                        backgroundPosition: 'center',
-                    }}
-                />
-                 {isDraw ? (
-                    <div className="relative w-full flex justify-center items-center h-80 gap-8">
-                        <div className="relative w-80 h-80">
-                            <Image src={challenger.avatarUrl} alt={challenger.characterName} layout="fill" className="object-contain" />
-                        </div>
-                        <div className="relative w-80 h-80">
-                            <Image src={opponent.avatarUrl} alt={opponent.characterName} layout="fill" className="object-contain" />
-                        </div>
-                    </div>
-                ) : winner && (
-                     <div className="relative w-full flex justify-center items-center h-80">
-                         <div className="relative w-80 h-80">
-                             <Image src={winner.avatarUrl} alt={winner.characterName} layout="fill" className="object-contain" />
-                         </div>
-                    </div>
-                )}
-                <div className="relative text-center w-full px-4 mt-8">
-                     <div className="bg-black/70 inline-block p-8 rounded-lg">
-                        <h2 className="text-5xl font-headline font-bold text-yellow-400 text-shadow-lg">
-                            {isDraw ? "The Duel is a Draw!" : isTiebreaker ? `${winner?.characterName} wins the tie-breaker!` : `${winner?.characterName} is Victorious!`}
-                        </h2>
-                        <p className="text-xl mt-4 text-white/90">{rewardsMessage}</p>
-                        <Button className="mt-8" onClick={() => router.push('/dashboard')}>Return to Dashboard</Button>
-                    </div>
-                </div>
-            </div>
         )
     }
 

@@ -35,7 +35,6 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
 
     const batch = writeBatch(db);
     let studentsAtMaxLevel = 0;
-    const logPromises: Promise<void>[] = [];
 
     try {
         const teacherRef = doc(db, 'teachers', teacherUid);
@@ -52,8 +51,6 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
 
                 let xpChange = 0;
                 let goldChange = 0;
-                let hpChange = 0;
-                let mpChange = 0;
 
                 if (xp) {
                     const currentLevel = studentData.level || 1;
@@ -79,35 +76,20 @@ export async function updateStudentStats(input: UpdateStatsInput): Promise<Updat
                 if (hp) {
                     const currentHp = studentData.hp || 0;
                     updates.hp = Math.max(0, Math.min(studentData.maxHp, currentHp + hp));
-                    hpChange = hp;
                 }
 
                 if (mp) {
                     const currentMp = studentData.mp || 0;
                     updates.mp = Math.max(0, Math.min(studentData.maxMp, currentMp + mp));
-                    mpChange = mp;
                 }
 
                 if (Object.keys(updates).length > 0) {
                     batch.update(studentRef, updates);
-                    
-                    if (xpChange !== 0 || goldChange !== 0 || hpChange !== 0 || mpChange !== 0) {
-                        const logPromise = logAvatarEvent(teacherUid, uid, {
-                            source: 'Teacher Award',
-                            xp: xpChange !== 0 ? xpChange : undefined,
-                            gold: goldChange !== 0 ? goldChange : undefined,
-                            hp: hpChange !== 0 ? hpChange : undefined,
-                            mp: mpChange !== 0 ? mpChange : undefined,
-                            reason: reason,
-                        });
-                        logPromises.push(logPromise);
-                    }
                 }
             }
         }
 
         await batch.commit();
-        await Promise.all(logPromises);
 
         return {
             success: true,
