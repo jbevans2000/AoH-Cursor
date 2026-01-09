@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { royaltyFreeTracks } from '@/lib/music';
 import { Slider } from '@/components/ui/slider';
+import { logDuelResult } from '@/ai/flows/log-duel-result';
 
 
 interface DuelState {
@@ -709,7 +710,7 @@ export default function DuelPage() {
     return (
         <div className="relative flex h-screen flex-col items-center justify-center p-4 text-white"
             style={{
-                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.googleapis.com/o/Web%20Backgrounds%2FDual%20Page%20Battle.png?alt=media&token=7db8be1d-0318-4dd5-b621-bf007d15dbf6')`,
+                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FDual%20Page%20Battle.png?alt=media&token=7db8be1d-0318-4dd5-b621-bf007d15dbf6')`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
             }}
