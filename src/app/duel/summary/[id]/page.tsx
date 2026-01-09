@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, Suspense, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { doc, getDoc, collection, query, orderBy, getDocs } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
@@ -14,9 +14,10 @@ import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import type { Student } from '@/lib/data';
-import type { DuelQuestion } from '@/lib/duels';
-import { logAvatarEvent } from '@/ai/flows/log-duel-result';
+import type { DuelQuestion, DuelSettings } from '@/lib/duels';
+import { logDuelResult } from '@/ai/flows/log-duel-result';
 import Image from 'next/image';
+import { getDuelSettings } from '@/ai/flows/manage-duels';
 
 interface DuelSummary {
     id: string;
@@ -45,6 +46,7 @@ function DuelSummaryPageComponent() {
     const [challenger, setChallenger] = useState<Student | null>(null);
     const [opponent, setOpponent] = useState<Student | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [duelSettings, setDuelSettings] = useState<DuelSettings | null>(null);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -83,10 +85,20 @@ function DuelSummaryPageComponent() {
 
                 const challengerRef = doc(db, 'teachers', teacherUid, 'students', summaryData.challengerUid);
                 const opponentRef = doc(db, 'teachers', teacherUid, 'students', summaryData.opponentUid);
+                
+                const settings = await getDuelSettings(teacherUid);
+                setDuelSettings(settings);
 
                 const [challengerSnap, opponentSnap] = await Promise.all([getDoc(challengerRef), getDoc(opponentRef)]);
                 if(challengerSnap.exists()) setChallenger(challengerSnap.data() as Student);
                 if(opponentSnap.exists()) setOpponent(opponentSnap.data() as Student);
+                
+                 if (user?.uid === summaryData.winnerUid && !summaryData.forfeiterUid) {
+                    logDuelResult({ teacherUid, studentUid: user.uid, xpGained: settings.rewardXp, goldGained: settings.rewardGold + (summaryData.cost || 0), isWinner: true });
+                } else if (user?.uid === summaryData.loserUid && !summaryData.forfeiterUid) {
+                    logDuelResult({ teacherUid, studentUid: user.uid, xpGained: 0, goldGained: Math.floor((summaryData.cost || 0) / 2), isWinner: false });
+                }
+
 
             } catch (error) {
                 console.error("Error fetching duel summary:", error);
@@ -99,10 +111,8 @@ function DuelSummaryPageComponent() {
         fetchDuelSummary();
     }, [user, teacherUid, duelId, router, toast]);
 
-    if (isLoading || !summary || !user || !challenger || !opponent) {
-        return (
-             <div className="flex h-screen items-center justify-center bg-gray-900"><Loader2 className="h-16 w-16 animate-spin text-primary" /></div>
-        );
+    if (isLoading || !summary || !user || !challenger || !opponent || !duelSettings) {
+        return <div className="flex h-screen items-center justify-center bg-gray-900"><Loader2 className="h-16 w-16 animate-spin text-primary" /></div>;
     }
     
     const isWinner = user.uid === summary.winnerUid;
@@ -111,6 +121,7 @@ function DuelSummaryPageComponent() {
     
     let title = "The Duel is a Draw!";
     let description = "A hard-fought battle with no victor. Your entry fee has been refunded.";
+    
     if (summary.forfeiterUid) {
         if (user.uid === summary.forfeiterUid) {
             title = "You have Forfeited!";
@@ -122,10 +133,12 @@ function DuelSummaryPageComponent() {
     } else if (summary.winnerUid) {
         if (isWinner) {
             title = "You are Victorious!";
-            description = "You have proven your knowledge and skill in the Training Grounds!";
+            const goldReward = duelSettings.rewardGold + (summary.cost || 0);
+            description = `You have proven your knowledge and skill! You have been awarded ${duelSettings.rewardXp} XP and ${goldReward} Gold.`;
         } else {
             title = "You have been Defeated!";
-            description = "A valiant effort! Return to your studies and challenge again another day.";
+            const goldRefund = Math.floor((summary.cost || 0) / 2);
+            description = `A valiant effort! As a reward for your courage, ${goldRefund} Gold has been returned to you.`;
         }
     }
 
@@ -165,9 +178,9 @@ function DuelSummaryPageComponent() {
                 <CardContent>
                     <Accordion type="single" collapsible className="w-full">
                         {summary.questions.map((question, index) => {
-                            const userAnswerIndex = summary.answers[user.uid][index];
-                            const opponentAnswerIndex = summary.answers[opponentData.uid][index];
-                            const isCorrect = userAnswerIndex === 1;
+                            const userAnswerValue = summary.answers[user.uid]?.[index];
+                            const opponentAnswerValue = summary.answers[opponentData.uid]?.[index];
+                            const isCorrect = userAnswerValue === 1;
 
                             return (
                                 <AccordionItem key={index} value={`item-${index}`}>
@@ -178,8 +191,8 @@ function DuelSummaryPageComponent() {
                                         </div>
                                     </AccordionTrigger>
                                     <AccordionContent className="bg-secondary/50 p-4 rounded-md">
-                                        <p>You answered: {userAnswerIndex !== undefined ? question.answers[summary.answers[user.uid][index]] : "No Answer"}</p>
-                                        <p>Opponent answered: {opponentAnswerIndex !== undefined ? question.answers[summary.answers[opponentData.uid][index]] : "No Answer"}</p>
+                                        <p>You answered: {userAnswerValue !== undefined ? question.answers[summary.answers[user.uid][index]] : "No Answer"}</p>
+                                        <p>Opponent answered: {opponentAnswerValue !== undefined ? question.answers[summary.answers[opponentData.uid][index]] : "No Answer"}</p>
                                         <p className="font-bold text-green-600">Correct Answer: {question.answers[question.correctAnswerIndex]}</p>
                                     </AccordionContent>
                                 </AccordionItem>
@@ -202,3 +215,5 @@ export default function Page() {
         </Suspense>
     )
 }
+
+    

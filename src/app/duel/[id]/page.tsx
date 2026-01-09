@@ -15,7 +15,6 @@ import type { Student } from '@/lib/data';
 import type { DuelQuestion, DuelQuestionSection, DuelSettings } from '@/lib/duels';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { logGameEvent } from '@/lib/gamelog';
 import { getDuelSettings, updateDuelSettings } from '@/ai/flows/manage-duels';
 import { format } from 'date-fns';
 import {
@@ -364,13 +363,10 @@ export default function DuelPage() {
     }, [user, duelRef, teacherUid, handleDuelEndInTransaction, duelSettings, duel]);
 
     const handleDuelStart = useCallback(async (duelData: DuelState) => {
-        if (!teacherUid || !duelRef || !duelSettings) return;
+        if (!teacherUid || !duelRef || !duelSettings || !challenger || !opponent) return;
         try {
-            const studentGuildId = user?.uid === duelData.challengerUid 
-                ? (challenger?.guildId || 'primary') 
-                : (opponent?.guildId || 'primary');
+            const studentGuildId = user?.uid === duelData.challengerUid ? (challenger.guildId || 'primary') : (opponent.guildId || 'primary');
 
-             // Fetch questions BEFORE the transaction
             const activeSectionsSnapshot = await getDocs(query(collection(db, 'teachers', teacherUid, 'duelQuestionSections'), where('isActive', '==', true), where('guildId', '==', studentGuildId)));
             let allQuestions: DuelQuestion[] = [];
             for (const sectionDoc of activeSectionsSnapshot.docs) {
@@ -488,10 +484,13 @@ export default function DuelPage() {
                 }
 
                 if ((prevStatus !== 'finished' && duelData.status === 'finished') || (prevStatus !== 'abandoned' && duelData.status === 'abandoned')) {
-                    const batch = writeBatch(db);
-                    await setPlayerDuelStatus(batch, [duelData.challengerUid, duelData.opponentUid], false);
-                    await batch.commit();
-                    router.push(`/duel/summary/${duelId}`);
+                    // Small delay to ensure the final answer write completes before redirecting
+                    setTimeout(async () => {
+                        const batch = writeBatch(db);
+                        await setPlayerDuelStatus(batch, [duelData.challengerUid, duelData.opponentUid], false);
+                        await batch.commit();
+                        router.push(`/duel/summary/${duelId}`);
+                    }, 500); 
                     return;
                 } else if (prevStatus !== 'declined' && duelData.status === 'declined') {
                     if (user?.uid === duelData.challengerUid) {
@@ -821,3 +820,5 @@ export default function DuelPage() {
         </div>
     )
 }
+
+    
