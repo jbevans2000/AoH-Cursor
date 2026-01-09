@@ -307,30 +307,6 @@ export default function DuelPage() {
         
     }, [duel, teacherUid, duelSettings, duelRef]);
 
-    useEffect(() => {
-        if (!duel || duel.status !== 'finished' || !teacherUid || !duelSettings) return;
-
-        const logReward = async () => {
-            if (duel.winnerUid && duel.loserUid) {
-                const loserSnap = await getDoc(doc(db, 'teachers', teacherUid, 'students', duel.loserUid));
-                const loserData = loserSnap.exists() ? loserSnap.data() as Student : null;
-
-                if (loserData) {
-                    await logAvatarEvent(teacherUid, duel.winnerUid, {
-                        source: 'Duel Victory',
-                        xp: duelSettings.rewardXp,
-                        gold: duelSettings.rewardGold + (duel.forfeiterUid ? 0 : (duel.cost || 0)),
-                        reason: `Defeated ${loserData.characterName} in a duel.`
-                    });
-                }
-            }
-        };
-
-        logReward();
-
-    }, [duel, teacherUid, duelSettings]);
-
-
     const processRoundResults = useCallback(async () => {
         if (!user || !duelRef || !teacherUid || !duelSettings || !duel) return;
 
@@ -394,7 +370,7 @@ export default function DuelPage() {
         try {
              // Fetch questions BEFORE the transaction
             const activeSectionsSnapshot = await getDocs(query(collection(db, 'teachers', teacherUid, 'duelQuestionSections'), where('isActive', '==', true)));
-            const allQuestions: DuelQuestion[] = [];
+            let allQuestions: DuelQuestion[] = [];
             for (const sectionDoc of activeSectionsSnapshot.docs) {
                 const questionsSnapshot = await getDocs(collection(sectionDoc.ref, 'questions'));
                 questionsSnapshot.forEach(qDoc => allQuestions.push({id: qDoc.id, ...qDoc.data()} as DuelQuestion));
@@ -920,5 +896,3 @@ export default function DuelPage() {
         </div>
     )
 }
-
-    
