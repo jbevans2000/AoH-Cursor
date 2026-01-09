@@ -294,7 +294,7 @@ export default function DuelPage() {
             }
             
             transaction.update(duelRef, { 
-                status: 'finished', 
+                status: isForfeit ? 'abandoned' : 'finished', 
                 winnerUid, 
                 loserUid, 
                 isDraw: duel.isDraw ?? false,
@@ -328,7 +328,7 @@ export default function DuelPage() {
 
         logReward();
 
-    }, [duel, duel?.status, teacherUid, duelSettings]);
+    }, [duel, teacherUid, duelSettings]);
 
 
     const processRoundResults = useCallback(async () => {
