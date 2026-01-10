@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot, getDoc, updateDoc, serverTimestamp, Timestamp, collection, query, where, getDocs, deleteField } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
-import type { Student, Company, ClassType, Teacher } from '@/lib/data';
+import type { Student, Company, ClassType, Teacher, Guild } from '@/lib/data';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { DashboardClient } from './dashboard-client';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -196,7 +196,7 @@ export default function Dashboard() {
       const metaSnap = await getDoc(studentMetaRef);
       if (metaSnap.exists()) {
         const studentRef = doc(db, 'teachers', metaSnap.data().teacherUid, 'students', student.uid);
-        await updateDoc(studentRef, { isNewlyApproved: false });
+        await updateDoc(studentRef, { isNewlyRegistered: false });
       }
     }
     router.replace('/dashboard', { scroll: false });

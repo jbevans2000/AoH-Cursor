@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, writeBatch, getDocs, doc } from 'firebase/firestore';
+import { collection, writeBatch, getDocs, doc, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { NextResponse } from 'next/server';
 
@@ -34,8 +34,8 @@ export async function GET(request: Request) {
             const studentRef = doc(db, 'teachers', teacherUid, 'students', studentDoc.id);
             batch.update(studentRef, {
                 dailyDuelCount: 0,
-                lastDailyTraining: null,
-                lastChapterCompletion: null,
+                lastDailyTraining: deleteField(),
+                lastChapterCompletion: deleteField(),
             });
             totalStudentsReset++;
         });

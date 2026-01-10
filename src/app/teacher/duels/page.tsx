@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -425,6 +426,10 @@ export default function TrainingGroundsPage() {
                                 />
                             </div>
                         </div>
+                         <Button variant="secondary" onClick={handleResetStatuses} disabled={isResetting}>
+                            {isResetting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                            Reset All Daily Duel Counts
+                        </Button>
                     </div>
                      <div className="pt-4 space-y-4">
                         <div className="flex items-center space-x-2">
@@ -461,11 +466,7 @@ export default function TrainingGroundsPage() {
                             Reset All Daily Trainings
                         </Button>
                     </div>
-                    <div className="flex justify-between items-center pt-6 border-t">
-                        <Button variant="secondary" onClick={handleResetStatuses} disabled={isResetting}>
-                            {isResetting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
-                            Reset All Duel Statuses
-                        </Button>
+                    <div className="flex justify-end pt-6 border-t">
                         <Button onClick={handleSaveSettings} disabled={isSavingSettings}>
                              {isSavingSettings ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                             Save All Settings
