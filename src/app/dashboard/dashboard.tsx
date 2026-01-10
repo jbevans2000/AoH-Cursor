@@ -29,13 +29,6 @@ import { InstantBroadcastListener } from '@/components/dashboard/InstantBroadcas
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 
-
-const isSameDay = (d1: Date, d2: Date) => {
-    return d1.getFullYear() === d2.getFullYear() &&
-           d1.getMonth() === d2.getMonth() &&
-           d1.getDate() === d2.getDate();
-}
-
 interface TeacherData {
     levelingTable?: { [level: number]: number };
     dailyRegenPercentage?: number;
@@ -152,40 +145,10 @@ export default function Dashboard() {
                   setCompany(null);
               }
               
-              const today = new Date();
-              let updates: Partial<Student> = {};
-              let performedRegen = false;
+              // DAILY REGENERATION LOGIC - NOW HANDLED BY CRON JOB
 
-              // --- DAILY REGENERATION LOGIC ---
-              const lastRegenDate = studentData.lastDailyRegen?.toDate();
-              if (!lastRegenDate || !isSameDay(today, lastRegenDate)) {
-                  const regenPercent = (fetchedTeacherData?.dailyRegenPercentage || 0) / 100;
-
-                  if (regenPercent > 0) {
-                      const hpRegen = Math.ceil(studentData.maxHp * regenPercent);
-                      const mpRegen = Math.ceil(studentData.maxMp * regenPercent);
-                      
-                      const newHp = Math.min(studentData.maxHp, studentData.hp + hpRegen);
-                      const newMp = Math.min(studentData.maxMp, studentData.mp + mpRegen);
-
-                      if (newHp !== studentData.hp || newMp !== studentData.mp) {
-                        updates.hp = newHp;
-                        updates.mp = newMp;
-                      }
-                  }
-                  
-                  updates.lastDailyRegen = serverTimestamp();
-                  performedRegen = true;
-              }
-              
-              if (performedRegen && Object.keys(updates).length > 1) { // more than just timestamp
-                  await updateDoc(studentRef, updates);
-                  // The onSnapshot listener will pick up this change and update the state.
-              } else {
-                 setPreviousStudentState(student);
-                 setStudent(studentData);
-              }
-              // --- END REGENERATION LOGIC ---
+              setPreviousStudentState(student);
+              setStudent(studentData);
               
               // --- DAILY REMINDER LOGIC ---
               const dismissedReminders = JSON.parse(localStorage.getItem('dismissedReminders') || '[]');

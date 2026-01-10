@@ -57,7 +57,7 @@ import { setMeditationStatus, toggleStudentVisibility, setBulkMeditationStatus, 
 import { TeacherMessageCenter } from '@/components/teacher/teacher-message-center';
 import { restoreAllStudentsHp, restoreAllStudentsMp } from '@/ai/flows/manage-class';
 import { SetQuestProgressDialog } from '@/components/teacher/set-quest-progress-dialog';
-import { updateDailyReminder, updateDailyRegen } from '@/ai/flows/manage-teacher';
+import { updateDailyReminder } from '@/ai/flows/manage-teacher';
 import { Textarea } from '@/components/ui/textarea';
 import { getGlobalSettings } from '@/ai/flows/manage-settings';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -77,7 +77,6 @@ interface TeacherData extends Teacher {
     dailyReminderTitle?: string;
     dailyReminderMessage?: string;
     isDailyReminderActive?: boolean;
-    dailyRegenPercentage?: number;
     lastSeenBroadcastTimestamp?: any;
     isNewlyRegistered?: boolean;
     levelingTable?: { [level: number]: number };
@@ -260,7 +259,6 @@ export default function Dashboard() {
                     setReminderTitle(data.dailyReminderTitle || "A Hero's Duty Awaits!");
                     setReminderMessage(data.dailyReminderMessage || "Greetings, adventurer! A new day dawns, and the realm of Luminaria has a quest with your name on it. Your legend will not write itself!\\n\\nEmbark on a chapter from the World Map to continue your training. For each quest you complete, you will be rewarded with valuable **Experience (XP)** to grow stronger and **Gold** to fill your coffers.\\n\\nYour next great deed awaits!");
                     setIsReminderActive(data.isDailyReminderActive ?? true);
-                    setRegenPercentage(data.dailyRegenPercentage ?? 0);
                     if (data.isNewlyRegistered && !isCoTeacher && !isAdmin) {
                         getGlobalSettings().then(settings => {
                             if(settings.isFeedbackPanelVisible) {
@@ -695,7 +693,8 @@ export default function Dashboard() {
     }
     setIsSavingRegen(true);
     try {
-        await updateDailyRegen({ teacherUid: teacherUidToUse, regenPercentage: percentage });
+        await updateDoc(doc(db, 'teachers', teacherUidToUse), { dailyRegenPercentage: percentage });
+        await logGameEvent(teacherUidToUse, 'GAMEMASTER', `Set daily HP/MP regeneration to ${percentage}%.`);
         toast({ title: 'Success', description: 'Daily regeneration rate updated.' });
         setIsRegenDialogOpen(false);
     } catch (error: any) {
@@ -1074,10 +1073,6 @@ export default function Dashboard() {
                                         Set Daily Reminder
                                     </DropdownMenuItem>
                                 )}
-                                <DropdownMenuItem onClick={() => setIsRegenDialogOpen(true)}>
-                                    <HeartPulse className="mr-2 h-4 w-4" />
-                                    Set Daily HP/MP Regen
-                                </DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => setIsBulkMeditationOpen(true)} disabled={selectedStudents.length === 0}>
                                     <Moon className="mr-2 h-4 w-4" />
                                     Send Selected to Meditation
@@ -1338,26 +1333,11 @@ export default function Dashboard() {
                                 <DialogHeader>
                                     <DialogTitle>Daily HP/MP Regeneration</DialogTitle>
                                     <DialogDescription>
-                                        Set the percentage of Max HP and MP that students will regenerate automatically each day. This happens on their first login of the day.
+                                        This process is now automated and will run for all students at 4:00 AM.
                                     </DialogDescription>
                                 </DialogHeader>
-                                <div className="py-4 space-y-2">
-                                    <Label htmlFor="regen-percent">Regeneration Percentage (%)</Label>
-                                    <Input 
-                                        id="regen-percent" 
-                                        type="number" 
-                                        min="0" 
-                                        max="100" 
-                                        value={regenPercentage}
-                                        onChange={e => setRegenPercentage(e.target.value)}
-                                    />
-                                </div>
                                 <DialogFooter>
-                                    <Button variant="outline" onClick={() => setIsRegenDialogOpen(false)}>Cancel</Button>
-                                    <Button onClick={handleSaveRegen} disabled={isSavingRegen}>
-                                        {isSavingRegen ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                                        Save Rate
-                                    </Button>
+                                     <Button onClick={() => setIsRegenDialogOpen(false)}>Okay</Button>
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
@@ -1371,14 +1351,10 @@ export default function Dashboard() {
                                 </DialogHeader>
                                 <div className="py-4">
                                      <Select value={destinationGuildId || ''} onValueChange={setDestinationGuildId}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select a guild..." />
-                                        </SelectTrigger>
+                                        <SelectTrigger><SelectValue placeholder="Select a guild..."/></SelectTrigger>
                                         <SelectContent>
                                             {guilds.map(guild => (
-                                                <SelectItem key={guild.id} value={guild.id}>
-                                                    {guild.name}
-                                                </SelectItem>
+                                                <SelectItem key={guild.id} value={guild.id}>{guild.name}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>

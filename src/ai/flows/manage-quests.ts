@@ -116,13 +116,7 @@ export async function completeChapter(input: CompleteChapterInput): Promise<Acti
 
         // Daily Completion Limit Check (only if enabled)
         if (questSettings.isDailyLimitEnabled && student.lastChapterCompletion) {
-            const lastCompletionDate = student.lastChapterCompletion.toDate();
-            const now = new Date();
-            const timeSinceCompletion = now.getTime() - lastCompletionDate.getTime();
-            const hoursSinceCompletion = timeSinceCompletion / (1000 * 60 * 60);
-            if (hoursSinceCompletion < 24) {
-                return { success: false, error: 'You may only complete one chapter per day. Your next quest awaits tomorrow!' };
-            }
+             return { success: false, error: 'You may only complete one chapter per day. Your next quest awaits tomorrow!' };
         }
         
         if (hub.hubType !== 'sidequest') {

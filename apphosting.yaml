@@ -1,3 +1,4 @@
+
 # The presence of this file turns on App Hosting.
 # To learn more, read the documentation:
 # https://firebase.google.com/docs/hosting/frameworks/app-hosting-diff
@@ -31,23 +32,18 @@ env:
     value: academy-heroes-mziuf
 # Specifies a schedule for a job to run.
 # The schedule is in cron format.
-# schedule:
-#   # The schedule to run the job.
-#   schedule: 0 5 * * *
-#   # The HTTP method to use for the job.
-#   httpMethod: GET
-#   # The path to the job.
-#   path: /api/cron
-#   # The time zone to use for the schedule.
-#   timeZone: America/Los_Angeles
-#   # The number of retries to attempt if the job fails.
-#   retryCount: 3
-#   # The maximum amount of time to wait before retrying a failed job.
-#   maxRetrySeconds: 60
-#   # The minimum amount of time to wait before retrying a failed job.
-#   minBackoffSeconds: 1
-#   # The maximum amount of time to wait for a job to complete.
-#   maxDoublings: 5
+schedule:
+  # Run at 4:00 AM every day (in America/Los_Angeles timezone).
+  # 11:00 UTC corresponds to 4:00 AM PDT.
+  schedule: 0 11 * * *
+  # The HTTP method to use for the job.
+  httpMethod: GET
+  # The path to the job.
+  path: /api/daily-reset
+  # The time zone to use for the schedule.
+  timeZone: America/Los_Angeles
+  # The number of retries to attempt if the job fails.
+  retryCount: 3
 # Ingress controls which traffic can reach your backend.
 # ingress: internal-and-gclb
 # Allow public access to your backend.

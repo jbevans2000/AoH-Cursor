@@ -132,20 +132,8 @@ export async function completeDailyTraining(input: CompleteTrainingInput): Promi
 
 
         // Check if the student has already received rewards today.
-        let alreadyCompletedToday = false;
         if (student.lastDailyTraining) {
-            const today = new Date();
-            const lastTrainingDate = student.lastDailyTraining.toDate();
-            // Using a 23-hour check to be slightly more lenient than a strict calendar day check
-            const hoursSinceLastCompletion = (today.getTime() - lastTrainingDate.getTime()) / (1000 * 60 * 60);
-            if (hoursSinceLastCompletion < 23) {
-                alreadyCompletedToday = true;
-            }
-        }
-        
-        if (alreadyCompletedToday) {
-            // Allow them to complete it, but don't give rewards.
-            return { success: true, message: "You successfully completed another round of training today, but can only recieve rewards once every 24 hours, as per the Guild Leader's Instructions!" };
+            return { success: true, message: "You successfully completed another round of training today, but can only receive rewards once per day, as per the Guild Leader's Instructions!" };
         }
 
 
