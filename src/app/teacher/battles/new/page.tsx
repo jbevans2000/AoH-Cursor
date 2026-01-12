@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -99,7 +100,7 @@ export default function NewBossBattlePage() {
         const imageId = uuidv4();
         const storageRef = ref(storage, `boss-images/${teacher.uid}/${imageId}`);
         
-        await uploadBytes(storageRef, file);
+        await uploadBytes(storageRef, imageFile);
         const downloadUrl = await getDownloadURL(storageRef);
 
         setBossImageUrl(downloadUrl);
@@ -201,7 +202,7 @@ export default function NewBossBattlePage() {
       )
     );
   };
-
+  
   const handleGenerateQuestions = async () => {
     if (!aiSubject || !aiGradeLevel || !aiNumQuestions) {
         toast({ variant: 'destructive', title: 'Missing Info', description: 'Please provide a subject, grade, and number of questions.' });
@@ -233,6 +234,7 @@ export default function NewBossBattlePage() {
         setIsGeneratingQuestions(false);
     }
   }
+
 
   const validateBattle = () => {
     if (!battleTitle.trim()) {
@@ -541,7 +543,7 @@ export default function NewBossBattlePage() {
                             disabled={isSaving}
                         />
                       </div>
-                       <div className="space-y-2">
+                      <div className="space-y-2">
                         <Label htmlFor={`q-image-url-${q.id}`} className="text-base">Image URL (Optional)</Label>
                         <div className="flex items-center gap-2">
                             <Input
