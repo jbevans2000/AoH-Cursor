@@ -1,6 +1,4 @@
 
-'use server';
-
 import { collection, writeBatch, getDocs, doc, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { NextResponse } from 'next/server';
