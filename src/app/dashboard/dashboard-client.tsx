@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -22,11 +23,12 @@ import {
   Trophy,
   ScrollText,
   BookOpen,
+  Flame,
   Star,
 } from "lucide-react";
-import { doc, updateDoc, collection, query, where, getDocs, onSnapshot, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useToast } from "@/hooks/use-toast";
+import { doc, updateDoc, collection, query, where, getDocs, onSnapshot, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CompanyDisplay } from "@/components/dashboard/company-display";
 import {
@@ -38,13 +40,13 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { ChallengeDialog } from "@/components/dashboard/challenge-dialog";
-import { getDuelSettings } from "@/ai/flows/manage-duels";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { AvatarLogDialog } from "@/components/dashboard/avatar-log-dialog";
+} from "@/components/ui/alert-dialog"
+import { ChallengeDialog } from '@/components/dashboard/challenge-dialog';
+import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { AvatarLogDialog } from '@/components/dashboard/avatar-log-dialog';
 import { xpForLevel as defaultXpTable } from "@/lib/game-mechanics";
-import { OutOfCombatPowerDialog } from "@/components/dashboard/out-of-combat-power-dialog";
+import { OutOfCombatPowerDialog } from '@/components/dashboard/out-of-combat-power-dialog';
 import Image from "next/image";
 import { ImpersonationBanner } from "@/components/dashboard/impersonation-banner";
 
@@ -64,7 +66,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   const [isChallengeDialogOpen, setIsChallengeDialogOpen] = useState(false);
   const [activeDuelRequest, setActiveDuelRequest] = useState<any>(null);
   const [isAvatarLogOpen, setIsAvatarLogOpen] = useState(false);
-  const [isDailyTrainingEnabled, setIsDailyTrainingEnabled] = useState(true);
+  const [duelSettings, setDuelSettings] = useState<DuelSettings | null>(null);
   const [levelingTable, setLevelingTable] = useState(defaultXpTable);
   const [isPowerDialogOpen, setIsPowerDialogOpen] = useState(false);
   const [powerToCast, setPowerToCast] = useState<OutOfCombatPower | null>(null);
@@ -130,9 +132,9 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   useEffect(() => {
     if (!student.teacherUid || isTeacherPreview) return;
 
-    // Fetch duel settings to check if daily training is enabled
+    // Fetch duel settings
     getDuelSettings(student.teacherUid).then((settings) => {
-      setIsDailyTrainingEnabled(settings.isDailyTrainingEnabled ?? true);
+      setDuelSettings(settings);
     });
 
     const duelsRef = collection(db, "teachers", student.teacherUid, "duels");
@@ -179,7 +181,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   };
 
   const handleDailyTrainingClick = () => {
-    if (isDailyTrainingEnabled) {
+    if (duelSettings?.isDailyTrainingEnabled ?? true) {
       router.push("/dashboard/training");
     } else {
       toast({
@@ -222,25 +224,26 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
       }
       const freshStudentData = studentSnap.data() as Student;
 
-      const settings = await getDuelSettings(student.teacherUid);
-      const duelsCompletedToday = freshStudentData.dailyDuelCount || 0;
+      if (duelSettings) {
+        const duelsCompletedToday = freshStudentData.dailyDuelCount || 0;
 
-      if (settings.isDailyLimitEnabled && duelsCompletedToday >= (settings.dailyDuelLimit || 999)) {
-        toast({
-          variant: "destructive",
-          title: "Daily Limit Reached",
-          description: `You have already completed your daily limit of ${settings.dailyDuelLimit} duels.`,
-        });
-        accept = false; // Force decline
-      }
+        if (duelSettings.isDailyLimitEnabled && duelsCompletedToday >= (duelSettings.dailyDuelLimit || 999)) {
+          toast({
+            variant: "destructive",
+            title: "Daily Limit Reached",
+            description: `You have already completed your daily limit of ${duelSettings.dailyDuelLimit} duels.`,
+          });
+          accept = false; // Force decline
+        }
 
-      if (accept && activeDuelRequest.cost > 0 && freshStudentData.gold < activeDuelRequest.cost) {
-        toast({
-          variant: "destructive",
-          title: "Not Enough Gold!",
-          description: `You need ${activeDuelRequest.cost} Gold to accept this duel.`,
-        });
-        accept = false; // Force decline
+        if (accept && duelSettings.duelCost && activeDuelRequest.cost > 0 && freshStudentData.gold < activeDuelRequest.cost) {
+          toast({
+            variant: "destructive",
+            title: "Not Enough Gold!",
+            description: `You need ${activeDuelRequest.cost} Gold to accept this duel.`,
+          });
+          accept = false; // Force decline
+        }
       }
     }
 
@@ -262,15 +265,12 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
 
   const teacherPreviewQuery = `?teacherPreview=true&studentUid=${student.uid}`;
 
-  let isTrainingDone = false;
-  if (student.lastDailyTraining) {
-    const today = new Date();
-    const lastTrainingDate = student.lastDailyTraining.toDate();
-    const hoursSinceLastCompletion = (today.getTime() - lastTrainingDate.getTime()) / (1000 * 60 * 60);
-    if (hoursSinceLastCompletion < 23) {
-      isTrainingDone = true;
-    }
-  }
+  const isTrainingDone = !!student.lastDailyTraining;
+  
+  const duelsCompletedToday = student.dailyDuelCount || 0;
+  const duelLimit = duelSettings?.dailyDuelLimit || 999;
+  const isDuelLimitReached = (duelSettings?.isDailyLimitEnabled ?? true) && duelsCompletedToday >= duelLimit;
+
 
   const handleOpenPowerDialog = (powerName: string) => {
     const allPowers = Object.values(outOfCombatPowers).flat();
@@ -367,25 +367,53 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                   </div>
                 </Button>
               </Link>
-
-              <Button
-                size="lg"
-                className="col-span-2 w-full py-8 text-lg justify-center bg-yellow-500 text-black hover:bg-yellow-600"
-                disabled={isTrainingDone}
-                onClick={handleDailyTrainingClick}
-              >
-                <div className="flex items-center justify-center">
-                  <BookOpen className="mr-4 h-8 w-8" />
-                  <span>{isTrainingDone ? "Training Complete for Today" : "Daily Training"}</span>
-                </div>
-              </Button>
-
-              <Button size="lg" className="w-full py-8 text-lg" onClick={() => setIsChallengeDialogOpen(true)}>
-                <div className="flex items-center justify-center">
-                  <Swords className="mr-4 h-8 w-8" />
-                  <span>Duel Arena</span>
-                </div>
-              </Button>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                         <div tabIndex={0} className={`col-span-2 ${isTrainingDone ? 'cursor-not-allowed' : ''}`}>
+                             <Button
+                                size="lg"
+                                className="w-full py-8 text-lg justify-center bg-yellow-500 text-black hover:bg-yellow-600"
+                                disabled={isTrainingDone}
+                                onClick={handleDailyTrainingClick}
+                              >
+                                <div className="flex items-center justify-center">
+                                  <BookOpen className="mr-4 h-8 w-8" />
+                                  <span>{isTrainingDone ? "Training Complete" : "Daily Training"}</span>
+                                </div>
+                              </Button>
+                         </div>
+                    </TooltipTrigger>
+                    {isTrainingDone && (
+                        <TooltipContent>
+                            <p>You have completed your training for the day.</p>
+                            <p>Your Guild Leader must reset it.</p>
+                        </TooltipContent>
+                    )}
+                </Tooltip>
+                
+                 <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div tabIndex={0} className={isDuelLimitReached ? 'cursor-not-allowed' : ''}>
+                             <Button
+                                size="lg"
+                                className="w-full py-8 text-lg"
+                                onClick={() => !isDuelLimitReached && setIsChallengeDialogOpen(true)}
+                                disabled={isDuelLimitReached}
+                              >
+                                <div className="flex items-center justify-center">
+                                  <Swords className="mr-4 h-8 w-8" />
+                                  <span>Duel Arena</span>
+                                </div>
+                              </Button>
+                        </div>
+                    </TooltipTrigger>
+                    {isDuelLimitReached && (
+                        <TooltipContent>
+                            <p>You have reached your daily duel limit.</p>
+                             <p>Your Guild Leader must reset it.</p>
+                        </TooltipContent>
+                    )}
+                </Tooltip>
 
               <Button size="lg" className="w-full py-8 text-lg" onClick={handleReadyForBattle}>
                 <div className="flex items-center justify-center">
