@@ -132,15 +132,13 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                     ? rollDie(6) + caster.level
                     : rollDie(8) + rollDie(8) + rollDie(8) + caster.level;
 
-                const healPerTarget = Math.ceil(healAmount / targets.length);
-
                 targetSnaps.forEach((targetSnap) => {
                     if (!targetSnap.exists()) return; 
                     const target = targetSnap.data() as Student;
                     targetNames.push(target.characterName);
                     if (target.hp >= target.maxHp) return;
 
-                    const newHp = Math.min(target.maxHp, target.hp + healPerTarget);
+                    const newHp = Math.min(target.maxHp, target.hp + healAmount);
                     totalHealed += (newHp - target.hp);
                     transaction.update(targetSnap.ref, { hp: newHp });
                 });
