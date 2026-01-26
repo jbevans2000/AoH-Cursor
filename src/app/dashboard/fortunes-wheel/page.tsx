@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { ArrowLeft, Loader2, Dices, Coins, Star } from 'lucide-react';
 import Image from 'next/image';
 import { spinFortunesWheel } from '@/ai/flows/fortunes-wheel';
+import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
 
 const rewardsTable = [
     { outcome: "Jackpot!", goldMultiplier: "5x", xpMultiplier: "5x", probability: 1, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(26).png?alt=media&token=f97e96f1-d718-4cc3-afcc-ef6c2723e9ed" },
@@ -33,6 +34,7 @@ export default function FortunesWheelPage() {
     const [user, setUser] = useState<User | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [duelSettings, setDuelSettings] = useState<DuelSettings | null>(null);
 
     const [isBetting, setIsBetting] = useState(false);
     const [isSpinning, setIsSpinning] = useState(false);
@@ -47,6 +49,10 @@ export default function FortunesWheelPage() {
                 if (studentMetaSnap.exists()) {
                     const teacherUid = studentMetaSnap.data().teacherUid;
                     const studentRef = doc(db, 'teachers', teacherUid, 'students', currentUser.uid);
+
+                    const settings = await getDuelSettings(teacherUid);
+                    setDuelSettings(settings);
+
                     const unsubStudent = onSnapshot(studentRef, (docSnap) => {
                         if (docSnap.exists()) {
                             setStudent({ uid: docSnap.id, teacherUid, ...docSnap.data() } as Student);
@@ -94,6 +100,32 @@ export default function FortunesWheelPage() {
         return (
             <div className="flex items-center justify-center h-screen bg-gray-900">
                 <Loader2 className="h-16 w-16 animate-spin text-primary" />
+            </div>
+        )
+    }
+
+    if (duelSettings && !duelSettings.isFortunesWheelEnabled) {
+         return (
+            <div className="relative flex min-h-screen w-full flex-col items-center justify-center p-4">
+                <div 
+                    className="absolute inset-0 -z-10"
+                    style={{
+                        backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2FImage_fx%20(35).png?alt=media&token=57b727cb-c4e3-493d-93d2-5089753df71b')`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        backgroundAttachment: 'fixed',
+                    }}
+                />
+                <div className="absolute inset-0 -z-10 bg-black/50" />
+                <Card className="text-center bg-card/80 backdrop-blur-sm max-w-lg">
+                    <CardHeader>
+                        <CardTitle>Fortune's Wheel is Closed</CardTitle>
+                        <CardDescription>The Guild Leader has currently closed the Fortune's Wheel. Check back later!</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button onClick={() => router.push('/dashboard')}>Return to Dashboard</Button>
+                    </CardContent>
+                </Card>
             </div>
         )
     }

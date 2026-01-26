@@ -130,6 +130,7 @@ export async function getDuelSettings(teacherUid: string): Promise<DuelSettings>
             dailyTrainingXpReward: data.duelSettings?.dailyTrainingXpReward ?? 50,
             dailyTrainingGoldReward: data.duelSettings?.dailyTrainingGoldReward ?? 25,
             isDailyTrainingEnabled: data.duelSettings?.isDailyTrainingEnabled ?? true,
+            isFortunesWheelEnabled: data.duelSettings?.isFortunesWheelEnabled ?? true,
         };
     }
     // Default values if settings document doesn't exist
@@ -145,6 +146,7 @@ export async function getDuelSettings(teacherUid: string): Promise<DuelSettings>
         dailyTrainingXpReward: 50,
         dailyTrainingGoldReward: 25,
         isDailyTrainingEnabled: true,
+        isFortunesWheelEnabled: true,
     };
 }
 

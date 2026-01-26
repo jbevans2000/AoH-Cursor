@@ -27,4 +27,5 @@ export interface DuelSettings {
     dailyTrainingXpReward?: number;
     dailyTrainingGoldReward?: number;
     isDailyTrainingEnabled?: boolean;
+    isFortunesWheelEnabled?: boolean;
 }

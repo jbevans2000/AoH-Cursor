@@ -7,7 +7,7 @@ import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Edit, Trash2, Check, X, Loader2, Save, Star, Coins, ShieldAlert, RefreshCcw, BookOpen } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Edit, Trash2, Check, X, Loader2, Save, Star, Coins, ShieldAlert, RefreshCcw, BookOpen, Dices } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { collection, onSnapshot, query, doc, getDoc } from 'firebase/firestore';
@@ -55,7 +55,7 @@ export default function TrainingGroundsPage() {
   const [isToggling, setIsToggling] = useState<string | null>(null);
 
   // Settings State
-  const [duelSettings, setDuelSettings] = useState<DuelSettings>({ rewardXp: 25, rewardGold: 10, isDuelsEnabled: true, dailyDuelLimit: 5, isDailyLimitEnabled: true, includeDuelsInDailyTraining: true, numNormalQuestions: 10, numSuddenDeathQuestions: 10, dailyTrainingXpReward: 50, dailyTrainingGoldReward: 25, isDailyTrainingEnabled: true });
+  const [duelSettings, setDuelSettings] = useState<DuelSettings>({ rewardXp: 25, rewardGold: 10, isDuelsEnabled: true, dailyDuelLimit: 5, isDailyLimitEnabled: true, includeDuelsInDailyTraining: true, numNormalQuestions: 10, numSuddenDeathQuestions: 10, dailyTrainingXpReward: 50, dailyTrainingGoldReward: 25, isDailyTrainingEnabled: true, isFortunesWheelEnabled: true });
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResettingTraining, setIsResettingTraining] = useState(false);
@@ -176,7 +176,7 @@ export default function TrainingGroundsPage() {
     }
   }
 
-  const handleToggleFeature = async (feature: 'isDuelsEnabled' | 'isDailyTrainingEnabled' | 'includeDuelsInDailyTraining') => {
+  const handleToggleFeature = async (feature: 'isDuelsEnabled' | 'isDailyTrainingEnabled' | 'includeDuelsInDailyTraining' | 'isFortunesWheelEnabled') => {
     if(!teacherUidToUse) return;
     const newStatus = !(duelSettings[feature] ?? true);
     setIsToggling(feature);
@@ -187,6 +187,7 @@ export default function TrainingGroundsPage() {
         if (feature === 'isDuelsEnabled') featureName = 'Training Grounds';
         else if (feature === 'isDailyTrainingEnabled') featureName = 'Daily Training';
         else if (feature === 'includeDuelsInDailyTraining') featureName = 'Duel Questions in Daily Training';
+        else if (feature === 'isFortunesWheelEnabled') featureName = "Fortune's Wheel";
         
         toast({ title: `${featureName} ${newStatus ? 'Enabled' : 'Disabled'}` });
     } catch (error: any) {
@@ -254,6 +255,7 @@ export default function TrainingGroundsPage() {
   const isDuelsEnabled = duelSettings.isDuelsEnabled ?? true;
   const isDailyTrainingEnabled = duelSettings.isDailyTrainingEnabled ?? true;
   const includeDuelsInDailyTraining = duelSettings.includeDuelsInDailyTraining ?? true;
+  const isFortunesWheelEnabled = duelSettings.isFortunesWheelEnabled ?? true;
 
   return (
     <>
@@ -317,36 +319,13 @@ export default function TrainingGroundsPage() {
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back to Podium
               </Button>
               <div className="flex gap-2">
-                <Button
-                  onClick={() => handleToggleFeature('isDuelsEnabled')}
-                  disabled={isToggling === 'isDuelsEnabled'}
-                  className={cn(isDuelsEnabled ? 'bg-destructive hover:bg-destructive/90' : 'bg-green-600 hover:bg-green-700')}
-                >
-                  {isToggling === 'isDuelsEnabled' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {isDuelsEnabled ? 'Close Training Grounds' : 'Open Training Grounds'}
-                </Button>
                 <Button onClick={() => handleOpenDialog(null)}><PlusCircle className="mr-2 h-4 w-4" /> New Section</Button>
               </div>
             </div>
 
-            <Alert variant={isDuelsEnabled ? 'default' : 'destructive'} className={cn('bg-opacity-80 backdrop-blur-sm', isDuelsEnabled ? 'bg-green-100 dark:bg-green-900/50 border-green-500' : 'bg-red-100 dark:bg-red-900/50 border-red-500')}>
-              <ShieldAlert className={cn("h-4 w-4", isDuelsEnabled ? 'text-green-600' : 'text-destructive')} />
-              <AlertTitle className="font-bold text-lg">Training Grounds Status</AlertTitle>
-              <AlertDescription className="font-semibold text-base">
-                The Training Grounds are currently {isDuelsEnabled ? 'OPEN' : 'CLOSED'}. Students {isDuelsEnabled ? 'CAN' : 'CANNOT'} challenge each other to duels.
-              </AlertDescription>
-            </Alert>
-            <Alert variant={isDailyTrainingEnabled ? 'default' : 'destructive'} className={cn('bg-opacity-80 backdrop-blur-sm', isDailyTrainingEnabled ? 'bg-green-100 dark:bg-green-900/50 border-green-500' : 'bg-red-100 dark:bg-red-900/50 border-red-500')}>
-              <BookOpen className={cn("h-4 w-4", isDailyTrainingEnabled ? 'text-green-600' : 'text-destructive')} />
-              <AlertTitle className="font-bold text-lg">Daily Training Status</AlertTitle>
-              <AlertDescription className="font-semibold text-base">
-                Daily Training is currently {isDailyTrainingEnabled ? 'ENABLED' : 'DISABLED'}. Students {isDailyTrainingEnabled ? 'CAN' : 'CANNOT'} access this feature.
-              </AlertDescription>
-            </Alert>
-
             <Card>
               <CardHeader>
-                <CardTitle>Training Grounds Settings</CardTitle>
+                <CardTitle>Gameplay Settings</CardTitle>
                 <CardDescription>Configure rewards, costs, and limits for student activities.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -456,6 +435,12 @@ export default function TrainingGroundsPage() {
                     {isResettingTraining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
                     Reset All Daily Trainings
                   </Button>
+                </div>
+                 <div className="border-t pt-6 space-y-4">
+                  <div className="flex items-center space-x-2">
+                    <Switch id="wheel-enabled" checked={isFortunesWheelEnabled} onCheckedChange={() => handleToggleFeature('isFortunesWheelEnabled')} disabled={isToggling === 'isFortunesWheelEnabled'} />
+                    <Label htmlFor="wheel-enabled" className="text-lg font-semibold">Fortune's Wheel</Label>
+                  </div>
                 </div>
                 <div className="flex justify-end pt-6 border-t">
                   <Button onClick={handleSaveSettings} disabled={isSavingSettings}>
