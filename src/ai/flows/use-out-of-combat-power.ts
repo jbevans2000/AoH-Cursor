@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { doc, runTransaction, increment, arrayUnion, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
@@ -150,14 +151,11 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
             if (power.name === 'Psionic Aura') {
                  if (!targets || targets.length === 0) throw new Error("No targets selected.");
                  
-                 // --- FIX: READ ALL TARGETS BEFORE ANY WRITES ---
                  const targetSnaps = await Promise.all(targets.map(uid => transaction.get(doc(db, 'teachers', teacherUid, 'students', uid))));
 
-                 // --- NOW PERFORM WRITES ---
                  transaction.update(casterRef, { mp: Math.max(0, caster.mp - power.mpCost) });
 
-                 const totalRestore = rollDie(6) + caster.level;
-                 const restorePerTarget = Math.ceil(totalRestore / targets.length);
+                 const restoreAmount = rollDie(6) + caster.level;
                  let targetNames: string[] = [];
 
                  targetSnaps.forEach((targetSnap) => {
@@ -165,12 +163,12 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                      const target = targetSnap.data() as Student;
                      targetNames.push(target.characterName);
                      if (target.mp >= target.maxMp) return;
-                     const newMp = Math.min(target.maxMp, target.mp + restorePerTarget);
+                     const newMp = Math.min(target.maxMp, target.mp + restoreAmount);
                      transaction.update(targetSnap.ref, { mp: newMp });
                  });
 
                  await logAvatarEvent(teacherUid, casterUid, { source: 'Spell', reason: `Cast ${powerName}` });
-                 return { success: true, message: `You cast ${powerName}, restoring ${restorePerTarget} MP to ${targetNames.join(', ')}.` };
+                 return { success: true, message: `You cast ${powerName}, restoring ${restoreAmount} MP to ${targetNames.join(', ')}.` };
             }
 
             if (power.name === 'Psychic Flare') {
