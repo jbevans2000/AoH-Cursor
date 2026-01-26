@@ -26,7 +26,7 @@ const rewardsTable = [
     { outcome: "Total Loss", goldMultiplier: "0x", xpMultiplier: "0x", probability: 10, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(24).png?alt=media&token=539e5a19-4dc6-4a30-a853-3cdea7e84c41" },
 ];
 
-const betOptions = [50, 100, 200, 300, 400, 500];
+const betOptions = [25, 50, 75, 100, 250];
 
 export default function FortunesWheelPage() {
     const router = useRouter();

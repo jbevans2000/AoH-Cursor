@@ -79,8 +79,8 @@ export async function spinFortunesWheel(input: SpinInput): Promise<ActionRespons
             if (student.gold < betAmount) {
                 throw new Error("Not enough gold.");
             }
-            if (betAmount > 500) {
-                throw new Error("Maximum bet is 500 gold.");
+            if (betAmount > 250) {
+                throw new Error("Maximum bet is 250 gold.");
             }
 
             // Deduct bet and increment spin count
