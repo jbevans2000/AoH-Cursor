@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -19,7 +20,7 @@ const rewardsTable = [
     { outcome: "Jackpot!", goldMultiplier: "5x", xpMultiplier: "5x", probability: 4, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(26).png?alt=media&token=f97e96f1-d718-4cc3-afcc-ef6c2723e9ed" },
     { outcome: "Major Win", goldMultiplier: "2.5x", xpMultiplier: "1.5x", probability: 8, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(22).png?alt=media&token=e2f5761f-11f4-48c5-9ae0-d424183172f3" },
     { outcome: "Standard Win", goldMultiplier: "1.5x", xpMultiplier: "1x", probability: 18, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(22).png?alt=media&token=e2f5761f-11f4-48c5-9ae0-d424183172f3" },
-    { outcome: "Break Even", goldMultiplier: "1x", xpMultiplier: "0.5x", probability: 25, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(23).png?alt=media&token=22c7eb33-ac64-4a12-8f5c-2b079e1a3bbd" },
+    { outcome: "Break Even", goldMultiplier: "1x", xpMultiplier: "0x", probability: 25, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(23).png?alt=media&token=22c7eb33-ac64-4a12-8f5c-2b079e1a3bbd" },
     { outcome: "Minor Loss", goldMultiplier: "0.5x", xpMultiplier: "0.25x", probability: 35, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(25).png?alt=media&token=8207aa22-3e49-42ad-996f-b75394620322" },
     { outcome: "Total Loss", goldMultiplier: "0x", xpMultiplier: "0x", probability: 10, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(24).png?alt=media&token=539e5a19-4dc6-4a30-a853-3cdea7e84c41" },
 ];
