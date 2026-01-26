@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from "react";
 import type { Student } from "@/lib/data";
 import { outOfCombatPowers, type OutOfCombatPower } from "@/lib/out-of-combat-powers";
 import { StatsCard } from "@/components/dashboard/stats-card";
@@ -9,17 +9,29 @@ import { AvatarDisplay } from "@/components/dashboard/avatar-display";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { User, Map, Swords, Sparkles, BookHeart, Gem, Package, Hammer, Briefcase, Loader2, Trophy, ScrollText, BookOpen, Flame, Star } from "lucide-react";
+import {
+  User,
+  Map,
+  Swords,
+  Sparkles,
+  BookHeart,
+  Gem,
+  Package,
+  Hammer,
+  Briefcase,
+  Loader2,
+  Trophy,
+  ScrollText,
+  BookOpen,
+  Flame,
+  Star,
+  Dices,
+} from "lucide-react";
 import { doc, updateDoc, collection, query, where, getDocs, onSnapshot, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { CompanyDisplay } from '@/components/dashboard/company-display';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { CompanyDisplay } from "@/components/dashboard/company-display";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,10 +46,10 @@ import { ChallengeDialog } from '@/components/dashboard/challenge-dialog';
 import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { AvatarLogDialog } from '@/components/dashboard/avatar-log-dialog';
-import { xpForLevel as defaultXpTable } from '@/lib/game-mechanics';
+import { xpForLevel as defaultXpTable } from "@/lib/game-mechanics";
 import { OutOfCombatPowerDialog } from '@/components/dashboard/out-of-combat-power-dialog';
-import Image from 'next/image';
-import { ImpersonationBanner } from './impersonation-banner';
+import Image from "next/image";
+import { ImpersonationBanner } from "./impersonation-banner";
 
 interface DashboardClientProps {
   student: Student;
@@ -47,7 +59,7 @@ interface DashboardClientProps {
 export function DashboardClient({ student, isTeacherPreview = false }: DashboardClientProps) {
   const router = useRouter();
   const { toast } = useToast();
-  
+
   const [isCompanyDialogOpen, setIsCompanyDialogOpen] = useState(false);
   const [isFreelancerAlertOpen, setIsFreelancerAlertOpen] = useState(false);
   const [companyMembers, setCompanyMembers] = useState<Student[]>([]);
@@ -59,6 +71,27 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   const [levelingTable, setLevelingTable] = useState(defaultXpTable);
   const [isPowerDialogOpen, setIsPowerDialogOpen] = useState(false);
   const [powerToCast, setPowerToCast] = useState<OutOfCombatPower | null>(null);
+
+  // --- Duel request audio integration (Section 2) ---
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [hasInteracted, setHasInteracted] = useState(false);
+
+  // Called on the first user interaction to unlock audio autoplay restrictions.
+  const handleFirstInteraction = () => {
+    if (hasInteracted || !audioRef.current) return;
+    audioRef.current
+      .play()
+      .then(() => {
+        audioRef.current?.pause();
+        if (audioRef.current) audioRef.current.currentTime = 0;
+        setHasInteracted(true);
+      })
+      .catch(() => {
+        // Ignore — user interaction policies vary, but we tried.
+        setHasInteracted(true);
+      });
+  };
+  // --- End audio integration ---
 
   useEffect(() => {
     const fetchTeacherSettings = async () => {
@@ -82,21 +115,21 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
       // Clear the parameter from the URL
       const newUrl = window.location.pathname;
       window.history.replaceState({}, document.title, newUrl);
-      
+
       // Now proceed to the battle
       const enterBattle = async () => {
         if (!student.teacherUid) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Cannot find your teacher\'s guild.' });
-            return;
+          toast({ variant: "destructive", title: "Error", description: "Cannot find your teacher's guild." });
+          return;
         }
         const studentRef = doc(db, "teachers", student.teacherUid, "students", student.uid);
         await updateDoc(studentRef, { inBattle: true });
         router.push("/battle/live");
-      }
+      };
       enterBattle();
     }
   }, [student, router, toast]);
-  
+
   useEffect(() => {
     if (!student.teacherUid || isTeacherPreview) return;
 
@@ -107,17 +140,39 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
 
     const duelsRef = collection(db, "teachers", student.teacherUid, "duels");
     const q = query(duelsRef, where("opponentUid", "==", student.uid), where("status", "==", "pending"));
+
+    // Track transition so we only start the sound when a request first appears.
+    let hadRequest = false;
+
     const unsubscribe = onSnapshot(q, (snapshot) => {
       if (!snapshot.empty) {
         const duelDoc = snapshot.docs[0];
         setActiveDuelRequest({ id: duelDoc.id, ...duelDoc.data() });
+
+        // Play sound when a NEW request comes in (null -> present)
+        if (!hadRequest) {
+          hadRequest = true;
+          if (hasInteracted) {
+            audioRef.current?.play().catch((e) => console.error("Audio play failed:", e));
+          }
+        }
       } else {
         setActiveDuelRequest(null);
+
+        if (hadRequest) {
+          hadRequest = false;
+        }
+
+        // Stop sound when the request is gone
+        if (audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current.currentTime = 0;
+        }
       }
     });
-    return () => unsubscribe();
-  }, [student.uid, student.teacherUid, isTeacherPreview]);
 
+    return () => unsubscribe();
+  }, [student.uid, student.teacherUid, isTeacherPreview, hasInteracted]);
 
   const handleReadyForBattle = async () => {
     // Instead of navigating directly, set a URL parameter and reload the page.
@@ -137,69 +192,80 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
     }
   };
 
-
   const handleCheckCompany = async () => {
-      if (!student.companyId || !student.teacherUid) {
-          setIsFreelancerAlertOpen(true);
-          return;
-      }
-      setIsLoadingCompany(true);
-      try {
-          const q = query(
-              collection(db, 'teachers', student.teacherUid, 'students'),
-              where('companyId', '==', student.companyId)
-          );
-          const querySnapshot = await getDocs(q);
-          const members = querySnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as Student));
-          setCompanyMembers(members);
-          setIsCompanyDialogOpen(true);
-      } catch (error) {
-          console.error("Error fetching company members:", error);
-          toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch company data.' });
-      } finally {
-          setIsLoadingCompany(false);
-      }
+    if (!student.companyId || !student.teacherUid) {
+      setIsFreelancerAlertOpen(true);
+      return;
+    }
+    setIsLoadingCompany(true);
+    try {
+      const q = query(collection(db, "teachers", student.teacherUid, "students"), where("companyId", "==", student.companyId));
+      const querySnapshot = await getDocs(q);
+      const members = querySnapshot.docs.map((docSnap) => ({ uid: docSnap.id, ...docSnap.data() } as Student));
+      setCompanyMembers(members);
+      setIsCompanyDialogOpen(true);
+    } catch (error) {
+      console.error("Error fetching company members:", error);
+      toast({ variant: "destructive", title: "Error", description: "Could not fetch company data." });
+    } finally {
+      setIsLoadingCompany(false);
+    }
   };
-  
+
   const handleDuelRequestResponse = async (accept: boolean) => {
     if (!activeDuelRequest || !student.teacherUid) return;
-    
+
     if (accept) {
-        // Fetch the latest student data before performing checks
-        const studentRef = doc(db, 'teachers', student.teacherUid, 'students', student.uid);
-        const studentSnap = await getDoc(studentRef);
-        if (!studentSnap.exists()) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not find your student data.' });
-            return;
-        }
-        const freshStudentData = studentSnap.data() as Student;
-        
-        const settings = await getDuelSettings(student.teacherUid);
+      // Fetch the latest student data before performing checks
+      const studentRef = doc(db, "teachers", student.teacherUid, "students", student.uid);
+      const studentSnap = await getDoc(studentRef);
+      if (!studentSnap.exists()) {
+        toast({ variant: "destructive", title: "Error", description: "Could not find your student data." });
+        return;
+      }
+      const freshStudentData = studentSnap.data() as Student;
+
+      if (duelSettings) {
         const duelsCompletedToday = freshStudentData.dailyDuelCount || 0;
-        
-        if (settings.isDailyLimitEnabled && duelsCompletedToday >= (settings.dailyDuelLimit || 999)) {
-            toast({ variant: 'destructive', title: 'Daily Limit Reached', description: `You have already completed your daily limit of ${settings.dailyDuelLimit} duels.` });
-            accept = false; // Force decline
+
+        if (duelSettings.isDailyLimitEnabled && duelsCompletedToday >= (duelSettings.dailyDuelLimit || 999)) {
+          toast({
+            variant: "destructive",
+            title: "Daily Limit Reached",
+            description: `You have already completed your daily limit of ${duelSettings.dailyDuelLimit} duels.`,
+          });
+          accept = false; // Force decline
         }
 
         if (accept && activeDuelRequest.cost > 0 && freshStudentData.gold < activeDuelRequest.cost) {
-            toast({ variant: 'destructive', title: 'Not Enough Gold!', description: `You need ${activeDuelRequest.cost} Gold to accept this duel.` });
-            accept = false; // Force decline
+          toast({
+            variant: "destructive",
+            title: "Not Enough Gold!",
+            description: `You need ${activeDuelRequest.cost} Gold to accept this duel.`,
+          });
+          accept = false; // Force decline
         }
+      }
     }
-    
-    const duelRef = doc(db, 'teachers', student.teacherUid, 'duels', activeDuelRequest.id);
+
+    const duelRef = doc(db, "teachers", student.teacherUid, "duels", activeDuelRequest.id);
     if (accept) {
-        await updateDoc(duelRef, { status: 'active' });
-        router.push(`/duel/${activeDuelRequest.id}`);
+      await updateDoc(duelRef, { status: "active" });
+      router.push(`/duel/${activeDuelRequest.id}`);
     } else {
-        await updateDoc(duelRef, { status: 'declined' });
+      await updateDoc(duelRef, { status: "declined" });
     }
     setActiveDuelRequest(null);
+
+    // Stop sound once the dialog is handled
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
   };
-  
+
   const teacherPreviewQuery = `?teacherPreview=true&studentUid=${student.uid}`;
-  
+
   const isTrainingDone = !!student.lastDailyTraining;
   
   const duelsCompletedToday = student.dailyDuelCount || 0;
@@ -207,94 +273,101 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   const isDuelLimitReached = (duelSettings?.isDailyLimitEnabled ?? true) && duelsCompletedToday >= duelLimit;
 
 
-  const handleOpenPowerDialog = () => {
-        setIsPowerDialogOpen(true);
+  const handleOpenPowerDialog = (powerName: string) => {
+    const allPowers = Object.values(outOfCombatPowers).flat();
+    const power = allPowers.find((p) => p.name === powerName);
+    if (power) {
+      setPowerToCast(power);
+      setIsPowerDialogOpen(true);
+    }
   };
-  
+
+  const magePowers = outOfCombatPowers["Mage"] || [];
+  const healerPowers = outOfCombatPowers["Healer"] || [];
+  const guardianPowers = outOfCombatPowers["Guardian"] || [];
 
   return (
     <TooltipProvider>
+      {/* Hidden audio element for duel request fanfare */}
+      <audio
+        ref={audioRef}
+        src="https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Sound%20FX%2FFanfare.wav?alt=media&token=2b5c7663-8c32-4ee1-849f-9d253ce88724"
+        loop
+        preload="auto"
+      />
+
       <AlertDialog open={isFreelancerAlertOpen} onOpenChange={setIsFreelancerAlertOpen}>
-          <AlertDialogContent>
-              <AlertDialogHeader>
-                  <AlertDialogTitle>You are a Freelance Hero!</AlertDialogTitle>
-                  <AlertDialogDescription>
-                      You are not currently a member of a company. Check with your Guild Leader to add you to the Company Register if you need to join a Company!
-                  </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                  <AlertDialogAction>Okay</AlertDialogAction>
-              </AlertDialogFooter>
-          </AlertDialogContent>
-      </AlertDialog>
-      
-      <AlertDialog open={!!activeDuelRequest} onOpenChange={(isOpen) => !isOpen && setActiveDuelRequest(null)}>
         <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>A Challenger Appears!</AlertDialogTitle>
-                <AlertDialogDescription>
-                    {activeDuelRequest?.challengerName} has challenged you to a friendly duel!
-                    {activeDuelRequest?.cost > 0 && <strong> The entry fee is {activeDuelRequest.cost} Gold.</strong>}
-                    <br/>
-                    Do you accept?
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => handleDuelRequestResponse(false)}>Decline</AlertDialogCancel>
-                <AlertDialogAction onClick={() => handleDuelRequestResponse(true)}>Accept</AlertDialogAction>
-            </AlertDialogFooter>
+          <AlertDialogHeader>
+            <AlertDialogTitle>You are a Freelance Hero!</AlertDialogTitle>
+            <AlertDialogDescription>
+              You are not currently a member of a company. Check with your Guild Leader to add you to the Company Register if you need to join a Company!
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction>Okay</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      <CompanyDisplay 
-        isOpen={isCompanyDialogOpen}
-        onOpenChange={setIsCompanyDialogOpen}
-        members={companyMembers}
-      />
-      
-      <ChallengeDialog 
-        isOpen={isChallengeDialogOpen}
-        onOpenChange={setIsChallengeDialogOpen}
-        student={student}
-      />
-      
-      <AvatarLogDialog
-        isOpen={isAvatarLogOpen}
-        onOpenChange={setIsAvatarLogOpen}
-        student={student}
-      />
+      <AlertDialog open={!!activeDuelRequest} onOpenChange={(isOpen) => !isOpen && setActiveDuelRequest(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>A Challenger Appears!</AlertDialogTitle>
+            <AlertDialogDescription>
+              {activeDuelRequest?.challengerName} has challenged you to a friendly duel!
+              {activeDuelRequest?.cost > 0 && <strong> The entry fee is {activeDuelRequest.cost} Gold.</strong>}
+              <br />
+              Do you accept?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => handleDuelRequestResponse(false)}>Decline</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleDuelRequestResponse(true)}>Accept</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
-      <OutOfCombatPowerDialog 
+      <CompanyDisplay isOpen={isCompanyDialogOpen} onOpenChange={setIsCompanyDialogOpen} members={companyMembers} />
+
+      <ChallengeDialog isOpen={isChallengeDialogOpen} onOpenChange={setIsChallengeDialogOpen} student={student} />
+
+      <AvatarLogDialog isOpen={isAvatarLogOpen} onOpenChange={setIsAvatarLogOpen} student={student} />
+
+      <OutOfCombatPowerDialog
         isOpen={isPowerDialogOpen}
         onOpenChange={setIsPowerDialogOpen}
         student={student}
         powerToCast={powerToCast}
       />
-      
+
       <ImpersonationBanner />
 
-      <div className="p-4 md:p-6 lg:p-8">
+      {/* Attach first-interaction handlers here to unlock audio */}
+      <div className="p-4 md:p-6 lg:p-8" onPointerDown={handleFirstInteraction} onKeyDown={handleFirstInteraction} tabIndex={-1}>
         <div className="mx-auto max-w-4xl space-y-6">
           {isTeacherPreview && (
             <Alert variant="default" className="bg-yellow-100 dark:bg-yellow-900/50 border-yellow-500">
-                  <User className="h-4 w-4" />
-                  <AlertTitle>Teacher Preview Mode</AlertTitle>
-                  <AlertDescription>
-                      You are viewing this dashboard as {student.characterName}. Any actions you take, such as purchasing items from The Vault, will be performed on their behalf.
-                  </AlertDescription>
-              </Alert>
+              <User className="h-4 w-4" />
+              <AlertTitle>Teacher Preview Mode</AlertTitle>
+              <AlertDescription>
+                You are viewing this dashboard as {student.characterName}. Any actions you take, such as purchasing items from The Vault, will be performed on their behalf.
+              </AlertDescription>
+            </Alert>
           )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-            <AvatarDisplay
-              student={student}
-            />
+            <AvatarDisplay student={student} />
+
             <div className="grid grid-cols-2 gap-4">
-                <Link href="/dashboard/map" passHref className="col-span-2">
-                    <Button size="lg" className="w-full py-8 text-lg justify-center bg-primary text-primary-foreground hover:bg-primary/90">
-                        <Map className="mr-4 h-8 w-8" />
-                        Embark on Your Quest
-                    </Button>
-                </Link>
+              <Link href="/dashboard/map" passHref className="col-span-2">
+                <Button size="lg" className="w-full py-8 text-lg">
+                  <div className="flex items-center justify-center">
+                    <Map className="mr-4 h-8 w-8" />
+                    <span>Embark on Your Quest</span>
+                  </div>
+                </Button>
+              </Link>
                 <Tooltip>
                     <TooltipTrigger asChild>
                          <div tabIndex={0} className={`col-span-2 ${isTrainingDone ? 'cursor-not-allowed' : ''}`}>
@@ -386,77 +459,92 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
             </div>
           </div>
 
-          <StatsCard 
-              student={student}
-              levelingTable={levelingTable}
-          />
-          <TooltipProvider>
-              <div className="flex justify-center flex-wrap pt-6 gap-4">
-                  <Link href={`/armory${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
-                      <Button variant="outline" className="h-auto py-4 px-6 border-2 border-amber-600 bg-white hover:bg-gray-100 text-gray-900">
-                          <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
-                              <Gem className="h-12 w-12 text-amber-500" />
-                              <div>
-                                  <h3 className="text-xl font-bold">The Vault</h3>
-                                  <p className="text-muted-foreground">Spend your gold!</p>
-                              </div>
-                          </div>
-                      </Button>
-                  </Link>
-                  
-                  <Link href={`/dashboard/leaderboard${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
-                      <Button variant="outline" className="h-auto py-4 px-6 border-2 border-yellow-400 bg-white hover:bg-gray-100 text-gray-900">
-                           <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
-                              <Trophy className="h-12 w-12 text-yellow-400" />
-                              <div>
-                                  <h3 className="text-xl font-bold">Leaderboards</h3>
-                                  <p className="text-muted-foreground">View top heroes!</p>
-                              </div>
-                          </div>
-                      </Button>
-                  </Link>
+          <StatsCard student={student} levelingTable={levelingTable} />
 
-                  <Link href={`/dashboard/inventory${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
-                      <Button variant="outline" className="h-auto py-4 px-6 border-2 border-purple-600 bg-white hover:bg-gray-100 text-gray-900">
-                          <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
-                              <Package className="h-12 w-12 text-purple-500" />
-                              <div>
-                                  <h3 className="text-xl font-bold">My Inventory</h3>
-                                  <p className="text-muted-foreground">View your items!</p>
-                              </div>
-                          </div>
-                      </Button>
-                  </Link>
-                  <Link href="/dashboard/guild-hall" passHref>
-                    <Button variant="outline" className="h-auto py-4 px-6 border-2 border-blue-600 bg-white hover:bg-gray-100 text-gray-900">
-                        <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
-                            <Briefcase className="h-12 w-12 text-blue-500" />
-                            <div>
-                                <h3 className="text-xl font-bold">The Guild Hall</h3>
-                                <p className="text-muted-foreground">Chat with your guild!</p>
-                            </div>
-                        </div>
-                    </Button>
-              </Link>
-            <Button variant="outline" className="h-auto py-4 px-6 border-2 border-sky-600 bg-white hover:bg-gray-100 text-gray-900" onClick={() => setIsAvatarLogOpen(true)}>
+          <div className="flex justify-center flex-wrap pt-6 gap-4">
+            <Link href={`/armory${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
+              <Button variant="outline" className="h-auto py-4 px-6 border-2 border-amber-600 bg-white hover:bg-gray-100 text-gray-900">
                 <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
-                    <ScrollText className="h-12 w-12 text-sky-500" />
-                    <div>
-                        <h3 className="text-xl font-bold">Avatar Log</h3>
-                        <p className="text-muted-foreground">See your history.</p>
-                    </div>
+                  <Gem className="h-12 w-12 text-amber-500" />
+                  <div>
+                    <h3 className="text-xl font-bold">The Vault</h3>
+                    <p className="text-muted-foreground">Spend your gold!</p>
+                  </div>
                 </div>
+              </Button>
+            </Link>
+
+            <Link href={`/dashboard/leaderboard${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
+              <Button variant="outline" className="h-auto py-4 px-6 border-2 border-yellow-400 bg-white hover:bg-gray-100 text-gray-900">
+                <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
+                  <Trophy className="h-12 w-12 text-yellow-400" />
+                  <div>
+                    <h3 className="text-xl font-bold">Leaderboards</h3>
+                    <p className="text-muted-foreground">View top heroes!</p>
+                  </div>
+                </div>
+              </Button>
+            </Link>
+
+            <Link href={`/dashboard/inventory${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
+              <Button variant="outline" className="h-auto py-4 px-6 border-2 border-purple-600 bg-white hover:bg-gray-100 text-gray-900">
+                <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
+                  <Package className="h-12 w-12 text-purple-500" />
+                  <div>
+                    <h3 className="text-xl font-bold">My Inventory</h3>
+                    <p className="text-muted-foreground">View your items!</p>
+                  </div>
+                </div>
+              </Button>
+            </Link>
+
+            <Link href="/dashboard/fortunes-wheel" passHref>
+              <Button variant="outline" className="h-auto py-4 px-6 border-2 border-green-600 bg-white hover:bg-gray-100 text-gray-900">
+                <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
+                  <Dices className="h-12 w-12 text-green-500" />
+                  <div>
+                    <h3 className="text-xl font-bold">Fortune's Wheel</h3>
+                    <p className="text-muted-foreground">Test your luck!</p>
+                  </div>
+                </div>
+              </Button>
+            </Link>
+
+            <Button
+              variant="outline"
+              className="h-auto py-4 px-6 border-2 border-sky-600 bg-white hover:bg-gray-100 text-gray-900"
+              onClick={() => setIsAvatarLogOpen(true)}
+            >
+              <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
+                <ScrollText className="h-12 w-12 text-sky-500" />
+                <div>
+                  <h3 className="text-xl font-bold">Avatar Log</h3>
+                  <p className="text-muted-foreground">See your history.</p>
+                </div>
+              </div>
             </Button>
+
+            <Link href="/dashboard/guild-hall" passHref>
+              <Button variant="outline" className="h-auto py-4 px-6 border-2 border-blue-600 bg-white hover:bg-gray-100 text-gray-900">
+                <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
+                  <Briefcase className="h-12 w-12 text-blue-500" />
+                  <div>
+                    <h3 className="text-xl font-bold">The Guild Hall</h3>
+                    <p className="text-muted-foreground">Chat with your guild!</p>
+                  </div>
+                </div>
+              </Button>
+            </Link>
           </div>
-          </TooltipProvider>
+          
 
           {/* Out of Combat Powers Section */}
-          {(student.class === 'Healer' || student.class === 'Guardian' || student.class === 'Mage') && !isTeacherPreview && (
+          {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
             <div className="pt-6">
-                <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
-                    <Flame className="mr-4 h-8 w-8" />
-                    Cast Powers
-                </Button>
+              <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
+                <Flame className="mr-4 h-8 w-8" />
+                Cast Powers
+              </Button>
             </div>
           )}
           
