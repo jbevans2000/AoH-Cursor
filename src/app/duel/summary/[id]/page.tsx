@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, Suspense, useMemo } from 'react';
@@ -94,9 +95,12 @@ function DuelSummaryPageComponent() {
                 
                 const hasLogged = localStorage.getItem(`duel_${duelId}_logged`);
                 if (!hasLogged) {
-                    if (user?.uid === summaryData.winnerUid && !summaryData.forfeiterUid && !summaryData.isDraw) {
+                    if (summaryData.isDraw && !summaryData.forfeiterUid) {
+                        // In case of a draw, both get full rewards and are logged as 'winners'
                         await logDuelResult({ teacherUid, studentUid: user.uid, xpGained: settings.rewardXp, goldGained: settings.rewardGold, isWinner: true });
-                    } else if (user?.uid === summaryData.loserUid && !summaryData.forfeiterUid && !summaryData.isDraw) {
+                    } else if (user?.uid === summaryData.winnerUid && !summaryData.forfeiterUid) {
+                        await logDuelResult({ teacherUid, studentUid: user.uid, xpGained: settings.rewardXp, goldGained: settings.rewardGold, isWinner: true });
+                    } else if (user?.uid === summaryData.loserUid && !summaryData.forfeiterUid) {
                         const xpGained = Math.floor(settings.rewardXp / 2);
                         const goldGained = Math.floor(settings.rewardGold / 2);
                         await logDuelResult({ teacherUid, studentUid: user.uid, xpGained, goldGained, isWinner: false });
@@ -133,6 +137,9 @@ function DuelSummaryPageComponent() {
             title = "Your Opponent has Forfeited!";
             description = `You are victorious! No rewards are given for a forfeit.`;
         }
+    } else if (summary.isDraw) {
+        title = "A Hard-Fought Draw!";
+        description = `Both heroes fought valiantly to a standstill! As a reward for your incredible display of skill, you have both been awarded the full victor's prize: ${duelSettings.rewardXp} XP and ${duelSettings.rewardGold} Gold.`;
     } else if (summary.winnerUid) {
         if (isWinner) {
             title = "You are Victorious!";
@@ -220,3 +227,5 @@ export default function Page() {
 }
 
     
+
+  

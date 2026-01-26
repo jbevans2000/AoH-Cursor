@@ -261,6 +261,13 @@ export default function DuelPage() {
         const loserRef = doc(db, 'teachers', teacherUid, 'students', loserUid);
         
         if (isDrawByExhaustion) {
+            const xpGained = duelSettings.rewardXp;
+            const goldGained = duelSettings.rewardGold;
+            
+            // Give full rewards to both players in a draw
+            transaction.update(winnerRef, { xp: increment(xpGained), gold: increment(goldGained) });
+            transaction.update(loserRef, { xp: increment(xpGained), gold: increment(goldGained) });
+            
             transaction.update(duelRef, { status: 'summary_ready', isDraw: true, winnerUid: null, loserUid: null, forfeiterUid: null }); 
         } else {
             const winnerXpGained = duelSettings.rewardXp;
@@ -791,3 +798,6 @@ export default function DuelPage() {
     )
 }
 
+
+
+  
