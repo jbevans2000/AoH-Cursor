@@ -313,7 +313,7 @@ export default function Dashboard() {
 
         unsubscribers.push(onSnapshot(doc(db, 'teachers', teacherUidToUse, 'presence', 'online'), (presenceSnap) => {
             const presenceData = presenceSnap.exists() ? presenceSnap.data().onlineStatus || {} : {};
-            const uids = Object.keys(presenceData).filter(uid => presenceData[uid]?.status === 'online');
+            const uids = Object.keys(presenceData).filter(uid => presenceData[uid]?.state === 'online');
             setOnlineUids(uids);
         }));
         
@@ -332,7 +332,6 @@ export default function Dashboard() {
       unsubscribers.forEach(unsub => unsub && unsub());
     };
   }, [teacherUidToUse, teacher, isCoTeacher]);
-
 
   const sortedStudents = useMemo(() => {
     let filteredStudents = students.filter(s => !s.isArchived && (showHidden ? s.isHidden : !s.isHidden));
@@ -1331,9 +1330,9 @@ export default function Dashboard() {
                         <Dialog open={isRegenDialogOpen} onOpenChange={setIsRegenDialogOpen}>
                             <DialogContent>
                                 <DialogHeader>
-                                    <DialogTitle>Daily HP/MP Regeneration</DialogTitle>
+                                    <DialogTitle>Daily Regeneration</DialogTitle>
                                     <DialogDescription>
-                                        This process is now automated and will run for all students at 4:00 AM.
+                                        This process is now fully automated and will run for all students at 4:00 AM every day.
                                     </DialogDescription>
                                 </DialogHeader>
                                 <DialogFooter>
