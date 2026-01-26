@@ -20,8 +20,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+} from "@/components/ui/alert-dialog";
 import { Dialog, DialogHeader, DialogFooter, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -31,13 +30,80 @@ import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import type { Company, Guild } from '@/lib/data';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useGuild } from '@/context/GuildContext';
+import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, useSortable, rectSwappingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { GripVertical } from 'lucide-react';
 
 
 interface BossBattle {
   id: string;
   battleName: string;
   guildId?: string;
+  order?: number;
 }
+
+const SortableBattleCard = ({ battle, onStart, onPreview, onEdit, onDelete, startingBattleId }: {
+    battle: BossBattle;
+    onStart: (battle: BossBattle) => void;
+    onPreview: (battleId: string) => void;
+    onEdit: (battleId: string) => void;
+    onDelete: (battle: BossBattle) => void;
+    startingBattleId: string | null;
+}) => {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging,
+    } = useSortable({ id: battle.id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 10 : 'auto',
+    };
+
+    return (
+        <div ref={setNodeRef} style={style}>
+            <Card className="bg-card/90 relative">
+                 <button {...listeners} {...attributes} className="absolute top-2 left-2 p-1 cursor-grab touch-none z-10 text-muted-foreground hover:bg-accent rounded-md">
+                    <GripVertical className="h-5 w-5" />
+                </button>
+                <CardHeader>
+                    <CardTitle>{battle.battleName}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex flex-col gap-2">
+                        <Button 
+                            className="w-full" 
+                            onClick={() => onStart(battle)}
+                            disabled={!!startingBattleId}
+                        >
+                            {startingBattleId === battle.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            Start Battle
+                        </Button>
+                        <Button variant="outline" className="w-full" onClick={() => onPreview(battle.id)}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            Preview Battle
+                        </Button>
+                         <Button variant="secondary" className="w-full" onClick={() => onEdit(battle.id)}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Edit Battle
+                        </Button>
+                        <Button variant="destructive" className="w-full" onClick={() => onDelete(battle)}>
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete Battle
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+};
+
 
 export default function BossBattlesPage() {
   const [allBattles, setAllBattles] = useState<BossBattle[]>([]);
@@ -62,6 +128,7 @@ export default function BossBattlesPage() {
   const { toast } = useToast();
   const [teacher, setTeacher] = useState<FirebaseUser | null>(null);
   const [teacherUid, setTeacherUid] = useState<string | null>(null);
+  const [battleToDelete, setBattleToDelete] = useState<BossBattle | null>(null);
 
   const { activeGuild } = useGuild();
 
@@ -109,6 +176,7 @@ export default function BossBattlesPage() {
             id: doc.id,
             ...doc.data()
         } as BossBattle));
+        battlesData.sort((a,b) => (a.order ?? 0) - (b.order ?? 0));
         setAllBattles(battlesData);
         setIsLoading(false);
     }, (error) => {
@@ -132,12 +200,8 @@ export default function BossBattlesPage() {
     const battles = useMemo(() => {
         if (!activeGuild) return [];
         return allBattles.filter(battle => {
-            if (activeGuild.isPrimary) {
-                // Show battles with the primary guildId OR no guildId at all (for backward compatibility)
-                return !battle.guildId || battle.guildId === 'primary';
-            }
-            // For other guilds, only show battles that strictly match the guildId
-            return battle.guildId === activeGuild.id;
+            const battleGuildId = battle.guildId || 'primary';
+            return battleGuildId === activeGuild.id;
         });
     }, [allBattles, activeGuild]);
 
@@ -244,12 +308,11 @@ export default function BossBattlesPage() {
       router.push(`/teacher/battle/group/${selectedBattleForStart!.id}?${params.toString()}`);
   }
 
-  const handleDeleteBattle = async (battleId: string) => {
-    if (!teacherUid) return;
+  const handleDeleteBattle = async () => {
+    if (!teacherUid || !battleToDelete) return;
     try {
-        const battleToDelete = battles.find(b => b.id === battleId);
-        await deleteDoc(doc(db, 'teachers', teacherUid, 'bossBattles', battleId));
-        await logGameEvent(teacherUid, 'GAMEMASTER', `Deleted Boss Battle: '${battleToDelete?.battleName || battleId}'.`);
+        await deleteDoc(doc(db, 'teachers', teacherUid, 'bossBattles', battleToDelete.id));
+        await logGameEvent(teacherUid, 'GAMEMASTER', `Deleted Boss Battle: '${battleToDelete.battleName}'.`);
 
         toast({
             title: 'Battle Deleted',
@@ -262,17 +325,46 @@ export default function BossBattlesPage() {
             title: 'Delete Failed',
             description: 'Could not delete the boss battle. Please try again.',
         });
+    } finally {
+        setBattleToDelete(null);
     }
   };
 
   const navigateToCreate = () => {
     router.push('/teacher/battles/new');
   };
+  
+    const handleDragEnd = async (event: DragEndEvent) => {
+        const { active, over } = event;
+        if (!teacherUid || !over || active.id === over.id) return;
+
+        const originalBattles = [...allBattles];
+        
+        const oldIndex = originalBattles.findIndex((b) => b.id === active.id);
+        const newIndex = originalBattles.findIndex((b) => b.id === over.id);
+        const newOrderedBattles = arrayMove(originalBattles, oldIndex, newIndex);
+        
+        setAllBattles(newOrderedBattles);
+    
+        const batch = writeBatch(db);
+        newOrderedBattles.forEach((battle, index) => {
+            const docRef = doc(db, 'teachers', teacherUid, 'bossBattles', battle.id);
+            batch.update(docRef, { order: index });
+        });
+        
+        try {
+            await batch.commit();
+            toast({ title: 'Battle Order Saved' });
+        } catch (error) {
+            console.error('Failed to save order:', error);
+            toast({ variant: 'destructive', title: 'Save Failed', description: 'Could not save the new order.' });
+            setAllBattles(originalBattles); // Revert on failure
+        }
+    };
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
-        {/* Main Mode Dialog */}
-        <Dialog open={isModeDialogOpen} onOpenChange={setIsModeDialogOpen}>
+    <>
+      <Dialog open={isModeDialogOpen} onOpenChange={setIsModeDialogOpen}>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Choose Battle Type for "{selectedBattleForStart?.battleName}"</DialogTitle>
@@ -292,8 +384,6 @@ export default function BossBattlesPage() {
                 </div>
             </DialogContent>
         </Dialog>
-
-        {/* Group Battle Deployment Dialog */}
         <Dialog open={isDeploymentDialogOpen} onOpenChange={setIsDeploymentDialogOpen}>
              <DialogContent>
                 <DialogHeader>
@@ -307,8 +397,6 @@ export default function BossBattlesPage() {
                 </div>
             </DialogContent>
         </Dialog>
-
-        {/* New Company Selection Dialog */}
         <Dialog open={isCompanySelectionDialogOpen} onOpenChange={setIsCompanySelectionDialogOpen}>
           <DialogContent>
             <DialogHeader>
@@ -316,6 +404,14 @@ export default function BossBattlesPage() {
               <DialogDescription>Choose which companies will take part in this battle.</DialogDescription>
             </DialogHeader>
             <div className="py-4 space-y-2 max-h-64 overflow-y-auto">
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="all-companies-select"
+                  checked={selectedCompanyIds.includes('all')}
+                  onCheckedChange={(checked) => setSelectedCompanyIds(checked ? ['all'] : [])}
+                />
+                <Label htmlFor="all-companies-select">All Companies</Label>
+              </div>
               {allCompanies.map(company => (
                 <div key={company.id} className="flex items-center space-x-2">
                   <Checkbox 
@@ -323,9 +419,10 @@ export default function BossBattlesPage() {
                     checked={selectedCompanyIds.includes(company.id)}
                     onCheckedChange={(checked) => {
                       setSelectedCompanyIds(prev => 
-                        checked ? [...prev, company.id] : prev.filter(id => id !== company.id)
+                        checked ? [...prev.filter(id => id !== 'all'), company.id] : prev.filter(id => id !== company.id)
                       );
                     }}
+                    disabled={selectedCompanyIds.includes('all')}
                   />
                   <Label htmlFor={`company-${company.id}`}>{company.name}</Label>
                 </div>
@@ -337,8 +434,6 @@ export default function BossBattlesPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-
-        {/* Reward Configuration Dialog */}
         <Dialog open={isRewardDialogOpen} onOpenChange={setIsRewardDialogOpen}>
             <DialogContent>
                 <DialogHeader>
@@ -369,6 +464,24 @@ export default function BossBattlesPage() {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        <AlertDialog open={!!battleToDelete} onOpenChange={() => setBattleToDelete(null)}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                    This action cannot be undone. This will permanently delete the
+                    <span className="font-bold"> {battleToDelete?.battleName} </span>
+                    battle and all of its associated data.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteBattle}>
+                    Yes, delete battle
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
         <div 
             className="fixed inset-0 -z-10 bg-cover bg-center"
             style={{
@@ -407,64 +520,29 @@ export default function BossBattlesPage() {
             </Button>
           </div>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {battles.map((battle) => (
-              <Card key={battle.id} className="bg-card/90">
-                <CardHeader>
-                  <CardTitle>{battle.battleName}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex flex-col gap-2">
-                        <Button 
-                            className="w-full" 
-                            onClick={() => {
-                                setSelectedBattleForStart(battle);
-                                setIsModeDialogOpen(true);
-                            }}
-                            disabled={!!startingBattleId}
-                        >
-                            {startingBattleId === battle.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                            Start Battle
-                        </Button>
-                        <Button variant="outline" className="w-full" onClick={() => router.push(`/teacher/battles/preview/${battle.id}`)}>
-                            <Eye className="mr-2 h-4 w-4" />
-                            Preview Battle
-                        </Button>
-                         <Button variant="secondary" className="w-full" onClick={() => router.push(`/teacher/battles/edit/${battle.id}`)}>
-                            <Edit className="mr-2 h-4 w-4" />
-                            Edit Battle
-                        </Button>
-                         <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <Button variant="destructive" className="w-full">
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete Battle
-                                </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                    This action cannot be undone. This will permanently delete the
-                                    <span className="font-bold"> {battle.battleName} </span>
-                                    battle and all of its associated data.
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDeleteBattle(battle.id)}>
-                                    Yes, delete battle
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-                    </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={battles.map(b => b.id)} strategy={rectSwappingStrategy}>
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {battles.map((battle) => (
+                    <SortableBattleCard
+                        key={battle.id}
+                        battle={battle}
+                        onStart={() => {
+                            setSelectedBattleForStart(battle);
+                            setIsModeDialogOpen(true);
+                        }}
+                        onPreview={() => router.push(`/teacher/battles/preview/${battle.id}`)}
+                        onEdit={() => router.push(`/teacher/battles/edit/${battle.id}`)}
+                        onDelete={setBattleToDelete}
+                        startingBattleId={startingBattleId}
+                    />
+                    ))}
+                </div>
+            </SortableContext>
+          </DndContext>
         )}
       </main>
     </div>
+  </>
   );
 }
