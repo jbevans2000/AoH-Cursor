@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -185,7 +184,7 @@ export default function FortunesWheelPage() {
                             </Button>
                         ))}
                     </div>
-                </DialogFooter>
+                </DialogContent>
             </Dialog>
             
              <Dialog open={!!spinResult} onOpenChange={() => setSpinResult(null)}>
