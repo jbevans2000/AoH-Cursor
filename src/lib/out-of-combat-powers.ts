@@ -22,9 +22,9 @@ export const outOfCombatPowers: ClassOutOfCombatPowers = {
   Healer: [
     {
       name: 'Lesser Heal',
-      description: 'You call upon the powers of life to soothe your party’s wounds!',
+      description: 'You call upon the powers of life to soothe your party’s wounds! Restore 2d6 + Level split between up to 2 targets',
       level: 2,
-      mpCost: 10,
+      mpCost: 3,
       target: 'ally',
       targetCount: 2,
       targetSelf: true,
@@ -32,9 +32,9 @@ export const outOfCombatPowers: ClassOutOfCombatPowers = {
     },
     {
       name: 'Focused Restoration',
-      description: 'You point your healing energy towards a single ally, restoring a large amount of their health. Ally must have less than 50% health.',
+      description: 'You point your healing energy towards a single ally, restoring 3d8 + Caster level hit points to the target. Ally must have less than 50% health.',
       level: 8,
-      mpCost: 20,
+      mpCost: 12,
       target: 'ally',
       targetCount: 1,
       targetSelf: true,

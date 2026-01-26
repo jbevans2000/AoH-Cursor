@@ -31,9 +31,9 @@ export const classPowers: ClassPowers = {
     },
     {
       name: 'Psionic Aura',
-      description: 'You call upon the leylines to recharge the arcane potential of TWO Allies. Targets must be at or below 75% of their max MP.',
+      description: "You call upon the leylines to recharge the arcane potential of up to two allies. Each targeted ally restores MP equal to (1d6 + your level). Targets must be at or below 75% of their max MP.",
       level: 2,
-      mpCost: 4,
+      mpCost: 10,
       type: 'support',
       target: 'ally',
       targetSelf: false,

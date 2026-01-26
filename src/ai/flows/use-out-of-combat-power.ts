@@ -168,7 +168,7 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                  });
 
                  await logAvatarEvent(teacherUid, casterUid, { source: 'Spell', reason: `Cast ${powerName}` });
-                 return { success: true, message: `You cast ${powerName}, restoring ${restoreAmount} MP to ${targetNames.join(', ')}.` };
+                 return { success: true, message: `You cast ${powerName}, restoring ${restoreAmount} MP to each of ${targetNames.join(', ')}.` };
             }
 
             if (power.name === 'Psychic Flare') {
