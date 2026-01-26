@@ -102,7 +102,7 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
     const teacherRef = doc(db, 'teachers', teacherUid);
 
     try {
-        return await runTransaction(db, async (transaction) => {
+        const result = await runTransaction(db, async (transaction) => {
             const studentSnap = await transaction.get(studentRef);
             const boonSnap = await transaction.get(boonRef);
             const teacherSnap = await transaction.get(teacherRef);
@@ -116,19 +116,18 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
 
             const currentQuantity = student.inventory?.[boonId] || 0;
             if (currentQuantity <= 0) {
+                // Return a specific object to indicate failure without throwing an error
                 return { success: false, error: "You do not own this reward." };
             }
 
             let message = `You have used ${boon.name}.`;
             const updates: { [key: string]: any } = {};
+            let xpToLog: number | undefined = undefined;
+            let goldToLog: number | undefined = undefined;
             
             if (boon.isConsumable) {
                 const effect = boon.effect;
                 
-                // --- Handle all effects first, then log at the end ---
-                let xpToLog: number | undefined = undefined;
-                let goldToLog: number | undefined = undefined;
-
                 if (effect.removesShadowMark) {
                     if ((student.shadowMarks || 0) > 0) {
                         updates.shadowMarks = increment(-1);
@@ -153,7 +152,7 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                     const levelUpdates = handleLevelChange(student, newXp, levelingTable);
                     Object.assign(updates, levelUpdates);
                     message += ` Gained ${effect.xp} XP.`;
-                    xpToLog = effect.xp; // Prepare for logging
+                    xpToLog = effect.xp;
                 }
                 if (effect.resetsDuelCount) {
                     updates.dailyDuelCount = 0;
@@ -174,17 +173,7 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                     const goldGained = Math.ceil(boon.cost * (randomPercent / 100));
                     updates.gold = increment(goldGained);
                     message += ` You found ${goldGained} Gold!`;
-                    goldToLog = goldGained; // Prepare for logging
-                }
-
-                // Log XP/Gold event if applicable
-                if (xpToLog || goldToLog) {
-                    await logAvatarEvent(teacherUid, studentUid, {
-                        source: boon.name as any, // Cast to any to allow dynamic source names
-                        xp: xpToLog,
-                        gold: goldToLog,
-                        reason: `Used consumable item.`,
-                    });
+                    goldToLog = goldGained;
                 }
             }
             
@@ -195,11 +184,39 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                 transaction.update(studentRef, updates);
             }
         
-            await logGameEvent(teacherUid, 'GAMEMASTER', `${student.characterName} used the reward: ${boon.name}.`);
-            await logBoonTransaction(teacherUid, studentUid, student.characterName, boon.name, 'use', undefined, instructions);
-            
-            return { success: true, message: message };
+            return {
+                success: true,
+                message,
+                dataForLogging: {
+                    xpToLog,
+                    goldToLog,
+                    boonName: boon.name,
+                    studentCharacterName: student.characterName,
+                }
+            };
         });
+
+        if (result.success) {
+            const { xpToLog, goldToLog, boonName, studentCharacterName } = result.dataForLogging;
+
+            if (xpToLog || goldToLog) {
+                await logAvatarEvent(teacherUid, studentUid, {
+                    source: boonName as any,
+                    xp: xpToLog,
+                    gold: goldToLog,
+                    reason: `Used consumable item.`,
+                });
+            }
+            
+            await logGameEvent(teacherUid, 'GAMEMASTER', `${studentCharacterName} used the reward: ${boonName}.`);
+            await logBoonTransaction(teacherUid, studentUid, studentCharacterName, boonName, 'use', undefined, instructions);
+            
+            return { success: true, message: result.message };
+        } else {
+            // If the transaction itself returned a failure (e.g., not enough items), propagate it.
+            return { success: false, error: result.error };
+        }
+
     } catch (error: any) {
         console.error("Error using boon:", error);
         return { success: false, error: error.message || "Failed to use the reward." };

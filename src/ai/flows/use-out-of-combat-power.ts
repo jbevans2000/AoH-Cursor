@@ -23,6 +23,14 @@ interface UsePowerInput {
     inputValue?: number; // For powers like 'Absorb' or 'Provision'
 }
 
+type LogEntry = {
+    type: 'avatar';
+    teacherUid: string;
+    studentUid: string;
+    entry: Omit<Parameters<typeof logAvatarEvent>[2], 'timestamp'>;
+};
+
+
 const rollDie = (sides: number) => Math.floor(Math.random() * sides) + 1;
 
 export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionResponse> {
@@ -32,7 +40,8 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
     }
 
     try {
-        return await runTransaction(db, async (transaction) => {
+        const result = await runTransaction(db, async (transaction) => {
+            const logsToCreate: LogEntry[] = [];
             const allPowers = Object.values(outOfCombatPowers).flat();
             const power = allPowers.find(p => p.name === powerName);
 
@@ -46,7 +55,6 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
             
             if (caster.level < power.level) throw new Error("You have not learned this power yet.");
 
-            // Get the teacher document to fetch leveling table for XP rewards
             const teacherRef = doc(db, 'teachers', teacherUid);
             const teacherSnap = await transaction.get(teacherRef);
             const levelingTable = teacherSnap.exists() ? teacherSnap.data().levelingTable : null;
@@ -111,20 +119,18 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                 transaction.update(casterRef, { gold: increment(-totalCost), lastUsedProvision: serverTimestamp() });
                 transaction.update(targetRef, { gold: increment(inputValue), lastReceivedProvision: serverTimestamp() });
                 
-                await logAvatarEvent(teacherUid, casterUid, { source: 'Spell', gold: -totalCost, reason: `Provisioned ${targetData.characterName}.` });
-                await logAvatarEvent(teacherUid, targetUid, { source: 'Spell', gold: inputValue, reason: `Received provision from ${caster.characterName}.` });
+                logsToCreate.push({ type: 'avatar', teacherUid, studentUid: casterUid, entry: { source: 'Spell', gold: -totalCost, reason: `Provisioned ${targetData.characterName}.` }});
+                logsToCreate.push({ type: 'avatar', teacherUid, studentUid: targetUid, entry: { source: 'Spell', gold: inputValue, reason: `Received provision from ${caster.characterName}.` }});
 
-                return { success: true, message: `You have successfully sent ${inputValue} Gold to ${targetData.characterName}!` };
+                return { success: true, message: `You have successfully sent ${inputValue} Gold to ${targetData.characterName}!`, logsToCreate };
             }
-
+            
             if (power.name === 'Lesser Heal' || power.name === 'Focused Restoration') {
                 if (!targets || targets.length === 0) throw new Error("No targets selected.");
                 if (targets.length > (power.targetCount || 1)) throw new Error("Too many targets selected.");
 
-                // --- FIX: READ ALL TARGETS BEFORE ANY WRITES ---
                 const targetSnaps = await Promise.all(targets.map(uid => transaction.get(doc(db, 'teachers', teacherUid, 'students', uid))));
 
-                // --- NOW PERFORM WRITES ---
                 transaction.update(casterRef, { mp: Math.max(0, caster.mp - power.mpCost) });
                 
                 let totalHealed = 0;
@@ -144,8 +150,8 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                     transaction.update(targetSnap.ref, { hp: newHp });
                 });
                 
-                await logAvatarEvent(teacherUid, casterUid, { source: 'Spell', reason: `Cast ${powerName}` });
-                return { success: true, message: `You cast ${powerName}, restoring a total of ${totalHealed} HP to ${targetNames.join(', ')}.` };
+                logsToCreate.push({ type: 'avatar', teacherUid, studentUid: casterUid, entry: { source: 'Spell', reason: `Cast ${powerName}` }});
+                return { success: true, message: `You cast ${powerName}, restoring a total of ${totalHealed} HP to ${targetNames.join(', ')}.`, logsToCreate };
             }
             
             if (power.name === 'Psionic Aura') {
@@ -167,8 +173,8 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                      transaction.update(targetSnap.ref, { mp: newMp });
                  });
 
-                 await logAvatarEvent(teacherUid, casterUid, { source: 'Spell', reason: `Cast ${powerName}` });
-                 return { success: true, message: `You cast ${powerName}, restoring ${restoreAmount} MP to each of ${targetNames.join(', ')}.` };
+                 logsToCreate.push({ type: 'avatar', teacherUid, studentUid: casterUid, entry: { source: 'Spell', reason: `Cast ${powerName}` }});
+                 return { success: true, message: `You cast ${powerName}, restoring ${restoreAmount} MP to each of ${targetNames.join(', ')}.`, logsToCreate };
             }
 
             if (power.name === 'Psychic Flare') {
@@ -176,7 +182,6 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                  const targetUid = targets[0];
                  const targetRef = doc(db, 'teachers', teacherUid, 'students', targetUid);
 
-                 // --- FIX: READ ALL DOCS BEFORE WRITES ---
                  const targetSnap = await transaction.get(targetRef);
 
                  if (!targetSnap.exists()) throw new Error("Target not found.");
@@ -186,21 +191,19 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                  if (caster.mp < actualCost) throw new Error("Not enough MP to cast this spell.");
 
                  if (targetData.mp >= targetData.maxMp * 0.5) {
-                    return { success: false, error: `${targetData.characterName}'s magic is already potent enough. Your power was not consumed.` };
+                    return { success: false, error: `${targetData.characterName}'s magic is already potent enough. Your power was not consumed.`, logsToCreate: [] };
                  }
                  
-                 // --- NOW PERFORM WRITES ---
                  transaction.update(casterRef, { mp: Math.max(0, caster.mp - actualCost) });
                  transaction.update(targetRef, { mp: targetData.maxMp });
 
-                 await logAvatarEvent(teacherUid, casterUid, { source: 'Spell', reason: `Cast ${powerName} on ${targetData.characterName}` });
-                 return { success: true, message: `You cast Psychic Flare, restoring ${targetData.characterName} to full MP!` };
+                 logsToCreate.push({ type: 'avatar', teacherUid, studentUid: casterUid, entry: { source: 'Spell', reason: `Cast ${powerName} on ${targetData.characterName}` }});
+                 return { success: true, message: `You cast Psychic Flare, restoring ${targetData.characterName} to full MP!`, logsToCreate };
             }
             
             if (power.name === 'Veteran\'s Insight') {
                 if (!targets || targets.length === 0) throw new Error("No targets selected for Veteran's Insight.");
 
-                // 1. Check Caster's Cooldown
                 if (caster.lastUsedVeteransInsight) {
                     const lastUsed = caster.lastUsedVeteransInsight.toDate();
                     const now = new Date();
@@ -209,20 +212,15 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                     }
                 }
 
-                // 2. Fetch all targets and validate them
                 const targetSnaps = await Promise.all(targets.map(uid => transaction.get(doc(db, 'teachers', teacherUid, 'students', uid))));
                 const xpToAward = (caster.level || 1) * 10;
                 let awardedCount = 0;
                 const targetNames: string[] = [];
                 
-                // --- Perform all writes AFTER all reads ---
-                const updatesToWrite: { ref: any, data: any, logEvent: () => Promise<void> }[] = [];
-
                 for (const targetSnap of targetSnaps) {
                     if (!targetSnap.exists()) continue;
                     const target = targetSnap.data() as Student;
 
-                    // Validation checks
                     if (target.companyId !== caster.companyId) continue;
                     if (target.level >= caster.level) continue;
                     if (target.lastReceivedVeteransInsight) {
@@ -233,20 +231,20 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                          }
                     }
 
-                    // If valid, apply effects
                     const newXp = (target.xp || 0) + xpToAward;
                     const levelUpdates = handleLevelChange(target, newXp, levelingTable);
                     const finalUpdates = { ...levelUpdates, lastReceivedVeteransInsight: serverTimestamp() };
                     
-                    updatesToWrite.push({ 
-                        ref: targetSnap.ref, 
-                        data: finalUpdates,
-                        logEvent: async () => {
-                            await logAvatarEvent(teacherUid, target.uid, {
-                                source: 'Spell',
-                                xp: xpToAward,
-                                reason: `Received Veteran's Insight from ${caster.characterName}.`
-                            });
+                    transaction.update(targetSnap.ref, finalUpdates);
+                    
+                    logsToCreate.push({
+                        type: 'avatar',
+                        teacherUid,
+                        studentUid: target.uid,
+                        entry: {
+                            source: 'Spell',
+                            xp: xpToAward,
+                            reason: `Received Veteran's Insight from ${caster.characterName}.`
                         }
                     });
                     
@@ -258,28 +256,30 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                     throw new Error("No eligible targets found for the buff. MP was not consumed.");
                 }
 
-                // 3. Apply cost and cooldown to caster and execute all target updates
                 transaction.update(casterRef, { 
                     mp: Math.max(0, caster.mp - dynamicCost),
                     lastUsedVeteransInsight: serverTimestamp(),
                 });
-
-                updatesToWrite.forEach(update => {
-                    transaction.update(update.ref, update.data);
-                });
                 
-                await logAvatarEvent(teacherUid, casterUid, { source: 'Spell', reason: `Cast ${powerName} on ${targetNames.join(', ')}.` });
+                logsToCreate.push({ type: 'avatar', teacherUid, studentUid: casterUid, entry: { source: 'Spell', reason: `Cast ${powerName} on ${targetNames.join(', ')}.` }});
 
-                // Run log events after transaction is set up
-                for (const update of updatesToWrite) {
-                    await update.logEvent();
-                }
-
-                return { success: true, message: `You bestowed Veteran's Insight upon ${awardedCount} companion(s), granting each ${xpToAward} XP!` };
+                return { success: true, message: `You bestowed Veteran's Insight upon ${awardedCount} companion(s), granting each ${xpToAward} XP!`, logsToCreate };
             }
 
             throw new Error("This power's effect cannot be resolved outside of battle.");
         });
+
+        if (result.success && result.logsToCreate) {
+            for (const log of result.logsToCreate) {
+                if (log.type === 'avatar') {
+                    await logAvatarEvent(log.teacherUid, log.studentUid, log.entry);
+                }
+            }
+        }
+
+        // Propagate the original success/error status and message
+        return { success: result.success, message: result.message, error: result.error };
+        
     } catch (error: any) {
         console.error("Error using out-of-combat power:", error);
         return { success: false, error: error.message || 'An unexpected error occurred.' };
