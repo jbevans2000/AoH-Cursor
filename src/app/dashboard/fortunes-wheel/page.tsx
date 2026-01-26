@@ -103,9 +103,10 @@ export default function FortunesWheelPage() {
             <div 
                 className="absolute inset-0 -z-10"
                 style={{
-                    backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2Fenvato-labs-ai-b2ed6807-b64f-48e1-9b8c-a2d0b719db78.jpg?alt=media&token=793c0484-06f3-49ab-9557-9ca0a9b0f6bf')`,
+                    backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2FImage_fx%20(35).png?alt=media&token=57b727cb-c4e3-493d-93d2-5089753df71b')`,
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
+                    backgroundAttachment: 'fixed',
                 }}
             />
              <div className="absolute inset-0 -z-10 bg-black/50" />
@@ -201,7 +202,7 @@ export default function FortunesWheelPage() {
             </Dialog>
             
             <Dialog open={!!spinResult} onOpenChange={() => setSpinResult(null)}>
-                <DialogContent className="p-0 border-0 bg-transparent max-w-3xl">
+                <DialogContent className="p-0 border-0 bg-transparent max-w-4xl">
                     <div className="relative aspect-square w-full rounded-lg overflow-hidden">
                         <Image src={spinResult?.image || ''} alt={spinResult?.outcome || ''} fill className="object-contain" />
                         <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center p-8 text-center text-white">
@@ -218,4 +219,5 @@ export default function FortunesWheelPage() {
 
         </div>
     );
-}
+
+    
