@@ -8,6 +8,7 @@ export type BoonEffect = {
   removesShadowMark?: boolean;
   resetsDuelCount?: boolean;
   resetsDailyTraining?: boolean;
+  resetsWheelSpins?: boolean;
   goldBonusMinPercent?: number;
   goldBonusMaxPercent?: number;
   // For Real World Perks

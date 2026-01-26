@@ -163,6 +163,10 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                     updates.lastDailyTraining = deleteField();
                     message += ` You can now complete Daily Training again!`;
                 }
+                if (effect.resetsWheelSpins) {
+                    updates.dailyWheelSpins = 0;
+                    message += ` Your daily Fortune's Wheel spins have been reset!`;
+                }
                  if (effect.goldBonusMinPercent !== undefined && effect.goldBonusMaxPercent !== undefined) {
                     const min = effect.goldBonusMinPercent;
                     const max = effect.goldBonusMaxPercent;

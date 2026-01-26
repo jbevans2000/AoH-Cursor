@@ -265,6 +265,10 @@ export default function EditBoonPage() {
                                                 <Switch id="reset-daily-training" checked={boon.effect?.resetsDailyTraining} onCheckedChange={checked => handleEffectChange('resetsDailyTraining', checked)} />
                                                 <Label htmlFor="reset-daily-training">Resets Daily Training</Label>
                                             </div>
+                                            <div className="flex items-center space-x-2">
+                                                <Switch id="reset-wheel-spins" checked={boon.effect?.resetsWheelSpins} onCheckedChange={checked => handleEffectChange('resetsWheelSpins', checked)} />
+                                                <Label htmlFor="reset-wheel-spins">Resets Fortune's Wheel Spins</Label>
+                                            </div>
                                         </CardContent>
                                     </Card>
                                 )}
