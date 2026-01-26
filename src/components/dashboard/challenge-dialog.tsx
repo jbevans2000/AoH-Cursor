@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { onSnapshot, collection, query, addDoc, serverTimestamp, doc, updateDoc, writeBatch, Timestamp } from 'firebase/firestore';
+import { onSnapshot, collection, query, addDoc, serverTimestamp, doc, updateDoc, writeBatch, Timestamp, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Swords } from 'lucide-react';
@@ -135,7 +135,6 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
   const handleChallengeClick = (opponent: Student) => {
       if (!duelSettings) return;
 
-      // CRITICAL FIX: Check challenger's daily limit before allowing a challenge
       if (duelSettings.isDailyLimitEnabled) {
           const challengerDuelsToday = student.dailyDuelCount || 0;
           if (challengerDuelsToday >= (duelSettings.dailyDuelLimit || 999)) {
@@ -160,12 +159,6 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
           }
       }
       
-      const cost = duelSettings.duelCost || 0;
-      if (cost > 0 && student.gold < cost) {
-          toast({ variant: 'destructive', title: 'Not Enough Gold!', description: `You need ${cost} Gold to start this duel.` });
-          return;
-      }
-      
       setOpponentToChallenge(opponent);
       setIsConfirming(true);
   }
@@ -184,7 +177,7 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
             opponentName: opponentToChallenge.characterName,
             status: 'pending',
             createdAt: serverTimestamp(),
-            cost: duelSettings?.duelCost || 0,
+            cost: 0,
         });
         toast({ title: 'Challenge Sent!', description: `Your challenge has been sent to ${opponentToChallenge.characterName}.` });
         router.push(`/duel/${newDuelDoc.id}`);
@@ -246,9 +239,7 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
             <AlertDialogHeader>
                 <AlertDialogTitle>Challenge {opponentToChallenge?.characterName}?</AlertDialogTitle>
                 <AlertDialogDescription>
-                    {duelSettings?.duelCost ? `This duel has an entry cost of ${duelSettings.duelCost} Gold.` : "This duel is free."}
-                    <br />
-                    They will need to accept your challenge.
+                    The duel is free to enter. They will need to accept your challenge.
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
