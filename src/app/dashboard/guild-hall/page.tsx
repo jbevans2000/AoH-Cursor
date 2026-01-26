@@ -6,13 +6,14 @@ import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, doc, getDoc, updateDoc, writeBatch, Timestamp, serverTimestamp, getDocs, where, addDoc } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
+import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Send, ArrowLeft, ShieldAlert, Users, Swords } from 'lucide-react';
+import { Loader2, Send, ArrowLeft, ShieldAlert, Trash2, Download, Users, Swords } from 'lucide-react';
 import { sendGuildHallMessage, clearGuildHallChat } from '@/ai/flows/manage-messages';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
@@ -33,8 +34,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { getDuelSettings } from '@/ai/flows/manage-duels';
+import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
 import { ChallengeDialog } from '@/components/dashboard/challenge-dialog';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 
 interface GuildHallMessage {
@@ -59,14 +62,18 @@ export default function GuildHallPage() {
     const [teacherData, setTeacherData] = useState<(Teacher & {id: string}) | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const [companies, setCompanies] = useState<Company[]>([]);
+    const [isClearing, setIsClearing] = useState(false);
+    const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
     const [allStudents, setAllStudents] = useState<Student[]>([]);
     const [presentUsers, setPresentUsers] = useState<(Student | Teacher)[]>([]);
     
     const [isChallengeDialogOpen, setIsChallengeDialogOpen] = useState(false);
     const [opponentToChallenge, setOpponentToChallenge] = useState<Student | null>(null);
     const [activeDuelRequest, setActiveDuelRequest] = useState<any>(null);
+    const [duelSettings, setDuelSettings] = useState<DuelSettings | null>(null);
     
     const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
+    const [isUpdatingSetting, setIsUpdatingSetting] = useState(false);
 
 
     useEffect(() => {
@@ -127,9 +134,8 @@ export default function GuildHallPage() {
             if (docSnap.exists()) {
                 const mainTeacherData = { id: docSnap.id, ...docSnap.data() } as Teacher & {id: string};
                 
-                // If the logged-in user is NOT the main teacher, we don't want to overwrite their own teacherData state
                 if (user?.uid !== mainTeacherUid) {
-                    // We might need to handle co-teacher-specific data here later
+                    // Co-teacher logic
                 } else {
                     setTeacherData(mainTeacherData);
                 }
@@ -173,6 +179,8 @@ export default function GuildHallPage() {
         }));
         
         if (user) {
+            getDuelSettings(mainTeacherUid).then(setDuelSettings);
+
             const duelsRef = collection(db, 'teachers', mainTeacherUid, 'duels');
             const q = query(duelsRef, where('opponentUid', '==', user.uid), where('status', '==', 'pending'));
             unsubs.push(onSnapshot(q, (snapshot) => {
@@ -273,6 +281,59 @@ export default function GuildHallPage() {
         setActiveDuelRequest(null);
     };
 
+    const handleToggleSetting = async (field: 'isChatEnabled' | 'isCompanyChatActive', value: boolean) => {
+        if (!mainTeacherUid) return;
+        setIsUpdatingSetting(true);
+        const teacherRef = doc(db, 'teachers', mainTeacherUid);
+        try {
+            await updateDoc(teacherRef, { [field]: value });
+            toast({ title: 'Setting Updated', description: `Chat setting has been changed.` });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not update setting.' });
+        } finally {
+            setIsUpdatingSetting(false);
+        }
+    };
+    
+    const handleClearChat = async () => {
+        if (!mainTeacherUid) return;
+        setIsClearing(true);
+        try {
+            const result = await clearGuildHallChat({ teacherUid: mainTeacherUid });
+            if (result.success) {
+                toast({ title: "History Cleared", description: "The message history has been deleted." });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsClearing(false);
+            setIsClearConfirmOpen(false);
+        }
+    };
+
+    const handleDownloadChat = () => {
+        const doc = new jsPDF();
+        let y = 10;
+        doc.setFontSize(16);
+        doc.text("Guild Hall Chat Transcript", 10, y);
+        y += 10;
+        doc.setFontSize(10);
+        messages.forEach(msg => {
+            if (y > 280) {
+                doc.addPage();
+                y = 10;
+            }
+            const date = new Date(msg.timestamp.seconds * 1000).toLocaleString();
+            const text = `${date} - ${msg.senderName}: ${msg.text}`;
+            const splitText = doc.splitTextToSize(text, 180);
+            doc.text(splitText, 10, y);
+            y += (splitText.length * 5) + 5;
+        });
+        doc.save('guild-hall-chat.pdf');
+    };
+
 
     const getCompanyColor = (companyId?: string): React.CSSProperties => {
         if (companyId === 'teacher') return { backgroundColor: 'black' };
@@ -327,7 +388,7 @@ export default function GuildHallPage() {
             <main className="flex-1 p-4 md:p-6 lg:p-8">
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
                     <div className="lg:col-span-3 space-y-4">
-                         <Button variant="outline" onClick={() => router.push(student ? '/dashboard' : '/teacher/dashboard')}>
+                         <Button variant="outline" onClick={() => router.push(teacherData ? '/teacher/dashboard' : '/dashboard')}>
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
                         </Button>
                         {isCompanyChatActive && (
@@ -405,7 +466,44 @@ export default function GuildHallPage() {
                                     <CardTitle>Controls</CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
-                                    {/* Control content here */}
+                                     <div className="flex items-center justify-between">
+                                        <Label htmlFor="chat-enabled">Guild Chat</Label>
+                                        <Switch
+                                            id="chat-enabled"
+                                            checked={isChatEnabled}
+                                            onCheckedChange={(checked) => handleToggleSetting('isChatEnabled', checked)}
+                                            disabled={isUpdatingSetting}
+                                        />
+                                    </div>
+                                        <div className="flex items-center justify-between">
+                                        <Label htmlFor="company-chat">Company Chat Only</Label>
+                                        <Switch
+                                            id="company-chat"
+                                            checked={isCompanyChatActive}
+                                            onCheckedChange={(checked) => handleToggleSetting('isCompanyChatActive', checked)}
+                                            disabled={isUpdatingSetting || !isChatEnabled}
+                                        />
+                                    </div>
+                                    <Button variant="secondary" onClick={handleDownloadChat} disabled={messages.length === 0} className="w-full">
+                                        <Download className="mr-2 h-4 w-4" /> Download Transcript
+                                    </Button>
+                                    <AlertDialog open={isClearConfirmOpen} onOpenChange={setIsClearConfirmOpen}>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="destructive" disabled={isClearing} className="w-full">
+                                                <Trash2 className="mr-2 h-4 w-4" /> Clear History
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>This will permanently delete the entire Guild Hall chat history. This action cannot be undone.</AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction onClick={handleClearChat} className="bg-destructive hover:bg-destructive/90">Clear History</AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </CardContent>
                             </Card>
                         )}
@@ -422,6 +520,20 @@ export default function GuildHallPage() {
                                                  <div className="w-6 h-6 rounded-full" style={getCompanyColor('companyId' in p ? p.companyId : 'teacher')} />
                                                 <span className="font-semibold">{'characterName' in p ? p.characterName : p.name}</span>
                                             </div>
+                                             {student && 'uid' in p && p.uid !== student.uid && duelSettings?.isDuelsEnabled && (
+                                                <TooltipProvider>
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleChallengeStudent(p as Student)}>
+                                                                <Swords className="h-4 w-4" />
+                                                            </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>
+                                                            <p>Challenge {p.characterName} to a duel!</p>
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                </TooltipProvider>
+                                            )}
                                         </li>
                                     ))}
                                 </ul>
