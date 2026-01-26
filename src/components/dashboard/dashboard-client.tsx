@@ -1,9 +1,8 @@
 
-
 "use client";
 
 import { useState, useEffect } from 'react';
-import type { Student, ClassType } from "@/lib/data";
+import type { Student } from "@/lib/data";
 import { outOfCombatPowers, type OutOfCombatPower } from "@/lib/out-of-combat-powers";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { AvatarDisplay } from "@/components/dashboard/avatar-display";
@@ -32,7 +31,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { ChallengeDialog } from '@/components/dashboard/challenge-dialog';
-import { getDuelSettings } from '@/ai/flows/manage-duels';
+import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { AvatarLogDialog } from '@/components/dashboard/avatar-log-dialog';
 import { xpForLevel as defaultXpTable } from '@/lib/game-mechanics';
@@ -43,12 +42,6 @@ import { ImpersonationBanner } from './impersonation-banner';
 interface DashboardClientProps {
   student: Student;
   isTeacherPreview?: boolean;
-}
-
-const isSameDay = (d1: Date, d2: Date) => {
-    return d1.getFullYear() === d2.getFullYear() &&
-           d1.getMonth() === d2.getMonth() &&
-           d1.getDate() === d2.getDate();
 }
 
 export function DashboardClient({ student, isTeacherPreview = false }: DashboardClientProps) {
@@ -62,31 +55,30 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   const [isChallengeDialogOpen, setIsChallengeDialogOpen] = useState(false);
   const [activeDuelRequest, setActiveDuelRequest] = useState<any>(null);
   const [isAvatarLogOpen, setIsAvatarLogOpen] = useState(false);
-  const [isDailyTrainingEnabled, setIsDailyTrainingEnabled] = useState(true);
+  const [duelSettings, setDuelSettings] = useState<DuelSettings | null>(null);
   const [levelingTable, setLevelingTable] = useState(defaultXpTable);
   const [isPowerDialogOpen, setIsPowerDialogOpen] = useState(false);
   const [powerToCast, setPowerToCast] = useState<OutOfCombatPower | null>(null);
 
   useEffect(() => {
     const fetchTeacherSettings = async () => {
-        if (!student.teacherUid) return;
-        const teacherRef = doc(db, 'teachers', student.teacherUid);
-        const teacherSnap = await getDoc(teacherRef);
-        if (teacherSnap.exists()) {
-            const data = teacherSnap.data();
-            if (data.levelingTable && Object.keys(data.levelingTable).length > 0) {
-                setLevelingTable(data.levelingTable);
-            }
+      if (!student.teacherUid) return;
+      const teacherRef = doc(db, "teachers", student.teacherUid);
+      const teacherSnap = await getDoc(teacherRef);
+      if (teacherSnap.exists()) {
+        const data = teacherSnap.data();
+        if (data.levelingTable && Object.keys(data.levelingTable).length > 0) {
+          setLevelingTable(data.levelingTable);
         }
+      }
     };
     fetchTeacherSettings();
   }, [student.teacherUid]);
 
-
   useEffect(() => {
     // Check for the ready_for_battle URL parameter on page load
     const params = new URLSearchParams(window.location.search);
-    if (params.get('ready_for_battle') === 'true') {
+    if (params.get("ready_for_battle") === "true") {
       // Clear the parameter from the URL
       const newUrl = window.location.pathname;
       window.history.replaceState({}, document.title, newUrl);
@@ -97,9 +89,9 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
             toast({ variant: 'destructive', title: 'Error', description: 'Cannot find your teacher\'s guild.' });
             return;
         }
-        const studentRef = doc(db, 'teachers', student.teacherUid, 'students', student.uid);
+        const studentRef = doc(db, "teachers", student.teacherUid, "students", student.uid);
         await updateDoc(studentRef, { inBattle: true });
-        router.push('/battle/live');
+        router.push("/battle/live");
       }
       enterBattle();
     }
@@ -107,21 +99,21 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   
   useEffect(() => {
     if (!student.teacherUid || isTeacherPreview) return;
-    
-    // Fetch duel settings to check if daily training is enabled
-    getDuelSettings(student.teacherUid).then(settings => {
-        setIsDailyTrainingEnabled(settings.isDailyTrainingEnabled ?? true);
+
+    // Fetch duel settings
+    getDuelSettings(student.teacherUid).then((settings) => {
+      setDuelSettings(settings);
     });
 
-    const duelsRef = collection(db, 'teachers', student.teacherUid, 'duels');
-    const q = query(duelsRef, where('opponentUid', '==', student.uid), where('status', '==', 'pending'));
+    const duelsRef = collection(db, "teachers", student.teacherUid, "duels");
+    const q = query(duelsRef, where("opponentUid", "==", student.uid), where("status", "==", "pending"));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        if (!snapshot.empty) {
-            const duelDoc = snapshot.docs[0];
-            setActiveDuelRequest({ id: duelDoc.id, ...duelDoc.data() });
-        } else {
-            setActiveDuelRequest(null);
-        }
+      if (!snapshot.empty) {
+        const duelDoc = snapshot.docs[0];
+        setActiveDuelRequest({ id: duelDoc.id, ...duelDoc.data() });
+      } else {
+        setActiveDuelRequest(null);
+      }
     });
     return () => unsubscribe();
   }, [student.uid, student.teacherUid, isTeacherPreview]);
@@ -130,17 +122,17 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   const handleReadyForBattle = async () => {
     // Instead of navigating directly, set a URL parameter and reload the page.
     const currentUrl = new URL(window.location.href);
-    currentUrl.searchParams.set('ready_for_battle', 'true');
+    currentUrl.searchParams.set("ready_for_battle", "true");
     window.location.href = currentUrl.toString();
   };
 
   const handleDailyTrainingClick = () => {
-    if (isDailyTrainingEnabled) {
-      router.push('/dashboard/training');
+    if (duelSettings?.isDailyTrainingEnabled ?? true) {
+      router.push("/dashboard/training");
     } else {
       toast({
-        title: 'Training Paused',
-        description: 'The Guild Leader has currently paused Daily Training. Check back later!',
+        title: "Training Paused",
+        description: "The Guild Leader has currently paused Daily Training. Check back later!",
       });
     }
   };
@@ -208,15 +200,12 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   
   const teacherPreviewQuery = `?teacherPreview=true&studentUid=${student.uid}`;
   
-  let isTrainingDone = false;
-  if (student.lastDailyTraining) {
-      const today = new Date();
-      const lastTrainingDate = student.lastDailyTraining.toDate();
-      const hoursSinceLastCompletion = (today.getTime() - lastTrainingDate.getTime()) / (1000 * 60 * 60);
-      if (hoursSinceLastCompletion < 23) {
-          isTrainingDone = true;
-      }
-  }
+  const isTrainingDone = !!student.lastDailyTraining;
+  
+  const duelsCompletedToday = student.dailyDuelCount || 0;
+  const duelLimit = duelSettings?.dailyDuelLimit || 999;
+  const isDuelLimitReached = (duelSettings?.isDailyLimitEnabled ?? true) && duelsCompletedToday >= duelLimit;
+
 
   const handleOpenPowerDialog = () => {
         setIsPowerDialogOpen(true);
@@ -306,49 +295,104 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                         Embark on Your Quest
                     </Button>
                 </Link>
-                <Button size="lg" className="col-span-2 w-full py-8 text-lg justify-center bg-yellow-500 text-black hover:bg-yellow-600" disabled={isTrainingDone} onClick={handleDailyTrainingClick}>
-                    <BookOpen className="mr-4 h-8 w-8" />
-                    {isTrainingDone ? 'Training Complete for Today' : 'Daily Training'}
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                         <div tabIndex={0} className={`col-span-2 ${isTrainingDone ? 'cursor-not-allowed' : ''}`}>
+                             <Button
+                                size="lg"
+                                className="w-full py-8 text-lg justify-center bg-yellow-500 text-black hover:bg-yellow-600"
+                                disabled={isTrainingDone}
+                                onClick={handleDailyTrainingClick}
+                              >
+                                <div className="flex items-center justify-center">
+                                  <BookOpen className="mr-4 h-8 w-8" />
+                                  <span>{isTrainingDone ? "Training Complete" : "Daily Training"}</span>
+                                </div>
+                              </Button>
+                         </div>
+                    </TooltipTrigger>
+                    {isTrainingDone && (
+                        <TooltipContent>
+                            <p>You have completed your training for the day.</p>
+                            <p>Your Guild Leader must reset it.</p>
+                        </TooltipContent>
+                    )}
+                </Tooltip>
+                
+                 <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div tabIndex={0} className={isDuelLimitReached ? 'cursor-not-allowed' : ''}>
+                             <Button
+                                size="lg"
+                                className="w-full py-8 text-lg"
+                                onClick={() => !isDuelLimitReached && setIsChallengeDialogOpen(true)}
+                                disabled={isDuelLimitReached}
+                              >
+                                <div className="flex items-center justify-center">
+                                  <Swords className="mr-4 h-8 w-8" />
+                                  <span>Duel Arena</span>
+                                </div>
+                              </Button>
+                        </div>
+                    </TooltipTrigger>
+                    {isDuelLimitReached && (
+                        <TooltipContent>
+                            <p>You have reached your daily duel limit.</p>
+                             <p>Your Guild Leader must reset it.</p>
+                        </TooltipContent>
+                    )}
+                </Tooltip>
+
+              <Button size="lg" className="w-full py-8 text-lg" onClick={handleReadyForBattle}>
+                <div className="flex items-center justify-center">
+                  <Sparkles className="mr-4 h-8 w-8" />
+                  <span>Ready for Battle</span>
+                </div>
+              </Button>
+
+              <Link href="/dashboard/songs-and-stories" passHref className="w-full">
+                <Button size="lg" className="w-full py-8 text-lg">
+                  <div className="flex items-center justify-center">
+                    <BookHeart className="mr-4 h-8 w-8" />
+                    <span>Songs and Stories</span>
+                  </div>
                 </Button>
-                <Button size="lg" className="w-full py-8 text-lg justify-center bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setIsChallengeDialogOpen(true)}>
-                    <Swords className="mr-4 h-8 w-8" />
-                    Training Grounds
+              </Link>
+
+              <Link href="/dashboard/forge" passHref className="w-full">
+                <Button size="lg" className="w-full py-8 text-lg">
+                  <div className="flex items-center justify-center">
+                    <Hammer className="mr-4 h-8 w-8" />
+                    <span>The Forge</span>
+                  </div>
                 </Button>
-                <Button size="lg" className="w-full py-8 text-lg justify-center bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleReadyForBattle}>
-                    <Sparkles className="mr-4 h-8 w-8" />
-                    Ready for Battle
+              </Link>
+
+              <Link href="/dashboard/missions" passHref className="w-full">
+                <Button size="lg" className="w-full py-8 text-lg">
+                  <div className="flex items-center justify-center">
+                    <Star className="mr-4 h-8 w-8" />
+                    <span>Special Missions</span>
+                  </div>
                 </Button>
-                <Link href="/dashboard/songs-and-stories" passHref className="w-full">
-                    <Button size="lg" className="w-full py-8 text-lg justify-center bg-primary text-primary-foreground hover:bg-primary/90">
-                        <BookHeart className="mr-4 h-8 w-8" />
-                        Songs and Stories
-                    </Button>
-                </Link>
-                 <Link href="/dashboard/forge" passHref className="w-full">
-                    <Button size="lg" className="w-full py-8 text-lg justify-center bg-primary text-primary-foreground hover:bg-primary/90">
-                        <Hammer className="mr-4 h-8 w-8" />
-                        The Forge
-                    </Button>
-                </Link>
-                <Link href="/dashboard/missions" passHref className="w-full">
-                    <Button size="lg" className="w-full py-8 text-lg justify-center bg-primary text-primary-foreground hover:bg-primary/90">
-                        <Star className="mr-4 h-8 w-8" />
-                        Special Missions
-                    </Button>
-                </Link>
-                <Button size="lg" className="w-full py-8 text-lg justify-center bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleCheckCompany} disabled={isLoadingCompany}>
-                    {isLoadingCompany ? <Loader2 className="mr-4 h-8 w-8 animate-spin"/> : <Briefcase className="mr-4 h-8 w-8" />}
-                    Check Company
-                </Button>
+              </Link>
+
+              <Button size="lg" className="w-full py-8 text-lg" onClick={handleCheckCompany} disabled={isLoadingCompany}>
+                <div className="flex items-center justify-center">
+                  {isLoadingCompany ? <Loader2 className="mr-4 h-8 w-8 animate-spin" /> : <Briefcase className="mr-4 h-8 w-8" />}
+                  <span>Check Company</span>
+                </div>
+              </Button>
             </div>
           </div>
+
           <StatsCard 
               student={student}
               levelingTable={levelingTable}
           />
           <TooltipProvider>
               <div className="flex justify-center flex-wrap pt-6 gap-4">
-                  <Link href={`/armory${isTeacherPreview ? teacherPreviewQuery : ''}`} passHref>
+                  <Link href={`/armory${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
                       <Button variant="outline" className="h-auto py-4 px-6 border-2 border-amber-600 bg-white hover:bg-gray-100 text-gray-900">
                           <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
                               <Gem className="h-12 w-12 text-amber-500" />
@@ -360,7 +404,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                       </Button>
                   </Link>
                   
-                  <Link href={`/dashboard/leaderboard${isTeacherPreview ? teacherPreviewQuery : ''}`} passHref>
+                  <Link href={`/dashboard/leaderboard${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
                       <Button variant="outline" className="h-auto py-4 px-6 border-2 border-yellow-400 bg-white hover:bg-gray-100 text-gray-900">
                            <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
                               <Trophy className="h-12 w-12 text-yellow-400" />
@@ -372,7 +416,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                       </Button>
                   </Link>
 
-                  <Link href={`/dashboard/inventory${isTeacherPreview ? teacherPreviewQuery : ''}`} passHref>
+                  <Link href={`/dashboard/inventory${isTeacherPreview ? teacherPreviewQuery : ""}`} passHref>
                       <Button variant="outline" className="h-auto py-4 px-6 border-2 border-purple-600 bg-white hover:bg-gray-100 text-gray-900">
                           <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
                               <Package className="h-12 w-12 text-purple-500" />
@@ -409,7 +453,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
           {/* Out of Combat Powers Section */}
           {(student.class === 'Healer' || student.class === 'Guardian' || student.class === 'Mage') && !isTeacherPreview && (
             <div className="pt-6">
-                 <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
+                <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
                     <Flame className="mr-4 h-8 w-8" />
                     Cast Powers
                 </Button>

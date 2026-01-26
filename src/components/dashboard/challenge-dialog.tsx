@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -40,13 +39,6 @@ interface ChallengeDialogProps {
   opponent?: Student | null;
 }
 
-const isSameDay = (d1: Date, d2: Date) => {
-    return d1.getFullYear() === d2.getFullYear() &&
-           d1.getMonth() === d2.getMonth() &&
-           d1.getDate() === d2.getDate();
-}
-
-
 export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: preselectedOpponent }: ChallengeDialogProps) {
   const { toast } = useToast();
   const router = useRouter();
@@ -64,16 +56,6 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
   useEffect(() => {
     if (!isOpen || !student.teacherUid) return;
 
-    const resetDailyCountIfNeeded = async () => {
-        const today = new Date();
-        const lastReset = student.lastDuelCountReset?.toDate();
-        if (!lastReset || !isSameDay(today, lastReset)) {
-             const studentRef = doc(db, 'teachers', student.teacherUid, 'students', student.uid);
-             await updateDoc(studentRef, { dailyDuelCount: 0, lastDuelCountReset: serverTimestamp() });
-        }
-    };
-
-    resetDailyCountIfNeeded();
     setIsLoading(true);
     
     getDuelSettings(student.teacherUid).then(settings => {
@@ -107,7 +89,7 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
         unsubStudents();
         unsubPresence();
     };
-  }, [isOpen, student.teacherUid, student.uid, toast, student.lastDuelCountReset]);
+  }, [isOpen, student.teacherUid, toast]);
   
   useEffect(() => {
       if(preselectedOpponent) {
@@ -252,4 +234,3 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
     </>
   );
 }
-
