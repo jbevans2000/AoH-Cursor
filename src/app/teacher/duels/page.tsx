@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -258,261 +257,258 @@ export default function TrainingGroundsPage() {
 
   return (
     <>
-    <Dialog open={isSectionDialogOpen} onOpenChange={setIsSectionDialogOpen}>
+      <Dialog open={isSectionDialogOpen} onOpenChange={setIsSectionDialogOpen}>
         <DialogContent>
-            <DialogHeader>
-                <DialogTitle>{editingSection ? 'Edit Section Name' : 'Create New Section'}</DialogTitle>
-                <DialogDescription>
-                    {editingSection ? 'Rename your question section.' : 'Create a new section to organize your duel questions.'}
-                </DialogDescription>
-            </DialogHeader>
-            <div className="py-4">
-                <Label htmlFor="section-name">Section Name</Label>
-                <Input
-                    id="section-name"
-                    value={sectionName}
-                    onChange={(e) => setSectionName(e.target.value)}
-                    placeholder="e.g., Unit 3: Ecosystems"
-                />
-            </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setIsSectionDialogOpen(false)}>Cancel</Button>
-                <Button onClick={handleSaveSection} disabled={isSaving}>
-                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Save Section
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
-     <AlertDialog open={!!sectionToDelete} onOpenChange={() => setSectionToDelete(null)}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    This will permanently delete the "{sectionToDelete?.name}" section and ALL of its questions. This action cannot be undone.
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
-                    Yes, Delete Section
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
-
-    <div className="relative flex min-h-screen w-full flex-col">
-       <div 
-            className="absolute inset-0 -z-10 bg-no-repeat"
-            style={{
-                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FDual%20Page%20Battle.png?alt=media&token=7db8be1d-0318-4dd5-b621-bf007d15dbf6')`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                opacity: 0.25,
-            }}
-        />
-      <TeacherHeader />
-      <main className="flex-1 p-4 md:p-6 lg:p-8">
-        <div className="max-w-4xl mx-auto space-y-6">
-          <div className="flex justify-between items-center">
-             <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Podium
-            </Button>
-            <div className="flex gap-2">
-                 <Button 
-                    onClick={()={() => handleToggleFeature('isDuelsEnabled')}} 
-                    disabled={isToggling === 'isDuelsEnabled'}
-                    className={cn(isDuelsEnabled ? 'bg-destructive hover:bg-destructive/90' : 'bg-green-600 hover:bg-green-700')}
-                 >
-                    {isToggling === 'isDuelsEnabled' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isDuelsEnabled ? 'Close Training Grounds' : 'Open Training Grounds'}
-                </Button>
-                 <Button onClick={() => handleOpenDialog(null)}><PlusCircle className="mr-2 h-4 w-4"/> New Section</Button>
-            </div>
+          <DialogHeader>
+            <DialogTitle>{editingSection ? 'Edit Section Name' : 'Create New Section'}</DialogTitle>
+            <DialogDescription>
+              {editingSection ? 'Rename your question section.' : 'Create a new section to organize your duel questions.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Label htmlFor="section-name">Section Name</Label>
+            <Input
+              id="section-name"
+              value={sectionName}
+              onChange={(e) => setSectionName(e.target.value)}
+              placeholder="e.g., Unit 3: Ecosystems"
+            />
           </div>
-          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsSectionDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveSection} disabled={isSaving}>
+              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Section
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={!!sectionToDelete} onOpenChange={() => setSectionToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the "{sectionToDelete?.name}" section and ALL of its questions. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+              Yes, Delete Section
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <div className="relative flex min-h-screen w-full flex-col">
+        <div
+          className="absolute inset-0 -z-10 bg-no-repeat"
+          style={{
+            backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FDual%20Page%20Battle.png?alt=media&token=7db8be1d-0318-4dd5-b621-bf007d15dbf6')`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            opacity: 0.25,
+          }}
+        />
+        <TeacherHeader />
+        <main className="flex-1 p-4 md:p-6 lg:p-8">
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="flex justify-between items-center">
+              <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
+                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Podium
+              </Button>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => handleToggleFeature('isDuelsEnabled')}
+                  disabled={isToggling === 'isDuelsEnabled'}
+                  className={cn(isDuelsEnabled ? 'bg-destructive hover:bg-destructive/90' : 'bg-green-600 hover:bg-green-700')}
+                >
+                  {isToggling === 'isDuelsEnabled' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  {isDuelsEnabled ? 'Close Training Grounds' : 'Open Training Grounds'}
+                </Button>
+                <Button onClick={() => handleOpenDialog(null)}><PlusCircle className="mr-2 h-4 w-4" /> New Section</Button>
+              </div>
+            </div>
+
             <Alert variant={isDuelsEnabled ? 'default' : 'destructive'} className={cn('bg-opacity-80 backdrop-blur-sm', isDuelsEnabled ? 'bg-green-100 dark:bg-green-900/50 border-green-500' : 'bg-red-100 dark:bg-red-900/50 border-red-500')}>
-                <ShieldAlert className={cn("h-4 w-4", isDuelsEnabled ? 'text-green-600' : 'text-destructive')} />
-                <AlertTitle className="font-bold text-lg">Training Grounds Status</AlertTitle>
-                <AlertDescription className="font-semibold text-base">
-                    The Training Grounds are currently {isDuelsEnabled ? 'OPEN' : 'CLOSED'}. Students {isDuelsEnabled ? 'CAN' : 'CANNOT'} challenge each other to duels.
-                </AlertDescription>
+              <ShieldAlert className={cn("h-4 w-4", isDuelsEnabled ? 'text-green-600' : 'text-destructive')} />
+              <AlertTitle className="font-bold text-lg">Training Grounds Status</AlertTitle>
+              <AlertDescription className="font-semibold text-base">
+                The Training Grounds are currently {isDuelsEnabled ? 'OPEN' : 'CLOSED'}. Students {isDuelsEnabled ? 'CAN' : 'CANNOT'} challenge each other to duels.
+              </AlertDescription>
             </Alert>
             <Alert variant={isDailyTrainingEnabled ? 'default' : 'destructive'} className={cn('bg-opacity-80 backdrop-blur-sm', isDailyTrainingEnabled ? 'bg-green-100 dark:bg-green-900/50 border-green-500' : 'bg-red-100 dark:bg-red-900/50 border-red-500')}>
-                <BookOpen className={cn("h-4 w-4", isDailyTrainingEnabled ? 'text-green-600' : 'text-destructive')} />
-                <AlertTitle className="font-bold text-lg">Daily Training Status</AlertTitle>
-                <AlertDescription className="font-semibold text-base">
-                    Daily Training is currently {isDailyTrainingEnabled ? 'ENABLED' : 'DISABLED'}. Students {isDailyTrainingEnabled ? 'CAN' : 'CANNOT'} access this feature.
-                </AlertDescription>
+              <BookOpen className={cn("h-4 w-4", isDailyTrainingEnabled ? 'text-green-600' : 'text-destructive')} />
+              <AlertTitle className="font-bold text-lg">Daily Training Status</AlertTitle>
+              <AlertDescription className="font-semibold text-base">
+                Daily Training is currently {isDailyTrainingEnabled ? 'ENABLED' : 'DISABLED'}. Students {isDailyTrainingEnabled ? 'CAN' : 'CANNOT'} access this feature.
+              </AlertDescription>
             </Alert>
 
-           <Card>
-                <CardHeader>
-                    <CardTitle>Training Grounds Settings</CardTitle>
-                    <CardDescription>Configure rewards, costs, and limits for student activities.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <div className="border-b pb-4 space-y-4">
-                        <div className="flex items-center space-x-2">
-                            <Switch id="duels-enabled" checked={isDuelsEnabled} onCheckedChange={()={() => handleToggleFeature('isDuelsEnabled')}} disabled={isToggling === 'isDuelsEnabled'} />
-                            <Label htmlFor="duels-enabled" className="text-lg font-semibold">Student vs. Student Duels</Label>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-1">
-                                <Label htmlFor="num-normal-questions"># of Normal Questions</Label>
-                                <Input
-                                    id="num-normal-questions"
-                                    type="number"
-                                    value={duelSettings.numNormalQuestions || ''}
-                                    onChange={(e) => setDuelSettings(prev => ({...prev, numNormalQuestions: Number(e.target.value)}))}
-                                />
-                            </div>
-                            <div className="space-y-1">
-                                <Label htmlFor="num-sudden-death-questions"># of Sudden Death Questions</Label>
-                                <Input
-                                    id="num-sudden-death-questions"
-                                    type="number"
-                                    value={duelSettings.numSuddenDeathQuestions || ''}
-                                    onChange={(e) => setDuelSettings(prev => ({...prev, numSuddenDeathQuestions: Number(e.target.value)}))}
-                                />
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-                            <div className="space-y-1">
-                                <Label htmlFor="reward-xp" className="flex items-center gap-1"><Star className="h-4 w-4" /> Duel XP Reward</Label>
-                                <Input 
-                                    id="reward-xp"
-                                    type="number"
-                                    value={duelSettings.rewardXp}
-                                    onChange={(e) => setDuelSettings(prev => ({...prev, rewardXp: Number(e.target.value)}))}
-                                />
-                            </div>
-                            <div className="space-y-1">
-                                <Label htmlFor="reward-gold" className="flex items-center gap-1"><Coins className="h-4 w-4" /> Duel Gold Reward</Label>
-                                <Input 
-                                    id="reward-gold"
-                                    type="number"
-                                    value={duelSettings.rewardGold}
-                                    onChange={(e) => setDuelSettings(prev => ({...prev, rewardGold: Number(e.target.value)}))}
-                                />
-                            </div>
-                        </div>
-                         <p className="text-sm text-muted-foreground pt-2">
-                            The winner receives the full amount. The loser receives 50% of the XP and Gold.
-                        </p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-                            <div className="space-y-2">
-                                <div className="flex items-center space-x-2">
-                                    <Switch id="daily-limit-enabled" checked={duelSettings.isDailyLimitEnabled} onCheckedChange={(checked) => setDuelSettings(prev => ({...prev, isDailyLimitEnabled: checked}))} />
-                                    <Label htmlFor="daily-limit-enabled">Enforce Daily Duel Limit</Label>
-                                </div>
-                            </div>
-                            <div className="space-y-1">
-                                <Label htmlFor="daily-limit">Daily Duel Limit</Label>
-                                <Input 
-                                    id="daily-limit"
-                                    type="number"
-                                    value={duelSettings.dailyDuelLimit || ''}
-                                    onChange={(e) => setDuelSettings(prev => ({...prev, dailyDuelLimit: Number(e.target.value)}))}
-                                    placeholder="e.g., 5"
-                                    disabled={!duelSettings.isDailyLimitEnabled}
-                                />
-                            </div>
-                        </div>
-                         <Button variant="secondary" onClick={handleResetStatuses} disabled={isResetting}>
-                            {isResetting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
-                            Reset All Daily Duel Counts
-                        </Button>
+            <Card>
+              <CardHeader>
+                <CardTitle>Training Grounds Settings</CardTitle>
+                <CardDescription>Configure rewards, costs, and limits for student activities.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="border-b pb-4 space-y-4">
+                  <div className="flex items-center space-x-2">
+                    <Switch id="duels-enabled" checked={isDuelsEnabled} onCheckedChange={() => handleToggleFeature('isDuelsEnabled')} disabled={isToggling === 'isDuelsEnabled'} />
+                    <Label htmlFor="duels-enabled" className="text-lg font-semibold">Student vs. Student Duels</Label>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <Label htmlFor="num-normal-questions"># of Normal Questions</Label>
+                      <Input
+                        id="num-normal-questions"
+                        type="number"
+                        value={duelSettings.numNormalQuestions || ''}
+                        onChange={(e) => setDuelSettings(prev => ({ ...prev, numNormalQuestions: Number(e.target.value) }))}
+                      />
                     </div>
-                     <div className="pt-4 space-y-4">
-                        <div className="flex items-center space-x-2">
-                             <Switch id="daily-training-enabled" checked={isDailyTrainingEnabled} onCheckedChange={()={() => handleToggleFeature('isDailyTrainingEnabled')}} disabled={isToggling === 'isDailyTrainingEnabled'} />
-                             <Label htmlFor="daily-training-enabled" className="text-lg font-semibold">Daily Training</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                            <Switch id="include-duels-in-training" checked={includeDuelsInDailyTraining} onCheckedChange={()={() => handleToggleFeature('includeDuelsInDailyTraining')}} disabled={isToggling === 'includeDuelsInDailyTraining'} />
-                            <Label htmlFor="include-duels-in-training">Include Duel Questions in Daily Training</Label>
-                        </div>
-                        <p className="text-sm text-muted-foreground">Note: Questions for Daily Training are also pulled from any quizzes in chapters that a student has completed.</p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-1">
-                                <Label htmlFor="training-reward-xp" className="flex items-center gap-1"><Star className="h-4 w-4" /> Max XP Reward</Label>
-                                <Input 
-                                    id="training-reward-xp"
-                                    type="number"
-                                    value={duelSettings.dailyTrainingXpReward || ''}
-                                    onChange={(e) => setDuelSettings(prev => ({...prev, dailyTrainingXpReward: Number(e.target.value)}))}
-                                />
-                            </div>
-                            <div className="space-y-1">
-                                <Label htmlFor="training-reward-gold" className="flex items-center gap-1"><Coins className="h-4 w-4" /> Max Gold Reward</Label>
-                                <Input 
-                                    id="training-reward-gold"
-                                    type="number"
-                                    value={duelSettings.dailyTrainingGoldReward || ''}
-                                    onChange={(e) => setDuelSettings(prev => ({...prev, dailyTrainingGoldReward: Number(e.target.value)}))}
-                                />
-                            </div>
-                        </div>
-                         <Button variant="secondary" onClick={handleResetTrainings} disabled={isResettingTraining}>
-                            {isResettingTraining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
-                            Reset All Daily Trainings
-                        </Button>
+                    <div className="space-y-1">
+                      <Label htmlFor="num-sudden-death-questions"># of Sudden Death Questions</Label>
+                      <Input
+                        id="num-sudden-death-questions"
+                        type="number"
+                        value={duelSettings.numSuddenDeathQuestions || ''}
+                        onChange={(e) => setDuelSettings(prev => ({ ...prev, numSuddenDeathQuestions: Number(e.target.value) }))}
+                      />
                     </div>
-                    <div className="flex justify-end pt-6 border-t">
-                        <Button onClick={handleSaveSettings} disabled={isSavingSettings}>
-                             {isSavingSettings ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                            Save All Settings
-                        </Button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+                    <div className="space-y-1">
+                      <Label htmlFor="reward-xp" className="flex items-center gap-1"><Star className="h-4 w-4" /> Duel XP Reward</Label>
+                      <Input
+                        id="reward-xp"
+                        type="number"
+                        value={duelSettings.rewardXp}
+                        onChange={(e) => setDuelSettings(prev => ({ ...prev, rewardXp: Number(e.target.value) }))}
+                      />
                     </div>
-                </CardContent>
+                    <div className="space-y-1">
+                      <Label htmlFor="reward-gold" className="flex items-center gap-1"><Coins className="h-4 w-4" /> Duel Gold Reward</Label>
+                      <Input
+                        id="reward-gold"
+                        type="number"
+                        value={duelSettings.rewardGold}
+                        onChange={(e) => setDuelSettings(prev => ({ ...prev, rewardGold: Number(e.target.value) }))}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground pt-2">
+                    The winner receives the full amount. The loser receives 50% of the XP and Gold.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center space-x-2">
+                        <Switch id="daily-limit-enabled" checked={duelSettings.isDailyLimitEnabled} onCheckedChange={(checked) => setDuelSettings(prev => ({ ...prev, isDailyLimitEnabled: checked }))} />
+                        <Label htmlFor="daily-limit-enabled">Enforce Daily Duel Limit</Label>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="daily-limit">Daily Duel Limit</Label>
+                      <Input
+                        id="daily-limit"
+                        type="number"
+                        value={duelSettings.dailyDuelLimit || ''}
+                        onChange={(e) => setDuelSettings(prev => ({ ...prev, dailyDuelLimit: Number(e.target.value) }))}
+                        placeholder="e.g., 5"
+                        disabled={!duelSettings.isDailyLimitEnabled}
+                      />
+                    </div>
+                  </div>
+                  <Button variant="secondary" onClick={handleResetStatuses} disabled={isResetting}>
+                    {isResetting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                    Reset All Daily Duel Counts
+                  </Button>
+                </div>
+                <div className="pt-4 space-y-4">
+                  <div className="flex items-center space-x-2">
+                    <Switch id="daily-training-enabled" checked={isDailyTrainingEnabled} onCheckedChange={() => handleToggleFeature('isDailyTrainingEnabled')} disabled={isToggling === 'isDailyTrainingEnabled'} />
+                    <Label htmlFor="daily-training-enabled" className="text-lg font-semibold">Daily Training</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Switch id="include-duels-in-training" checked={includeDuelsInDailyTraining} onCheckedChange={() => handleToggleFeature('includeDuelsInDailyTraining')} disabled={isToggling === 'includeDuelsInDailyTraining'} />
+                    <Label htmlFor="include-duels-in-training">Include Duel Questions in Daily Training</Label>
+                  </div>
+                  <p className="text-sm text-muted-foreground">Note: Questions for Daily Training are also pulled from any quizzes in chapters that a student has completed.</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <Label htmlFor="training-reward-xp" className="flex items-center gap-1"><Star className="h-4 w-4" /> Max XP Reward</Label>
+                      <Input
+                        id="training-reward-xp"
+                        type="number"
+                        value={duelSettings.dailyTrainingXpReward || ''}
+                        onChange={(e) => setDuelSettings(prev => ({ ...prev, dailyTrainingXpReward: Number(e.target.value) }))}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="training-reward-gold" className="flex items-center gap-1"><Coins className="h-4 w-4" /> Max Gold Reward</Label>
+                      <Input
+                        id="training-reward-gold"
+                        type="number"
+                        value={duelSettings.dailyTrainingGoldReward || ''}
+                        onChange={(e) => setDuelSettings(prev => ({ ...prev, dailyTrainingGoldReward: Number(e.target.value) }))}
+                      />
+                    </div>
+                  </div>
+                  <Button variant="secondary" onClick={handleResetTrainings} disabled={isResettingTraining}>
+                    {isResettingTraining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                    Reset All Daily Trainings
+                  </Button>
+                </div>
+                <div className="flex justify-end pt-6 border-t">
+                  <Button onClick={handleSaveSettings} disabled={isSavingSettings}>
+                    {isSavingSettings ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    Save All Settings
+                  </Button>
+                </div>
+              </CardContent>
             </Card>
 
-          <Card>
-            <CardHeader>
+            <Card>
+              <CardHeader>
                 <CardTitle>Question Sections for {activeGuild?.name}</CardTitle>
                 <CardDescription>Manage the question sections for student duels. Active sections will be included in the random question pool for all duels.</CardDescription>
-            </CardHeader>
-            <CardContent>
+              </CardHeader>
+              <CardContent>
                 {isLoading ? (
-                    <div className="space-y-2">
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                    </div>
+                  <div className="space-y-2">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                  </div>
                 ) : sortedSections.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-8">No question sections created for this guild yet. Click "New Section" to begin.</p>
+                  <p className="text-center text-muted-foreground py-8">No question sections created for this guild yet. Click "New Section" to begin.</p>
                 ) : (
-                    <Accordion type="single" collapsible className="w-full">
-                        {sortedSections.map(section => (
-                            <AccordionItem value={section.id} key={section.id}>
-                                <div className="flex items-center w-full">
-                                    <AccordionTrigger className="text-lg flex-grow hover:no-underline" onClick={() => router.push(`/teacher/duels/edit/${section.id}`)}>
-                                        {section.name} ({section.questionCount || 0} Questions)
-                                    </AccordionTrigger>
-                                    <div className="flex items-center gap-2 pr-4">
-                                        <span className="text-sm font-semibold">{section.isActive ? 'Active' : 'Inactive'}</span>
-                                        {isToggling === section.id ? <Loader2 className="h-5 w-5 animate-spin" /> : <Switch checked={section.isActive} onCheckedChange={() => handleToggleActive(section)} />}
-                                        <Button size="icon" variant="ghost" onClick={() => handleOpenDialog(section)}><Edit className="h-4 w-4" /></Button>
-                                        <Button size="icon" variant="ghost" onClick={() => setSectionToDelete(section)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                    </div>
-                                </div>
-                                <AccordionContent>
-                                    <div className="p-4 bg-secondary rounded-md">
-                                        <p>Click the section name to add or edit questions.</p>
-                                    </div>
-                                </AccordionContent>
-                            </AccordionItem>
-                        ))}
-                    </Accordion>
+                  <Accordion type="single" collapsible className="w-full">
+                    {sortedSections.map(section => (
+                      <AccordionItem value={section.id} key={section.id}>
+                        <div className="flex items-center w-full">
+                          <AccordionTrigger className="text-lg flex-grow hover:no-underline" onClick={() => router.push(`/teacher/duels/edit/${section.id}`)}>
+                            {section.name} ({section.questionCount || 0} Questions)
+                          </AccordionTrigger>
+                          <div className="flex items-center gap-2 pr-4">
+                            <span className="text-sm font-semibold">{section.isActive ? 'Active' : 'Inactive'}</span>
+                            {isToggling === section.id ? <Loader2 className="h-5 w-5 animate-spin" /> : <Switch checked={section.isActive} onCheckedChange={() => handleToggleActive(section)} />}
+                            <Button size="icon" variant="ghost" onClick={() => handleOpenDialog(section)}><Edit className="h-4 w-4" /></Button>
+                            <Button size="icon" variant="ghost" onClick={() => setSectionToDelete(section)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                          </div>
+                        </div>
+                        <AccordionContent>
+                          <div className="p-4 bg-secondary rounded-md">
+                            <p>Click the section name to add or edit questions.</p>
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
                 )}
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    </div>
+              </CardContent>
+            </Card>
+          </div>
+        </main>
+      </div>
     </>
   );
 }
-
-    
