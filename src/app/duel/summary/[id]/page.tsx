@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, Suspense, useMemo } from 'react';
@@ -122,26 +123,25 @@ function DuelSummaryPageComponent() {
     const opponentData = user.uid === challenger.uid ? opponent : challenger;
     
     let title = "The Duel is a Draw!";
-    let description = "A hard-fought battle with no victor.";
+    let description = "A hard-fought battle with no victor. No rewards are given for a draw.";
     
     if (summary.forfeiterUid) {
         if (user.uid === summary.forfeiterUid) {
             title = "You have Forfeited!";
-            description = `You have forfeited the duel.`;
+            description = `You have forfeited the duel. No rewards are given for a forfeit.`;
         } else {
             title = "Your Opponent has Forfeited!";
-            description = `You are victorious!`;
+            description = `You are victorious! No rewards are given for a forfeit.`;
         }
     } else if (summary.winnerUid) {
         if (isWinner) {
             title = "You are Victorious!";
-            const goldReward = duelSettings.rewardGold;
-            description = `You have proven your knowledge and skill! You have been awarded ${duelSettings.rewardXp} XP and ${goldReward} Gold.`;
+            description = `You have proven your knowledge and skill! You have been awarded ${duelSettings.rewardXp} XP and ${duelSettings.rewardGold} Gold.`;
         } else {
             title = "You have been Defeated!";
             const xpReward = Math.floor(duelSettings.rewardXp / 2);
             const goldReward = Math.floor(duelSettings.rewardGold / 2);
-            description = `A valiant effort! As a reward for your courage, you have been awarded ${xpReward} XP and ${goldReward} Gold.`;
+            description = `A valiant effort! As a reward for your courage, you have been awarded ${xpReward} XP and ${goldReward} Gold (50% of the victor's prize).`;
         }
     }
 
@@ -218,3 +218,5 @@ export default function Page() {
         </Suspense>
     )
 }
+
+    
