@@ -9,7 +9,7 @@ import type { Boon } from '@/lib/boons';
 import { logGameEvent } from '@/lib/gamelog';
 import { logBoonTransaction } from '@/lib/transactions';
 import { handleLevelChange } from '@/lib/game-mechanics';
-import { logAvatarEvent } from '@/lib/avatar-log';
+import { logAvatarEvent, type AvatarLogEntry } from '@/lib/avatar-log';
 
 
 interface ActionResponse {
@@ -93,6 +93,14 @@ interface UseBoonInput {
     instructions?: string;
 }
 
+type LogEntry = {
+    type: 'avatar';
+    teacherUid: string;
+    studentUid: string;
+    entry: Omit<AvatarLogEntry, 'timestamp'>;
+};
+
+
 export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
     const { teacherUid, studentUid, boonId, instructions } = input;
     if (!teacherUid || !studentUid || !boonId) return { success: false, error: 'Invalid input.' };
@@ -103,6 +111,7 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
 
     try {
         const result = await runTransaction(db, async (transaction) => {
+            const logsToCreate: LogEntry[] = [];
             const studentSnap = await transaction.get(studentRef);
             const boonSnap = await transaction.get(boonRef);
             const teacherSnap = await transaction.get(teacherRef);
@@ -116,14 +125,11 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
 
             const currentQuantity = student.inventory?.[boonId] || 0;
             if (currentQuantity <= 0) {
-                // Return a specific object to indicate failure without throwing an error
-                return { success: false, error: "You do not own this reward." };
+                return { success: false, error: "You do not own this reward.", logsToCreate: [] };
             }
 
             let message = `You have used ${boon.name}.`;
             const updates: { [key: string]: any } = {};
-            let xpToLog: number | undefined = undefined;
-            let goldToLog: number | undefined = undefined;
             
             if (boon.isConsumable) {
                 const effect = boon.effect;
@@ -133,7 +139,7 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                         updates.shadowMarks = increment(-1);
                         message += ` A Shadow Mark has been removed!`;
                     } else {
-                        return { success: false, error: `${boon.name} had no effect, as you have no Shadow Marks. The item was not consumed.` };
+                        return { success: false, error: `${boon.name} had no effect, as you have no Shadow Marks. The item was not consumed.`, logsToCreate: [] };
                     }
                 }
                 
@@ -152,7 +158,17 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                     const levelUpdates = handleLevelChange(student, newXp, levelingTable);
                     Object.assign(updates, levelUpdates);
                     message += ` Gained ${effect.xp} XP.`;
-                    xpToLog = effect.xp;
+                    
+                    logsToCreate.push({
+                        type: 'avatar',
+                        teacherUid: teacherUid,
+                        studentUid: student.uid,
+                        entry: {
+                            source: boon.name as any,
+                            xp: effect.xp,
+                            reason: 'Used consumable item.'
+                        }
+                    });
                 }
                 if (effect.resetsDuelCount) {
                     updates.dailyDuelCount = 0;
@@ -173,7 +189,17 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
                     const goldGained = Math.ceil(boon.cost * (randomPercent / 100));
                     updates.gold = increment(goldGained);
                     message += ` You found ${goldGained} Gold!`;
-                    goldToLog = goldGained;
+                    
+                    logsToCreate.push({
+                        type: 'avatar',
+                        teacherUid: teacherUid,
+                        studentUid: student.uid,
+                        entry: {
+                            source: boon.name as any,
+                            gold: goldGained,
+                            reason: 'Used consumable item.'
+                        }
+                    });
                 }
             }
             
@@ -187,29 +213,22 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
             return {
                 success: true,
                 message,
-                dataForLogging: {
-                    xpToLog,
-                    goldToLog,
-                    boonName: boon.name,
-                    studentCharacterName: student.characterName,
-                }
+                boonName: boon.name, // Pass these out for other logging
+                studentCharacterName: student.characterName,
+                logsToCreate,
             };
         });
 
         if (result.success) {
-            const { xpToLog, goldToLog, boonName, studentCharacterName } = result.dataForLogging;
-
-            if (xpToLog || goldToLog) {
-                await logAvatarEvent(teacherUid, studentUid, {
-                    source: boonName as any,
-                    xp: xpToLog,
-                    gold: goldToLog,
-                    reason: `Used consumable item.`,
-                });
+            // Perform logging outside the transaction
+            for (const log of result.logsToCreate || []) {
+                if (log.type === 'avatar') {
+                    await logAvatarEvent(log.teacherUid, log.studentUid, log.entry);
+                }
             }
             
-            await logGameEvent(teacherUid, 'GAMEMASTER', `${studentCharacterName} used the reward: ${boonName}.`);
-            await logBoonTransaction(teacherUid, studentUid, studentCharacterName, boonName, 'use', undefined, instructions);
+            await logGameEvent(teacherUid, 'GAMEMASTER', `${result.studentCharacterName} used the reward: ${result.boonName}.`);
+            await logBoonTransaction(teacherUid, studentUid, result.studentCharacterName, result.boonName, 'use', undefined, instructions);
             
             return { success: true, message: result.message };
         } else {
@@ -272,3 +291,4 @@ export async function adjustStudentInventory(input: AdjustInventoryInput): Promi
         return { success: false, error: "Failed to update student's inventory." };
     }
 }
+
