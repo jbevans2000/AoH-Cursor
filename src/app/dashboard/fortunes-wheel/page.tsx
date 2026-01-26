@@ -98,6 +98,9 @@ export default function FortunesWheelPage() {
         )
     }
 
+    const spinsToday = student.dailyWheelSpins || 0;
+    const spinsLeft = 5 - spinsToday;
+
     return (
         <div className="relative flex min-h-screen w-full flex-col">
             <div 
@@ -127,12 +130,15 @@ export default function FortunesWheelPage() {
                             <CardDescription>Test your luck! Place a bet and spin the wheel for a chance to win Gold and XP.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                             <div className="text-2xl font-bold mb-4">
+                             <div className="text-2xl font-bold mb-2">
                                 Your Gold: <span className="text-amber-500">{student.gold.toLocaleString()}</span>
                             </div>
-                            <Button size="lg" className="text-lg py-8 px-12" onClick={() => setIsBetting(true)} disabled={isSpinning}>
+                            <div className="text-lg font-semibold mb-4">
+                                Spins Left Today: <span className="text-primary">{spinsLeft} / 5</span>
+                            </div>
+                            <Button size="lg" className="text-lg py-8 px-12" onClick={() => setIsBetting(true)} disabled={isSpinning || spinsLeft <= 0}>
                                 <Dices className="mr-2 h-6 w-6" />
-                                Place Your Bet & Spin!
+                                {spinsLeft > 0 ? 'Place Your Bet & Spin!' : 'No Spins Left Today'}
                             </Button>
                         </CardContent>
                     </Card>

@@ -147,6 +147,7 @@ export type Student = {
     isHidden?: boolean; // To temporarily hide from teacher dashboard
     hasUnreadMessages?: boolean; // Denormalized field for quick UI updates
     dailyDuelCount?: number;
+    dailyWheelSpins?: number;
     lastDuelCountReset?: any; // Firestore ServerTimestamp
     isChampion?: boolean;
     avatarLog?: AvatarLogEntry[]; // This will likely not be stored on the student doc itself

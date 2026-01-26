@@ -71,6 +71,10 @@ export async function spinFortunesWheel(input: SpinInput): Promise<ActionRespons
             }
             
             const student = studentSnap.data() as Student;
+            
+            if ((student.dailyWheelSpins || 0) >= 5) {
+                throw new Error("You have reached your daily limit of 5 spins on the Wheel of Fortune.");
+            }
 
             if (student.gold < betAmount) {
                 throw new Error("Not enough gold.");
@@ -79,8 +83,11 @@ export async function spinFortunesWheel(input: SpinInput): Promise<ActionRespons
                 throw new Error("Maximum bet is 500 gold.");
             }
 
-            // Deduct bet
-            transaction.update(studentRef, { gold: increment(-betAmount) });
+            // Deduct bet and increment spin count
+            transaction.update(studentRef, { 
+                gold: increment(-betAmount),
+                dailyWheelSpins: increment(1)
+            });
 
             // Determine outcome
             const outcome = selectOutcome();
