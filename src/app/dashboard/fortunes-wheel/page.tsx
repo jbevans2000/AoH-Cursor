@@ -189,9 +189,9 @@ export default function FortunesWheelPage() {
             </Dialog>
             
              <Dialog open={!!spinResult} onOpenChange={() => setSpinResult(null)}>
-                <DialogContent className="p-0 border-0 bg-transparent max-w-2xl">
-                    <div className="relative aspect-video w-full rounded-lg overflow-hidden">
-                        <Image src={spinResult?.image || ''} alt={spinResult?.outcome || ''} fill className="object-cover" />
+                <DialogContent className="p-0 border-0 bg-transparent max-w-lg">
+                    <div className="relative aspect-square w-full rounded-lg overflow-hidden">
+                        <Image src={spinResult?.image || ''} alt={spinResult?.outcome || ''} fill className="object-contain" />
                         <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center p-8 text-center text-white">
                             <h2 className="text-5xl font-headline text-shadow-lg">{spinResult?.outcome}</h2>
                             <div className="mt-4 text-2xl space-y-2">

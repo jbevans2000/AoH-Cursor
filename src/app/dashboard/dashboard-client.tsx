@@ -25,6 +25,7 @@ import {
   BookOpen,
   Flame,
   Star,
+  Dices,
 } from "lucide-react";
 import { doc, updateDoc, collection, query, where, getDocs, onSnapshot, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -492,6 +493,18 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                   <div>
                     <h3 className="text-xl font-bold">My Inventory</h3>
                     <p className="text-muted-foreground">View your items!</p>
+                  </div>
+                </div>
+              </Button>
+            </Link>
+            
+            <Link href="/dashboard/fortunes-wheel" passHref>
+              <Button variant="outline" className="h-auto py-4 px-6 border-2 border-green-600 bg-white hover:bg-gray-100 text-gray-900">
+                <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
+                  <Dices className="h-12 w-12 text-green-500" />
+                  <div>
+                    <h3 className="text-xl font-bold">Fortune's Wheel</h3>
+                    <p className="text-muted-foreground">Test your luck!</p>
                   </div>
                 </div>
               </Button>
