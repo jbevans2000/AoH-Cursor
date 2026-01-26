@@ -497,7 +497,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                 </div>
               </Button>
             </Link>
-
+            
             <Link href="/dashboard/fortunes-wheel" passHref>
               <Button variant="outline" className="h-auto py-4 px-6 border-2 border-green-600 bg-white hover:bg-gray-100 text-gray-900">
                 <div className="relative cursor-pointer transition-transform hover:scale-105 flex items-center gap-4">
@@ -536,7 +536,6 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
               </Button>
             </Link>
           </div>
-          
 
           {/* Out of Combat Powers Section */}
           {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
