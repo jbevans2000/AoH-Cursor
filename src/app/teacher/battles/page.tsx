@@ -483,66 +483,66 @@ export default function BossBattlesPage() {
             </AlertDialogContent>
         </AlertDialog>
         <div 
-            className="fixed inset-0 -z-10 bg-cover bg-center"
+            className="flex min-h-screen w-full flex-col bg-cover bg-center"
             style={{
                 backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2Fenvato-labs-ai-21eb570e-7d33-47da-8e3a-4a9f4c5ea0de.jpg?alt=media&token=a6ea0696-903a-4056-9fad-2d053078fcb9')`,
             }}
-        />
-      <TeacherHeader />
-      <main className="flex-1 p-4 md:p-6 lg:p-8">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-3xl font-bold">The Field of Battle for {activeGuild?.name}</h1>
-          <div className="flex gap-2">
-             <Button onClick={() => router.push('/teacher/battles/summary')} variant="secondary">
-                <BookHeart className="mr-2 h-5 w-5" />
-                Archived Battles
-            </Button>
-            <Button onClick={navigateToCreate}>
-              <PlusCircle className="mr-2 h-5 w-5" />
-              Create New Boss Battle
-            </Button>
-          </div>
-        </div>
+        >
+          <TeacherHeader />
+          <main className="flex-1 p-4 md:p-6 lg:p-8">
+            <div className="flex items-center justify-between mb-6">
+              <h1 className="text-3xl font-bold">The Field of Battle for {activeGuild?.name}</h1>
+              <div className="flex gap-2">
+                 <Button onClick={() => router.push('/teacher/battles/summary')} variant="secondary">
+                    <BookHeart className="mr-2 h-5 w-5" />
+                    Archived Battles
+                </Button>
+                <Button onClick={navigateToCreate}>
+                  <PlusCircle className="mr-2 h-5 w-5" />
+                  Create New Boss Battle
+                </Button>
+              </div>
+            </div>
 
-        {isLoading ? (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </div>
-        ) : battles.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 py-20 text-center bg-card/50">
-            <h2 className="text-xl font-semibold text-muted-foreground">No Boss Battles Have Been Created</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Get started by creating your first boss battle.</p>
-            <Button onClick={navigateToCreate} className="mt-4">
-              <PlusCircle className="mr-2 h-5 w-5" />
-              Create a Boss Battle
-            </Button>
-          </div>
-        ) : (
-          <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={battles.map(b => b.id)} strategy={rectSwappingStrategy}>
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    {battles.map((battle) => (
-                    <SortableBattleCard
-                        key={battle.id}
-                        battle={battle}
-                        onStart={() => {
-                            setSelectedBattleForStart(battle);
-                            setIsModeDialogOpen(true);
-                        }}
-                        onPreview={() => router.push(`/teacher/battles/preview/${battle.id}`)}
-                        onEdit={() => router.push(`/teacher/battles/edit/${battle.id}`)}
-                        onDelete={setBattleToDelete}
-                        startingBattleId={startingBattleId}
-                    />
-                    ))}
-                </div>
-            </SortableContext>
-          </DndContext>
-        )}
-      </main>
-    </div>
-  </>
+            {isLoading ? (
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <Skeleton className="h-40 w-full" />
+                <Skeleton className="h-40 w-full" />
+                <Skeleton className="h-40 w-full" />
+              </div>
+            ) : battles.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 py-20 text-center bg-card/50">
+                <h2 className="text-xl font-semibold text-muted-foreground">No Boss Battles Have Been Created</h2>
+                <p className="mt-2 text-sm text-muted-foreground">Get started by creating your first boss battle.</p>
+                <Button onClick={navigateToCreate} className="mt-4">
+                  <PlusCircle className="mr-2 h-5 w-5" />
+                  Create a Boss Battle
+                </Button>
+              </div>
+            ) : (
+              <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                <SortableContext items={battles.map(b => b.id)} strategy={rectSwappingStrategy}>
+                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                        {battles.map((battle) => (
+                        <SortableBattleCard
+                            key={battle.id}
+                            battle={battle}
+                            onStart={() => {
+                                setSelectedBattleForStart(battle);
+                                setIsModeDialogOpen(true);
+                            }}
+                            onPreview={() => router.push(`/teacher/battles/preview/${battle.id}`)}
+                            onEdit={() => router.push(`/teacher/battles/edit/${battle.id}`)}
+                            onDelete={setBattleToDelete}
+                            startingBattleId={startingBattleId}
+                        />
+                        ))}
+                    </div>
+                </SortableContext>
+              </DndContext>
+            )}
+          </main>
+        </div>
+    </>
   );
 }
