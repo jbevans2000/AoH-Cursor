@@ -219,5 +219,4 @@ export default function FortunesWheelPage() {
 
         </div>
     );
-
-    
+}
