@@ -5,9 +5,9 @@ import { NextResponse } from 'next/server';
 
 export async function POST(request: Request) {
   try {
-    const { teacherUid, studentUid, status } = await request.json();
+    const { teacherUid, studentUid, state, location } = await request.json();
 
-    if (!teacherUid || !studentUid || !status) {
+    if (!teacherUid || !studentUid || !state || !location) {
       return new NextResponse('Missing parameters', { status: 400 });
     }
 
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
     await presenceRef.set({
         onlineStatus: {
             [studentUid]: {
-                status: status,
+                state,
+                location,
                 lastSeen: FieldValue.serverTimestamp(),
             }
         }

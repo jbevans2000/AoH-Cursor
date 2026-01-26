@@ -116,12 +116,8 @@ export default function GuildHallPage() {
 
         updatePresence(mainTeacherUid, user.uid, 'In the Guild Hall');
 
-        const handleBeforeUnload = () => updatePresence(mainTeacherUid, user.uid, 'offline');
-        window.addEventListener('beforeunload', handleBeforeUnload);
-
         return () => {
-            updatePresence(mainTeacherUid, user.uid, 'online');
-            window.removeEventListener('beforeunload', handleBeforeUnload);
+            updatePresence(mainTeacherUid, user.uid, 'Dashboard');
         };
     }, [mainTeacherUid, user]);
     
@@ -137,9 +133,8 @@ export default function GuildHallPage() {
             if (docSnap.exists()) {
                 const mainTeacherData = { id: docSnap.id, ...docSnap.data() } as Teacher & {id: string};
                 
-                // If the logged-in user is NOT the main teacher, we don't want to overwrite their own teacherData state
                 if (user?.uid !== mainTeacherUid) {
-                    // We might need to handle co-teacher-specific data here later
+                    // Co-teacher logic
                 } else {
                     setTeacherData(mainTeacherData);
                 }
@@ -152,7 +147,7 @@ export default function GuildHallPage() {
                     const presenceRef = doc(db, 'teachers', mainTeacherUid, 'presence', 'online');
                     const unsubPresence = onSnapshot(presenceRef, (presenceSnap) => {
                         const presenceData = presenceSnap.exists() ? presenceSnap.data().onlineStatus || {} : {};
-                        const userUidsInHall = Object.keys(presenceData).filter(uid => presenceData[uid]?.status === 'In the Guild Hall');
+                        const userUidsInHall = Object.keys(presenceData).filter(uid => presenceData[uid]?.location === 'In the Guild Hall');
                         const presentUsersData: (Student | Teacher)[] = [];
                         
                         for (const uid of userUidsInHall) {
@@ -390,7 +385,7 @@ export default function GuildHallPage() {
             <main className="flex-1 p-4 md:p-6 lg:p-8">
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
                     <div className="lg:col-span-3 space-y-4">
-                        <Button variant="outline" onClick={() => router.push(teacherData ? '/teacher/dashboard' : '/dashboard')}>
+                         <Button variant="outline" onClick={() => router.push(teacherData ? '/teacher/dashboard' : '/dashboard')}>
                             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
                         </Button>
                         {isCompanyChatActive && (

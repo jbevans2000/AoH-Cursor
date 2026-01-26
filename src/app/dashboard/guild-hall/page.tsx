@@ -110,12 +110,8 @@ export default function GuildHallPage() {
 
         updatePresence(mainTeacherUid, user.uid, 'In the Guild Hall');
 
-        const handleBeforeUnload = () => updatePresence(mainTeacherUid, user.uid, 'offline');
-        window.addEventListener('beforeunload', handleBeforeUnload);
-
         return () => {
-            updatePresence(mainTeacherUid, user.uid, 'online');
-            window.removeEventListener('beforeunload', handleBeforeUnload);
+            updatePresence(mainTeacherUid, user.uid, 'Dashboard');
         };
     }, [mainTeacherUid, user]);
     
@@ -146,7 +142,7 @@ export default function GuildHallPage() {
                     const presenceRef = doc(db, 'teachers', mainTeacherUid, 'presence', 'online');
                     const unsubPresence = onSnapshot(presenceRef, (presenceSnap) => {
                         const presenceData = presenceSnap.exists() ? presenceSnap.data().onlineStatus || {} : {};
-                        const userUidsInHall = Object.keys(presenceData).filter(uid => presenceData[uid]?.status === 'In the Guild Hall');
+                        const userUidsInHall = Object.keys(presenceData).filter(uid => presenceData[uid]?.location === 'In the Guild Hall');
                         const presentUsersData: (Student | Teacher)[] = [];
                         
                         for (const uid of userUidsInHall) {

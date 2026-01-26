@@ -99,7 +99,7 @@ export function DashboardHeader({ characterName = 'Account' }: DashboardHeaderPr
     if (!user || !teacherUid) return;
 
     // Set presence to online now that we have all necessary info
-    updatePresence(teacherUid, user.uid, 'online');
+    updatePresence(teacherUid, user.uid, 'Dashboard');
 
     const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
     const unsubscribeStudent = onSnapshot(studentRef, (studentDoc) => {
@@ -118,13 +118,8 @@ export function DashboardHeader({ characterName = 'Account' }: DashboardHeaderPr
 
     window.addEventListener('beforeunload', setOffline);
 
-    // This part is modified. The return function from useEffect is called on component unmount.
-    // By NOT returning the event listener removal here, it persists across page navigations
-    // as long as the component that uses this header stays mounted within the layout.
-    // The `beforeunload` listener correctly handles tab/browser closing.
     return () => {
         unsubscribeStudent();
-        // DO NOT call setOffline here, as it would trigger on every page navigation.
         window.removeEventListener('beforeunload', setOffline);
     };
   }, [user, teacherUid]);
@@ -154,10 +149,10 @@ export function DashboardHeader({ characterName = 'Account' }: DashboardHeaderPr
             Contact Guild Leader
             {hasUnreadMessages && <span className="ml-2 flex h-3 w-3 translate-y-[-5px] translate-x-[-5px] rounded-full bg-red-600" />}
         </Button>
-        <Link href="/dashboard/forum" passHref>
+        <Link href="/dashboard/guild-hall" passHref>
           <Button variant="outline">
             <Briefcase className="mr-2 h-5 w-5" />
-            The Hall of Whispers
+            The Guild Hall
           </Button>
         </Link>
           <Link href="/dashboard/help" passHref>

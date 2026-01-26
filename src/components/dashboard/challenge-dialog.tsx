@@ -36,6 +36,7 @@ interface ChallengeDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   student: Student;
+  opponent?: Student | null;
 }
 
 const isSameDay = (d1: Date, d2: Date) => {
@@ -45,7 +46,7 @@ const isSameDay = (d1: Date, d2: Date) => {
 }
 
 
-export function ChallengeDialog({ isOpen, onOpenChange, student }: ChallengeDialogProps) {
+export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: preselectedOpponent }: ChallengeDialogProps) {
   const { toast } = useToast();
   const router = useRouter();
   const [allStudents, setAllStudents] = useState<Student[]>([]);
@@ -94,7 +95,7 @@ export function ChallengeDialog({ isOpen, onOpenChange, student }: ChallengeDial
     const presenceRef = doc(db, 'teachers', student.teacherUid, 'presence', 'online');
     const unsubPresence = onSnapshot(presenceRef, (presenceSnap) => {
         const presenceData = presenceSnap.exists() ? presenceSnap.data().onlineStatus || {} : {};
-        const uids = Object.keys(presenceData).filter(uid => presenceData[uid]?.status === 'online');
+        const uids = Object.keys(presenceData).filter(uid => presenceData[uid]?.state === 'online');
         setOnlineUids(uids);
     }, (error) => {
         console.error("Error fetching presence data: ", error);
@@ -106,6 +107,13 @@ export function ChallengeDialog({ isOpen, onOpenChange, student }: ChallengeDial
         unsubPresence();
     };
   }, [isOpen, student.teacherUid, student.uid, toast, student.lastDuelCountReset]);
+  
+  useEffect(() => {
+      if(preselectedOpponent) {
+          handleChallengeClick(preselectedOpponent);
+      }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preselectedOpponent]);
   
   const availableStudents = useMemo(() => {
     if (!duelSettings?.isDuelsEnabled) return [];
