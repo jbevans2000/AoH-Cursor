@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, Suspense, useMemo } from 'react';
@@ -30,7 +29,6 @@ interface DuelSummary {
     isDraw?: boolean;
     questions: DuelQuestion[];
     answers: { [uid: string]: number[] };
-    cost: number;
     createdAt: { seconds: number, nanoseconds: number };
 }
 
@@ -93,13 +91,18 @@ function DuelSummaryPageComponent() {
                 if(challengerSnap.exists()) setChallenger(challengerSnap.data() as Student);
                 if(opponentSnap.exists()) setOpponent(opponentSnap.data() as Student);
                 
-                 if (user?.uid === summaryData.winnerUid && !summaryData.forfeiterUid) {
-                    logDuelResult({ teacherUid, studentUid: user.uid, xpGained: settings.rewardXp, goldGained: settings.rewardGold + (summaryData.cost || 0), isWinner: true });
-                } else if (user?.uid === summaryData.loserUid && !summaryData.forfeiterUid) {
-                    logDuelResult({ teacherUid, studentUid: user.uid, xpGained: 0, goldGained: Math.floor((summaryData.cost || 0) / 2), isWinner: false });
+                const hasLogged = localStorage.getItem(`duel_${duelId}_logged`);
+                if (!hasLogged) {
+                    if (user?.uid === summaryData.winnerUid && !summaryData.forfeiterUid && !summaryData.isDraw) {
+                        await logDuelResult({ teacherUid, studentUid: user.uid, xpGained: settings.rewardXp, goldGained: settings.rewardGold, isWinner: true });
+                    } else if (user?.uid === summaryData.loserUid && !summaryData.forfeiterUid && !summaryData.isDraw) {
+                        const xpGained = Math.floor(settings.rewardXp / 2);
+                        const goldGained = Math.floor(settings.rewardGold / 2);
+                        await logDuelResult({ teacherUid, studentUid: user.uid, xpGained, goldGained, isWinner: false });
+                    }
+                    localStorage.setItem(`duel_${duelId}_logged`, 'true');
                 }
-
-
+                
             } catch (error) {
                 console.error("Error fetching duel summary:", error);
                 toast({ variant: 'destructive', title: 'Error loading summary.' });
@@ -116,29 +119,29 @@ function DuelSummaryPageComponent() {
     }
     
     const isWinner = user.uid === summary.winnerUid;
-    const isLoser = user.uid === summary.loserUid;
     const opponentData = user.uid === challenger.uid ? opponent : challenger;
     
     let title = "The Duel is a Draw!";
-    let description = "A hard-fought battle with no victor. Your entry fee has been refunded.";
+    let description = "A hard-fought battle with no victor.";
     
     if (summary.forfeiterUid) {
         if (user.uid === summary.forfeiterUid) {
             title = "You have Forfeited!";
-            description = `You have forfeited the duel and your entry fee of ${summary.cost} Gold.`;
+            description = `You have forfeited the duel.`;
         } else {
             title = "Your Opponent has Forfeited!";
-            description = `You are victorious! Your ${summary.cost} Gold entry fee has been refunded.`;
+            description = `You are victorious!`;
         }
     } else if (summary.winnerUid) {
         if (isWinner) {
             title = "You are Victorious!";
-            const goldReward = duelSettings.rewardGold + (summary.cost || 0);
+            const goldReward = duelSettings.rewardGold;
             description = `You have proven your knowledge and skill! You have been awarded ${duelSettings.rewardXp} XP and ${goldReward} Gold.`;
         } else {
             title = "You have been Defeated!";
-            const goldRefund = Math.floor((summary.cost || 0) / 2);
-            description = `A valiant effort! As a reward for your courage, ${goldRefund} Gold has been returned to you.`;
+            const xpReward = Math.floor(duelSettings.rewardXp / 2);
+            const goldReward = Math.floor(duelSettings.rewardGold / 2);
+            description = `A valiant effort! As a reward for your courage, you have been awarded ${xpReward} XP and ${goldReward} Gold.`;
         }
     }
 
@@ -215,5 +218,3 @@ export default function Page() {
         </Suspense>
     )
 }
-
-    

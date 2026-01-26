@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -177,7 +178,7 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
             opponentName: opponentToChallenge.characterName,
             status: 'pending',
             createdAt: serverTimestamp(),
-            cost: 0,
+            cost: 0, // Duels are now free
         });
         toast({ title: 'Challenge Sent!', description: `Your challenge has been sent to ${opponentToChallenge.characterName}.` });
         router.push(`/duel/${newDuelDoc.id}`);
@@ -251,3 +252,4 @@ export function ChallengeDialog({ isOpen, onOpenChange, student, opponent: prese
     </>
   );
 }
+

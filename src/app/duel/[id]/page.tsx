@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -45,8 +46,6 @@ interface DuelState {
     winnerUid?: string;
     loserUid?: string;
     isDraw?: boolean;
-    cost?: number;
-    costsDeducted?: boolean; 
     forfeiterUid?: string;
     timerEndsAt?: Timestamp;
     resultEndsAt?: Timestamp | null; // For the 5-second result screen
@@ -261,30 +260,17 @@ export default function DuelPage() {
         const winnerRef = doc(db, 'teachers', teacherUid, 'students', winnerUid);
         const loserRef = doc(db, 'teachers', teacherUid, 'students', loserUid);
         
-        const winnerDoc = await transaction.get(winnerRef);
-        const loserDoc = await transaction.get(loserRef);
-        if (!winnerDoc.exists() || !loserDoc.exists()) throw new Error("A duelist could not be found.");
-        
         if (isDrawByExhaustion) {
-            const refundAmount = duel.cost || 0;
-            if (refundAmount > 0) {
-                transaction.update(winnerRef, { gold: increment(refundAmount) });
-                transaction.update(loserRef, { gold: increment(refundAmount) });
-            }
             transaction.update(duelRef, { status: 'summary_ready', isDraw: true, winnerUid: null, loserUid: null, forfeiterUid: null }); 
         } else {
-            const duelCost = duel.cost || 0;
-            const xpGained = duelSettings.rewardXp;
-            const goldGained = duelSettings.rewardGold;
-            const totalGoldChange = goldGained + (isForfeit ? 0 : duelCost);
-            
-            transaction.update(winnerRef, { xp: increment(xpGained), gold: increment(totalGoldChange) });
+            const winnerXpGained = duelSettings.rewardXp;
+            const winnerGoldGained = duelSettings.rewardGold;
+            transaction.update(winnerRef, { xp: increment(winnerXpGained), gold: increment(winnerGoldGained) });
             
             if (!isForfeit) {
-                const refundAmount = Math.floor(duelCost / 2);
-                 if (refundAmount > 0) {
-                    transaction.update(loserRef, { gold: increment(refundAmount) });
-                }
+                const loserXpGained = Math.floor(duelSettings.rewardXp / 2);
+                const loserGoldGained = Math.floor(duelSettings.rewardGold / 2);
+                transaction.update(loserRef, { xp: increment(loserXpGained), gold: increment(loserGoldGained) });
             }
             
             transaction.update(duelRef, { 
@@ -379,32 +365,14 @@ export default function DuelPage() {
                 if (!duelDocForTransaction.exists()) throw new Error("Duel disappeared.");
                 
                 const currentDuelData = duelDocForTransaction.data() as DuelState;
-                if (currentDuelData.costsDeducted) {
-                    return; 
-                }
                 
                 const challengerRef = doc(db, 'teachers', teacherUid, 'students', currentDuelData.challengerUid);
                 const opponentRef = doc(db, 'teachers', teacherUid, 'students', currentDuelData.opponentUid);
-                
-                const challengerDoc = await transaction.get(challengerRef);
-                const opponentDoc = await transaction.get(opponentRef);
-
-                if (!challengerDoc.exists() || !opponentDoc.exists()) {
-                    throw new Error("A duelist could not be found.");
-                }
-
-                const cost = currentDuelData.cost || 0;
-                
-                if (cost > 0) {
-                    transaction.update(challengerRef, { gold: increment(-cost) });
-                    transaction.update(opponentRef, { gold: increment(-cost) });
-                }
                 
                 transaction.update(challengerRef, { inDuel: true });
                 transaction.update(opponentRef, { inDuel: true });
                 
                 const duelUpdates: Partial<DuelState> = { 
-                    costsDeducted: true,
                     timerEndsAt: Timestamp.fromMillis(Date.now() + 60000),
                     questions: selectedQuestions,
                     currentQuestionIndex: 0,
@@ -680,7 +648,7 @@ export default function DuelPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Challenge Declined</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Your challenge to {duel.opponentName} was declined. You were not charged the Arena Fee.
+                            Your challenge to {duel.opponentName} was declined.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -726,7 +694,7 @@ export default function DuelPage() {
                         <AlertDialogHeader>
                             <AlertDialogTitle>Are you sure you want to end the duel?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                You will forfeit the match and your entry fee. Your opponent will be declared the winner and have their entry fee refunded.
+                                You will forfeit the match. Your opponent will be declared the winner.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
@@ -822,3 +790,4 @@ export default function DuelPage() {
         </div>
     )
 }
+

@@ -56,7 +56,7 @@ export default function TrainingGroundsPage() {
   const [isToggling, setIsToggling] = useState<string | null>(null);
 
   // Settings State
-  const [duelSettings, setDuelSettings] = useState<DuelSettings>({ rewardXp: 25, rewardGold: 10, isDuelsEnabled: true, duelCost: 0, dailyDuelLimit: 5, isDailyLimitEnabled: true, includeDuelsInDailyTraining: true, numNormalQuestions: 10, numSuddenDeathQuestions: 10, dailyTrainingXpReward: 50, dailyTrainingGoldReward: 25, isDailyTrainingEnabled: true });
+  const [duelSettings, setDuelSettings] = useState<DuelSettings>({ rewardXp: 25, rewardGold: 10, isDuelsEnabled: true, dailyDuelLimit: 5, isDailyLimitEnabled: true, includeDuelsInDailyTraining: true, numNormalQuestions: 10, numSuddenDeathQuestions: 10, dailyTrainingXpReward: 50, dailyTrainingGoldReward: 25, isDailyTrainingEnabled: true });
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResettingTraining, setIsResettingTraining] = useState(false);
@@ -200,11 +200,11 @@ export default function TrainingGroundsPage() {
    const handleSaveSettings = async () => {
     if (!teacherUidToUse) return;
     setIsSavingSettings(true);
-    const { rewardXp, rewardGold, duelCost, dailyDuelLimit, isDailyLimitEnabled, numNormalQuestions, numSuddenDeathQuestions, dailyTrainingXpReward, dailyTrainingGoldReward } = duelSettings;
+    const { rewardXp, rewardGold, dailyDuelLimit, isDailyLimitEnabled, numNormalQuestions, numSuddenDeathQuestions, dailyTrainingXpReward, dailyTrainingGoldReward } = duelSettings;
     try {
         const result = await updateDuelSettings({ 
             teacherUid: teacherUidToUse, 
-            settings: { rewardXp, rewardGold, duelCost, dailyDuelLimit, isDailyLimitEnabled, numNormalQuestions, numSuddenDeathQuestions, dailyTrainingXpReward, dailyTrainingGoldReward } 
+            settings: { rewardXp, rewardGold, dailyDuelLimit, isDailyLimitEnabled, numNormalQuestions, numSuddenDeathQuestions, dailyTrainingXpReward, dailyTrainingGoldReward } 
         });
         if (result.success) {
             toast({ title: 'Settings Updated', description: result.message });
@@ -320,7 +320,7 @@ export default function TrainingGroundsPage() {
             </Button>
             <div className="flex gap-2">
                  <Button 
-                    onClick={() => handleToggleFeature('isDuelsEnabled')} 
+                    onClick={()={() => handleToggleFeature('isDuelsEnabled')}} 
                     disabled={isToggling === 'isDuelsEnabled'}
                     className={cn(isDuelsEnabled ? 'bg-destructive hover:bg-destructive/90' : 'bg-green-600 hover:bg-green-700')}
                  >
@@ -354,7 +354,7 @@ export default function TrainingGroundsPage() {
                 <CardContent className="space-y-6">
                     <div className="border-b pb-4 space-y-4">
                         <div className="flex items-center space-x-2">
-                            <Switch id="duels-enabled" checked={isDuelsEnabled} onCheckedChange={() => handleToggleFeature('isDuelsEnabled')} disabled={isToggling === 'isDuelsEnabled'} />
+                            <Switch id="duels-enabled" checked={isDuelsEnabled} onCheckedChange={()={() => handleToggleFeature('isDuelsEnabled')}} disabled={isToggling === 'isDuelsEnabled'} />
                             <Label htmlFor="duels-enabled" className="text-lg font-semibold">Student vs. Student Duels</Label>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -377,7 +377,7 @@ export default function TrainingGroundsPage() {
                                 />
                             </div>
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
                             <div className="space-y-1">
                                 <Label htmlFor="reward-xp" className="flex items-center gap-1"><Star className="h-4 w-4" /> Duel XP Reward</Label>
                                 <Input 
@@ -396,17 +396,10 @@ export default function TrainingGroundsPage() {
                                     onChange={(e) => setDuelSettings(prev => ({...prev, rewardGold: Number(e.target.value)}))}
                                 />
                             </div>
-                            <div className="space-y-1">
-                                <Label htmlFor="duel-cost" className="flex items-center gap-1"><Coins className="h-4 w-4 text-destructive" /> Duel Cost</Label>
-                                <Input 
-                                    id="duel-cost"
-                                    type="number"
-                                    value={duelSettings.duelCost || ''}
-                                    onChange={(e) => setDuelSettings(prev => ({...prev, duelCost: Number(e.target.value)}))}
-                                    placeholder="e.g., 5"
-                                />
-                            </div>
                         </div>
+                         <p className="text-sm text-muted-foreground pt-2">
+                            The winner receives the full amount. The loser receives 50% of the XP and Gold.
+                        </p>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
                             <div className="space-y-2">
                                 <div className="flex items-center space-x-2">
@@ -433,11 +426,11 @@ export default function TrainingGroundsPage() {
                     </div>
                      <div className="pt-4 space-y-4">
                         <div className="flex items-center space-x-2">
-                             <Switch id="daily-training-enabled" checked={isDailyTrainingEnabled} onCheckedChange={() => handleToggleFeature('isDailyTrainingEnabled')} disabled={isToggling === 'isDailyTrainingEnabled'} />
+                             <Switch id="daily-training-enabled" checked={isDailyTrainingEnabled} onCheckedChange={()={() => handleToggleFeature('isDailyTrainingEnabled')}} disabled={isToggling === 'isDailyTrainingEnabled'} />
                              <Label htmlFor="daily-training-enabled" className="text-lg font-semibold">Daily Training</Label>
                         </div>
                         <div className="flex items-center space-x-2">
-                            <Switch id="include-duels-in-training" checked={includeDuelsInDailyTraining} onCheckedChange={() => handleToggleFeature('includeDuelsInDailyTraining')} disabled={isToggling === 'includeDuelsInDailyTraining'} />
+                            <Switch id="include-duels-in-training" checked={includeDuelsInDailyTraining} onCheckedChange={()={() => handleToggleFeature('includeDuelsInDailyTraining')}} disabled={isToggling === 'includeDuelsInDailyTraining'} />
                             <Label htmlFor="include-duels-in-training">Include Duel Questions in Daily Training</Label>
                         </div>
                         <p className="text-sm text-muted-foreground">Note: Questions for Daily Training are also pulled from any quizzes in chapters that a student has completed.</p>
@@ -521,3 +514,5 @@ export default function TrainingGroundsPage() {
     </>
   );
 }
+
+    
