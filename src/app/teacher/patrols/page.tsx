@@ -9,10 +9,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
+import { auth, db, app } from '@/lib/firebase';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { v4 as uuidv4 } from 'uuid';
 import { collection, onSnapshot, query, where, orderBy, doc, getDoc } from 'firebase/firestore';
 import type { PatrolQuestion, PatrolSettings } from '@/lib/patrols';
 import { 
@@ -118,22 +120,24 @@ export default function ManagePatrolsPage() {
     const [settings, setSettings] = useState<PatrolSettings | null>(null);
     const [questions, setQuestions] = useState<PatrolQuestion[]>([]);
     
-    // Dialog states
     const [isQuestionEditorOpen, setIsQuestionEditorOpen] = useState(false);
     const [editingQuestion, setEditingQuestion] = useState<PatrolQuestion | null>(null);
     const [questionToDelete, setQuestionToDelete] = useState<PatrolQuestion | null>(null);
     const [difficultyToDelete, setDifficultyToDelete] = useState<'Meadows' | 'Badlands' | 'Mountains' | null>(null);
     const [isClearingAll, setIsClearingAll] = useState(false);
 
-    // Saving states
     const [isSaving, setIsSaving] = useState(false);
     
-    // AI Question Generation State
     const [aiSubject, setAiSubject] = useState('');
     const [aiGradeLevel, setAiGradeLevel] = useState('');
     const [aiNumQuestions, setAiNumQuestions] = useState<number | string>(3);
     const [aiDifficulty, setAiDifficulty] = useState<PatrolQuestion['difficulty']>('Meadows');
     const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
+    
+    const [meadowsMusicFile, setMeadowsMusicFile] = useState<File | null>(null);
+    const [badlandsMusicFile, setBadlandsMusicFile] = useState<File | null>(null);
+    const [mountainsMusicFile, setMountainsMusicFile] = useState<File | null>(null);
+    const [isUploadingMusic, setIsUploadingMusic] = useState<string | null>(null);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, user => {
@@ -167,6 +171,9 @@ export default function ManagePatrolsPage() {
         if (field === 'rewards' || field === 'loot') {
             const [parent, child] = value.key.split('.');
             deepClone[parent][child] = value.value;
+        } else if (field === 'music') {
+             if (!deepClone.music) deepClone.music = {};
+            deepClone.music[value.key] = value.value;
         } else {
             (deepClone as any)[field] = value;
         }
@@ -275,6 +282,31 @@ export default function ManagePatrolsPage() {
             setIsGeneratingQuestions(false);
         }
     }
+    
+    const handleMusicUpload = async (difficulty: 'meadows' | 'badlands' | 'mountains', file: File | null) => {
+        if (!file || !teacher) return;
+        setIsUploadingMusic(difficulty);
+        try {
+            const storage = getStorage(app);
+            const musicId = uuidv4();
+            const storageRef = ref(storage, `patrol-music/${teacher.uid}/${musicId}`);
+            
+            await uploadBytes(storageRef, file);
+            const downloadUrl = await getDownloadURL(storageRef);
+
+            handleSettingsChange('music', { key: difficulty, value: downloadUrl });
+
+            toast({ title: `${difficulty.charAt(0).toUpperCase() + difficulty.slice(1)} music updated!` });
+        } catch (error) {
+            console.error("Error uploading music:", error);
+            toast({ variant: 'destructive', title: 'Upload Failed' });
+        } finally {
+            setIsUploadingMusic(null);
+            if (difficulty === 'meadows') setMeadowsMusicFile(null);
+            if (difficulty === 'badlands') setBadlandsMusicFile(null);
+            if (difficulty === 'mountains') setMountainsMusicFile(null);
+        }
+    };
 
 
     const renderQuestionTable = (difficulty: PatrolQuestion['difficulty']) => {
@@ -413,6 +445,27 @@ export default function ManagePatrolsPage() {
                                     </CardContent>
                                 </Card>
 
+                                <Card>
+                                    <CardHeader><CardTitle className="flex items-center gap-2"><Music /> Patrol Music</CardTitle></CardHeader>
+                                    <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        {(['meadows', 'badlands', 'mountains'] as const).map((difficulty) => {
+                                            const fileState = difficulty === 'meadows' ? meadowsMusicFile : difficulty === 'badlands' ? badlandsMusicFile : mountainsMusicFile;
+                                            const setFileState = difficulty === 'meadows' ? setMeadowsMusicFile : difficulty === 'badlands' ? setBadlandsMusicFile : setMountainsMusicFile;
+
+                                            return (
+                                                <div key={difficulty} className="space-y-2 p-2 border rounded-md bg-secondary/50">
+                                                    <Label htmlFor={`music-${difficulty}`} className="capitalize font-semibold">{difficulty}</Label>
+                                                    <Input id={`music-${difficulty}`} type="file" accept="audio/*" onChange={(e) => setFileState(e.target.files?.[0] || null)} disabled={isUploadingMusic === difficulty} />
+                                                    <Button onClick={() => handleMusicUpload(difficulty, fileState)} disabled={!fileState || !!isUploadingMusic}>
+                                                        {isUploadingMusic === difficulty ? <Loader2 className="h-4 w-4 animate-spin"/> : <Upload className="h-4 w-4"/>} Upload
+                                                    </Button>
+                                                    {settings.music?.[difficulty] && <audio src={settings.music[difficulty]} controls className="w-full mt-2" />}
+                                                </div>
+                                            );
+                                        })}
+                                    </CardContent>
+                                </Card>
+                                
                                  <Card>
                                     <CardHeader><CardTitle>AI Grader Settings</CardTitle></CardHeader>
                                     <CardContent className="space-y-4">

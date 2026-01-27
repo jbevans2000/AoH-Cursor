@@ -15,6 +15,11 @@ export interface PatrolSettings {
         badlands: { xp: number };
         mountains: { xp: number };
     };
+    music: {
+        meadows?: string;
+        badlands?: string;
+        mountains?: string;
+    };
     aiGradingSensitivity?: 'Lenient' | 'Standard' | 'Strict';
     loot: {
         dropChance: number; // 0-100

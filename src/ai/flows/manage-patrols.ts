@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc, query, where, writeBatch, getDocs } from 'firebase/firestore';
@@ -27,6 +26,11 @@ export async function getPatrolSettings(teacherUid: string): Promise<PatrolSetti
                 badlands: { xp: settings.rewards?.badlands?.xp ?? 25 },
                 mountains: { xp: settings.rewards?.mountains?.xp ?? 50 },
             },
+            music: {
+                meadows: settings.music?.meadows || '',
+                badlands: settings.music?.badlands || '',
+                mountains: settings.music?.mountains || '',
+            },
             aiGradingSensitivity: settings.aiGradingSensitivity ?? 'Standard',
             loot: {
                 dropChance: settings.loot?.dropChance ?? 10,
@@ -42,6 +46,11 @@ export async function getPatrolSettings(teacherUid: string): Promise<PatrolSetti
         isPatrolsEnabled: true,
         dailyPatrolLimit: 5,
         rewards: { meadows: { xp: 10 }, badlands: { xp: 25 }, mountains: { xp: 50 } },
+        music: {
+            meadows: '',
+            badlands: '',
+            mountains: '',
+        },
         aiGradingSensitivity: 'Standard',
         loot: { dropChance: 10, goldBonusMin: 5, goldBonusMax: 20, xpBonusMin: 5, xpBonusMax: 20 },
     };
