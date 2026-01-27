@@ -77,6 +77,12 @@ export interface ArmorPiece {
 
 export type MonsterDifficulty = 'Meadows' | 'Badlands' | 'Mountains';
 
+interface MonsterPower {
+    isEnabled: boolean;
+    value: number; // Represents 'X' in Xd3
+    chance: number; // Percentage
+}
+
 export interface Monster {
     id: string;
     name: string;
@@ -87,4 +93,10 @@ export interface Monster {
     maxHp: number; // Total health of the monster
     vulnerability: number; // Percentage of damage taken on correct answer
     createdAt?: any;
+    powers?: {
+        healSelf?: MonsterPower;
+        damageHero?: MonsterPower;
+        increaseDamage?: MonsterPower;
+        decreaseVulnerability?: MonsterPower;
+    };
 }
