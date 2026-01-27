@@ -15,10 +15,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Diamond, Loader2, Upload, X, Save, PlusCircle, Edit, Trash2, Scissors, CheckCircle, Eye, EyeOff, Box } from 'lucide-react';
+import { ArrowLeft, Diamond, Loader2, Upload, X, Save, PlusCircle, Edit, Trash2, Scissors, CheckCircle, Eye, EyeOff, Box, Dna } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { addArmorPiece, updateArmorPiece, deleteArmorPiece } from '@/ai/flows/manage-forge';
-import type { ArmorPiece, ArmorSlot, ArmorClassRequirement, Hairstyle, BaseBody, HairstyleColor } from '@/lib/forge';
+import { addMonster, updateMonster, deleteMonster } from '@/ai/flows/manage-monsters';
+import type { ArmorPiece, ArmorSlot, ArmorClassRequirement, Hairstyle, BaseBody, HairstyleColor, Monster, MonsterDifficulty } from '@/lib/forge';
 import { v4 as uuidv4 } from 'uuid';
 import NextImage from 'next/image';
 import { cn } from '@/lib/utils';
@@ -761,6 +762,134 @@ const BaseBodyEditorDialog = ({ isOpen, onOpenChange, body, onSave }: {
     );
 };
 
+const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
+    isOpen: boolean;
+    onOpenChange: (isOpen: boolean) => void;
+    monster: Partial<Monster> | null;
+    onSave: () => void;
+}) => {
+    const { toast } = useToast();
+    const [formData, setFormData] = useState<Partial<Monster>>({});
+    const [isSaving, setIsSaving] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+
+    useEffect(() => {
+        if (isOpen) {
+            const defaultData: Partial<Monster> = {
+                name: '', imageUrl: '', difficulty: 'Meadows', baseDamage: 1, maxHp: 10, vulnerability: 10
+            };
+            setFormData(monster ? { ...defaultData, ...monster } : defaultData);
+        }
+    }, [isOpen, monster]);
+
+    const handleInputChange = (field: keyof Monster, value: any) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+    };
+
+    const handleFileUpload = async (file: File | null) => {
+        if (!file) return;
+        setIsUploading(true);
+        try {
+            const storage = getStorage(app);
+            const imageId = uuidv4();
+            const storageRef = ref(storage, `monsters/${imageId}`);
+            await uploadBytes(storageRef, file);
+            const downloadUrl = await getDownloadURL(storageRef);
+            handleInputChange('imageUrl', downloadUrl);
+            toast({ title: "Image Uploaded" });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Upload Failed' });
+        } finally {
+            setIsUploading(false);
+        }
+    };
+    
+    const handleSave = async () => {
+        if (!formData.name || !formData.imageUrl) {
+            toast({ variant: 'destructive', title: 'Missing Fields', description: 'Name and Image are required.' });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const dataToSave = { ...formData };
+            const result = dataToSave.id
+                ? await updateMonster(dataToSave as Monster)
+                : await addMonster(dataToSave as Omit<Monster, 'id' | 'createdAt'>);
+            
+            if (result.success) {
+                toast({ title: `Monster ${dataToSave.id ? 'Updated' : 'Created'}` });
+                onSave();
+                onOpenChange(false);
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Save Failed', description: error.message });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>{monster ? 'Edit' : 'Create'} Monster</DialogTitle>
+                </DialogHeader>
+                <ScrollArea className="max-h-[70vh] pr-4">
+                    <div className="grid gap-4 py-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="monster-name">Name</Label>
+                            <Input id="monster-name" value={formData.name || ''} onChange={e => handleInputChange('name', e.target.value)} />
+                        </div>
+
+                        <div className="p-4 border rounded-md space-y-2">
+                            <Label>Monster Image</Label>
+                            <Input type="file" onChange={e => handleFileUpload(e.target.files?.[0] || null)} disabled={isUploading} />
+                            {isUploading && <Loader2 className="animate-spin" />}
+                            {formData.imageUrl && <NextImage src={formData.imageUrl} alt="Monster" width={100} height={100} className="rounded-md border object-contain" />}
+                        </div>
+                        
+                        <div className="space-y-2">
+                            <Label htmlFor="monster-difficulty">Difficulty</Label>
+                            <Select value={formData.difficulty} onValueChange={(v) => handleInputChange('difficulty', v as MonsterDifficulty)}>
+                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Meadows">Meadows (Easy)</SelectItem>
+                                    <SelectItem value="Badlands">Badlands (Medium)</SelectItem>
+                                    <SelectItem value="Mountains">Mountains (Hard)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="monster-maxHp">Max HP</Label>
+                                <Input id="monster-maxHp" type="number" value={formData.maxHp || ''} onChange={e => handleInputChange('maxHp', Number(e.target.value))} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="monster-baseDamage">Base Damage</Label>
+                                <Input id="monster-baseDamage" type="number" value={formData.baseDamage || ''} onChange={e => handleInputChange('baseDamage', Number(e.target.value))} />
+                            </div>
+                             <div className="space-y-2">
+                                <Label htmlFor="monster-vulnerability">Vulnerability (%)</Label>
+                                <Input id="monster-vulnerability" type="number" value={formData.vulnerability || ''} onChange={e => handleInputChange('vulnerability', Number(e.target.value))} />
+                            </div>
+                        </div>
+                    </div>
+                </ScrollArea>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={handleSave} disabled={isSaving}>
+                        {isSaving ? <Loader2 className="mr-2 animate-spin" /> : <Save className="mr-2" />}
+                        Save Monster
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 // --- MAIN PAGE COMPONENT ---
 
@@ -770,6 +899,7 @@ export default function GlobalForgePage() {
     const [user, setUser] = useState<User | null>(null);
     const [allArmorPieces, setAllArmorPieces] = useState<ArmorPiece[]>([]);
     const [baseBodies, setBaseBodies] = useState<BaseBody[]>([]);
+    const [monsters, setMonsters] = useState<Monster[]>([]);
     const [armorSets, setArmorSets] = useState<{id: string, name: string}[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -789,6 +919,12 @@ export default function GlobalForgePage() {
     const [editingBody, setEditingBody] = useState<Partial<BaseBody> | null>(null);
     const [bodyToDelete, setBodyToDelete] = useState<BaseBody | null>(null);
     const [isDeletingBody, setIsDeletingBody] = useState(false);
+    
+    // Monster Dialog state
+    const [isMonsterEditorOpen, setIsMonsterEditorOpen] = useState(false);
+    const [editingMonster, setEditingMonster] = useState<Partial<Monster> | null>(null);
+    const [monsterToDelete, setMonsterToDelete] = useState<Monster | null>(null);
+    const [isDeletingMonster, setIsDeletingMonster] = useState(false);
     
     // Hairstyle Thumbnail Dialog state
     const [isHairstyleEditorOpen, setIsHairstyleEditorOpen] = useState(false);
@@ -850,6 +986,7 @@ export default function GlobalForgePage() {
         const unsubArmor = createSnapshotListener('armorPieces', setAllArmorPieces);
         const unsubBaseBodies = createSnapshotListener('baseBodies', setBaseBodies, 'order');
         const unsubSets = createSnapshotListener('armorSets', setArmorSets, 'name');
+        const unsubMonsters = createSnapshotListener('monsters', setMonsters, 'name');
 
         setIsLoading(false);
 
@@ -857,6 +994,7 @@ export default function GlobalForgePage() {
             unsubArmor();
             unsubBaseBodies();
             unsubSets();
+            unsubMonsters();
         };
     }, [user]);
     
@@ -914,6 +1052,25 @@ export default function GlobalForgePage() {
             setIsDeletingBody(false);
         }
     };
+    
+    // --- Monster Functions ---
+    const handleNewMonster = () => { setEditingMonster(null); setIsMonsterEditorOpen(true); };
+    const handleEditMonster = (monster: Monster) => { setEditingMonster(monster); setIsMonsterEditorOpen(true); };
+    const handleDeleteMonster = async () => {
+        if (!monsterToDelete) return;
+        setIsDeletingMonster(true);
+        try {
+            const result = await deleteMonster(monsterToDelete.id);
+            if (result.success) {
+                toast({ title: 'Monster Deleted' });
+                setMonsterToDelete(null);
+            } else { throw new Error(result.error); }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Delete Failed', description: error.message });
+        } finally {
+            setIsDeletingMonster(false);
+        }
+    };
 
 
     return (
@@ -932,6 +1089,12 @@ export default function GlobalForgePage() {
                 hairstyle={editingHairstyle}
                 onSave={() => {}}
                 existingSetNames={existingSetNames}
+            />}
+             {user && <MonsterEditorDialog
+                isOpen={isMonsterEditorOpen}
+                onOpenChange={setIsMonsterEditorOpen}
+                monster={editingMonster}
+                onSave={() => { /* Real-time listener will update UI */ }}
             />}
             {user && <SetCreatorDialog
                 isOpen={isSetCreatorOpen}
@@ -969,6 +1132,18 @@ export default function GlobalForgePage() {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDeleteBody} disabled={isDeletingBody} className="bg-destructive hover:bg-destructive/90">
                             {isDeletingBody && <Loader2 className="animate-spin mr-2" />} Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+             <AlertDialog open={!!monsterToDelete} onOpenChange={() => setMonsterToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader><AlertDialogTitle>Delete {monsterToDelete?.name}?</AlertDialogTitle></AlertDialogHeader>
+                    <AlertDialogDescription>This will permanently remove this monster from the database. This action cannot be undone.</AlertDialogDescription>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDeleteMonster} disabled={isDeletingMonster} className="bg-destructive hover:bg-destructive/90">
+                            {isDeletingMonster && <Loader2 className="animate-spin mr-2" />} Delete
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -1048,6 +1223,39 @@ export default function GlobalForgePage() {
                                                 ))}
                                             </div>
                                         )}
+                                        </ScrollArea>
+                                    </CardContent>
+                                </Card>
+                                 <Card>
+                                    <CardHeader className="flex-row justify-between items-start">
+                                        <div>
+                                            <CardTitle className="flex items-center gap-2"><Dna className="text-red-500"/> Monster Management</CardTitle>
+                                            <CardDescription>Create and manage monsters for Patrols.</CardDescription>
+                                        </div>
+                                        <Button size="sm" onClick={handleNewMonster}><PlusCircle className="mr-2 h-4 w-4" /> New Monster</Button>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <ScrollArea className="h-[30vh]">
+                                            {isLoading ? (
+                                                <Skeleton className="h-full" />
+                                            ) : monsters.length === 0 ? (
+                                                <p className="text-center text-muted-foreground py-10">No monsters created yet.</p>
+                                            ) : (
+                                                <div className="space-y-2">
+                                                    {monsters.map(monster => (
+                                                        <Card key={monster.id} className="p-2 flex items-center justify-between">
+                                                            <div className="flex items-center gap-2">
+                                                                <NextImage src={monster.imageUrl || ''} alt={monster.name} width={40} height={40} className="bg-secondary rounded-md object-contain"/>
+                                                                <span className="font-semibold">{monster.name}</span>
+                                                            </div>
+                                                            <div className="flex gap-1">
+                                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditMonster(monster)}><Edit className="h-4 w-4"/></Button>
+                                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setMonsterToDelete(monster)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+                                                            </div>
+                                                        </Card>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </ScrollArea>
                                     </CardContent>
                                 </Card>

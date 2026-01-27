@@ -74,3 +74,16 @@ export interface ArmorPiece {
     maleColorImages?: HairstyleColor[];
     femaleColorImages?: HairstyleColor[];
 }
+
+export type MonsterDifficulty = 'Meadows' | 'Badlands' | 'Mountains';
+
+export interface Monster {
+    id: string;
+    name: string;
+    imageUrl: string;
+    difficulty: MonsterDifficulty;
+    baseDamage: number; // Damage dealt by monster on incorrect answer
+    maxHp: number; // Total health of the monster
+    vulnerability: number; // Percentage of damage taken on correct answer
+    createdAt?: any;
+}
