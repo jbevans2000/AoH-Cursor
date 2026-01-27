@@ -16,6 +16,7 @@ import { auth, db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, orderBy, doc, getDoc } from 'firebase/firestore';
 import type { PatrolQuestion, PatrolSettings } from '@/lib/patrols';
 import { getPatrolSettings, updatePatrolSettings, addPatrolQuestion, updatePatrolQuestion, deletePatrolQuestion } from '@/ai/flows/manage-patrols';
+import { generatePatrolQuestions } from '@/ai/flows/patrol-question-generator';
 import {
   Dialog,
   DialogContent,
@@ -115,6 +116,13 @@ export default function ManagePatrolsPage() {
 
     // Saving states
     const [isSaving, setIsSaving] = useState(false);
+    
+    // AI Question Generation State
+    const [aiSubject, setAiSubject] = useState('');
+    const [aiGradeLevel, setAiGradeLevel] = useState('');
+    const [aiNumQuestions, setAiNumQuestions] = useState<number | string>(3);
+    const [aiDifficulty, setAiDifficulty] = useState<PatrolQuestion['difficulty']>('Meadows');
+    const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, user => {
@@ -197,6 +205,29 @@ export default function ManagePatrolsPage() {
             setQuestionToDelete(null);
         }
     };
+    
+    const handleGenerateQuestions = async () => {
+        if (!aiSubject || !aiGradeLevel || !aiNumQuestions || !settings) {
+            toast({ variant: 'destructive', title: 'Missing Info', description: 'Please provide a subject, grade, and number of questions.' });
+            return;
+        }
+        setIsGeneratingQuestions(true);
+        try {
+            const results = await generatePatrolQuestions({
+                subject: aiSubject,
+                gradeLevel: aiGradeLevel,
+                numQuestions: Number(aiNumQuestions),
+                sensitivity: settings.aiGradingSensitivity || 'Standard',
+            });
+            const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: aiDifficulty }));
+            await Promise.all(questionPromises);
+            toast({ title: 'Questions Generated!', description: `${results.length} questions have been added to the ${aiDifficulty} bank.` });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Generation Failed', description: error.message });
+        } finally {
+            setIsGeneratingQuestions(false);
+        }
+    }
 
 
     const renderQuestionTable = (difficulty: PatrolQuestion['difficulty']) => {
@@ -361,7 +392,42 @@ export default function ManagePatrolsPage() {
                                 <CardDescription>Manage the questions students will encounter on patrol.</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                <Tabs defaultValue="Meadows">
+                                <Card className="p-6 bg-background/30">
+                                    <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Sparkles className="text-primary" /> Generate Questions with the Oracle</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="ai-subject">Subject / Topic</Label>
+                                            <Input id="ai-subject" placeholder="e.g. Photosynthesis" value={aiSubject} onChange={(e) => setAiSubject(e.target.value)} disabled={isGeneratingQuestions} />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="ai-grade">Grade Level</Label>
+                                            <Select onValueChange={setAiGradeLevel} value={aiGradeLevel} disabled={isGeneratingQuestions}>
+                                                <SelectTrigger id="ai-grade"><SelectValue placeholder="Choose a grade..." /></SelectTrigger>
+                                                <SelectContent>{gradeLevels.map(g => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
+                                            </Select>
+                                        </div>
+                                         <div className="space-y-2">
+                                            <Label htmlFor="ai-difficulty">Difficulty to Assign</Label>
+                                            <Select onValueChange={(v) => setAiDifficulty(v as any)} value={aiDifficulty} disabled={isGeneratingQuestions}>
+                                                <SelectTrigger id="ai-difficulty"><SelectValue /></SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Meadows">Meadows</SelectItem>
+                                                    <SelectItem value="Badlands">Badlands</SelectItem>
+                                                    <SelectItem value="Mountains">Mountains</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                         <div className="space-y-2">
+                                            <Label htmlFor="ai-num-questions">Number of Questions (1-5)</Label>
+                                            <Input id="ai-num-questions" type="number" min="1" max="5" value={aiNumQuestions} onChange={(e) => setAiNumQuestions(e.target.value)} disabled={isGeneratingQuestions}/>
+                                        </div>
+                                    </div>
+                                    <Button onClick={handleGenerateQuestions} disabled={isGeneratingQuestions || !aiSubject || !aiGradeLevel} className="mt-4">
+                                        {isGeneratingQuestions ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
+                                        Consult the Oracle
+                                    </Button>
+                                </Card>
+                                <Tabs defaultValue="Meadows" className="mt-6">
                                     <TabsList className="grid w-full grid-cols-3">
                                         <TabsTrigger value="Meadows">The Meadows</TabsTrigger>
                                         <TabsTrigger value="Badlands">The Badlands</TabsTrigger>
