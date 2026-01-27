@@ -38,6 +38,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Switch } from '@/components/ui/switch';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 async function createNewSet(setName: string) {
@@ -843,7 +844,7 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
                             <Input id="monster-name" value={formData.name || ''} onChange={e => handleInputChange('name', e.target.value)} />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="monster-description">Description</Label>
+                            <Label htmlFor="monster-description">Description (Fantasy Flair)</Label>
                             <Textarea id="monster-description" value={formData.description || ''} onChange={e => handleInputChange('description', e.target.value)} />
                         </div>
 
@@ -894,6 +895,18 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     );
 };
 
+const MonsterCard = ({ monster, onEdit, onDelete }: { monster: Monster, onEdit: (m: Monster) => void, onDelete: (m: Monster) => void }) => (
+    <Card key={monster.id} className="p-2 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+            <NextImage src={monster.imageUrl || ''} alt={monster.name} width={40} height={40} className="bg-secondary rounded-md object-contain"/>
+            <span className="font-semibold">{monster.name}</span>
+        </div>
+        <div className="flex gap-1">
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(monster)}><Edit className="h-4 w-4"/></Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onDelete(monster)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+        </div>
+    </Card>
+);
 
 // --- MAIN PAGE COMPONENT ---
 
@@ -941,6 +954,9 @@ export default function GlobalForgePage() {
     const petPieces = useMemo(() => allArmorPieces.filter(p => p.slot === 'Pet').sort((a,b) => (a.levelRequirement || 0) - (b.levelRequirement || 0)), [allArmorPieces]);
     const hairstyles = useMemo(() => allArmorPieces.filter(p => p.slot === 'Hairstyle').sort((a,b) => a.name.localeCompare(b.name)), [allArmorPieces]);
 
+    const meadowsMonsters = useMemo(() => monsters.filter(m => m.difficulty === 'Meadows').sort((a,b) => a.name.localeCompare(b.name)), [monsters]);
+    const badlandsMonsters = useMemo(() => monsters.filter(m => m.difficulty === 'Badlands').sort((a,b) => a.name.localeCompare(b.name)), [monsters]);
+    const mountainsMonsters = useMemo(() => monsters.filter(m => m.difficulty === 'Mountains').sort((a,b) => a.name.localeCompare(b.name)), [monsters]);
 
     const existingSetNames = useMemo(() => {
         return armorSets.map(s => s.name).sort((a, b) => a.localeCompare(b));
@@ -1239,28 +1255,56 @@ export default function GlobalForgePage() {
                                         <Button size="sm" onClick={handleNewMonster}><PlusCircle className="mr-2 h-4 w-4" /> New Monster</Button>
                                     </CardHeader>
                                     <CardContent>
-                                        <ScrollArea className="h-[30vh]">
-                                            {isLoading ? (
-                                                <Skeleton className="h-full" />
-                                            ) : monsters.length === 0 ? (
-                                                <p className="text-center text-muted-foreground py-10">No monsters created yet.</p>
-                                            ) : (
-                                                <div className="space-y-2">
-                                                    {monsters.map(monster => (
-                                                        <Card key={monster.id} className="p-2 flex items-center justify-between">
-                                                            <div className="flex items-center gap-2">
-                                                                <NextImage src={monster.imageUrl || ''} alt={monster.name} width={40} height={40} className="bg-secondary rounded-md object-contain"/>
-                                                                <span className="font-semibold">{monster.name}</span>
+                                        {isLoading ? (
+                                            <Skeleton className="h-[30vh]" />
+                                        ) : (
+                                            <Tabs defaultValue="meadows">
+                                                <TabsList className="grid w-full grid-cols-3">
+                                                    <TabsTrigger value="meadows">Meadows ({meadowsMonsters.length})</TabsTrigger>
+                                                    <TabsTrigger value="badlands">Badlands ({badlandsMonsters.length})</TabsTrigger>
+                                                    <TabsTrigger value="mountains">Mountains ({mountainsMonsters.length})</TabsTrigger>
+                                                </TabsList>
+                                                <TabsContent value="meadows" className="mt-4">
+                                                    <ScrollArea className="h-[30vh]">
+                                                        {meadowsMonsters.length === 0 ? (
+                                                            <p className="text-center text-muted-foreground py-10">No Meadows monsters created.</p>
+                                                        ) : (
+                                                            <div className="space-y-2">
+                                                                {meadowsMonsters.map(monster => (
+                                                                    <MonsterCard key={monster.id} monster={monster} onEdit={handleEditMonster} onDelete={setMonsterToDelete} />
+                                                                ))}
                                                             </div>
-                                                            <div className="flex gap-1">
-                                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditMonster(monster)}><Edit className="h-4 w-4"/></Button>
-                                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setMonsterToDelete(monster)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+                                                        )}
+                                                    </ScrollArea>
+                                                </TabsContent>
+                                                <TabsContent value="badlands" className="mt-4">
+                                                    <ScrollArea className="h-[30vh]">
+                                                        {badlandsMonsters.length === 0 ? (
+                                                            <p className="text-center text-muted-foreground py-10">No Badlands monsters created.</p>
+                                                        ) : (
+                                                            <div className="space-y-2">
+                                                                {badlandsMonsters.map(monster => (
+                                                                    <MonsterCard key={monster.id} monster={monster} onEdit={handleEditMonster} onDelete={setMonsterToDelete} />
+                                                                ))}
                                                             </div>
-                                                        </Card>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </ScrollArea>
+                                                        )}
+                                                    </ScrollArea>
+                                                </TabsContent>
+                                                <TabsContent value="mountains" className="mt-4">
+                                                    <ScrollArea className="h-[30vh]">
+                                                        {mountainsMonsters.length === 0 ? (
+                                                            <p className="text-center text-muted-foreground py-10">No Mountains monsters created.</p>
+                                                        ) : (
+                                                            <div className="space-y-2">
+                                                                {mountainsMonsters.map(monster => (
+                                                                    <MonsterCard key={monster.id} monster={monster} onEdit={handleEditMonster} onDelete={setMonsterToDelete} />
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </ScrollArea>
+                                                </TabsContent>
+                                            </Tabs>
+                                        )}
                                     </CardContent>
                                 </Card>
                             </div>
