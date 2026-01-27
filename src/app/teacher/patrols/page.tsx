@@ -42,6 +42,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -302,9 +303,9 @@ export default function ManagePatrolsPage() {
                      <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Question</TableHead>
-                                <TableHead>Ideal Answer</TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
+                                <TableHead className="w-[40%]">Question</TableHead>
+                                <TableHead className="w-[40%]">Ideal Answer</TableHead>
+                                <TableHead className="text-right w-[20%]">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
