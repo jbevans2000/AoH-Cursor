@@ -790,7 +790,7 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
             const monsterData = monster ? { ...defaultData, ...monster, powers: { ...defaultPowers, ...monster.powers } } : defaultData;
             setFormData(monsterData);
         }
-    }, [isOpen, monster]);
+    }, [isOpen, monster, defaultPowers]);
 
     const handleInputChange = (field: keyof Monster, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
