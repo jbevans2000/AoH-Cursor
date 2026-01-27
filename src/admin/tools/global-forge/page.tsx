@@ -763,6 +763,13 @@ const BaseBodyEditorDialog = ({ isOpen, onOpenChange, body, onSave }: {
     );
 };
 
+const defaultPowers = {
+    healSelf: { isEnabled: false, value: 1, chance: 10 },
+    damageHero: { isEnabled: false, value: 1, chance: 10 },
+    increaseDamage: { isEnabled: false, value: 1, chance: 10 },
+    decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
+};
+
 const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
@@ -774,13 +781,6 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     
-    const defaultPowers = {
-        healSelf: { isEnabled: false, value: 1, chance: 10 },
-        damageHero: { isEnabled: false, value: 1, chance: 10 },
-        increaseDamage: { isEnabled: false, value: 1, chance: 10 },
-        decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
-    };
-
     useEffect(() => {
         if (isOpen) {
             const defaultData: Partial<Monster> = {
@@ -877,6 +877,33 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
                             {formData.imageUrl && <NextImage src={formData.imageUrl} alt="Monster" width={100} height={100} className="rounded-md border object-contain" />}
                         </div>
                         
+                        <div className="space-y-2">
+                            <Label htmlFor="monster-difficulty">Difficulty</Label>
+                            <Select value={formData.difficulty} onValueChange={(v) => handleInputChange('difficulty', v as MonsterDifficulty)}>
+                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Meadows">Meadows (Easy)</SelectItem>
+                                    <SelectItem value="Badlands">Badlands (Medium)</SelectItem>
+                                    <SelectItem value="Mountains">Mountains (Hard)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="monster-maxHp">Max HP</Label>
+                                <Input id="monster-maxHp" type="number" value={formData.maxHp || ''} onChange={e => handleInputChange('maxHp', Number(e.target.value))} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="monster-baseDamage">Base Damage</Label>
+                                <Input id="monster-baseDamage" type="number" value={formData.baseDamage || ''} onChange={e => handleInputChange('baseDamage', Number(e.target.value))} />
+                            </div>
+                             <div className="space-y-2">
+                                <Label htmlFor="monster-vulnerability">Vulnerability (%)</Label>
+                                <Input id="monster-vulnerability" type="number" value={formData.vulnerability || ''} onChange={e => handleInputChange('vulnerability', Number(e.target.value))} />
+                            </div>
+                        </div>
+
                         <Card>
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2"><Wand2 /> Monster Powers</CardTitle>
@@ -908,33 +935,6 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
                                 })}
                             </CardContent>
                         </Card>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="monster-difficulty">Difficulty</Label>
-                            <Select value={formData.difficulty} onValueChange={(v) => handleInputChange('difficulty', v as MonsterDifficulty)}>
-                                <SelectTrigger><SelectValue/></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Meadows">Meadows (Easy)</SelectItem>
-                                    <SelectItem value="Badlands">Badlands (Medium)</SelectItem>
-                                    <SelectItem value="Mountains">Mountains (Hard)</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        
-                        <div className="grid grid-cols-3 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="monster-maxHp">Max HP</Label>
-                                <Input id="monster-maxHp" type="number" value={formData.maxHp || ''} onChange={e => handleInputChange('maxHp', Number(e.target.value))} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="monster-baseDamage">Base Damage</Label>
-                                <Input id="monster-baseDamage" type="number" value={formData.baseDamage || ''} onChange={e => handleInputChange('baseDamage', Number(e.target.value))} />
-                            </div>
-                             <div className="space-y-2">
-                                <Label htmlFor="monster-vulnerability">Vulnerability (%)</Label>
-                                <Input id="monster-vulnerability" type="number" value={formData.vulnerability || ''} onChange={e => handleInputChange('vulnerability', Number(e.target.value))} />
-                            </div>
-                        </div>
 
                     </div>
                 </ScrollArea>
