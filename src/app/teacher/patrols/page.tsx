@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -14,7 +15,15 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, orderBy, doc, getDoc } from 'firebase/firestore';
 import type { PatrolQuestion, PatrolSettings } from '@/lib/patrols';
-import { getPatrolSettings, updatePatrolSettings, addPatrolQuestion, updatePatrolQuestion, deletePatrolQuestion } from '@/ai/flows/manage-patrols';
+import { 
+    getPatrolSettings, 
+    updatePatrolSettings, 
+    addPatrolQuestion, 
+    updatePatrolQuestion, 
+    deletePatrolQuestion,
+    deleteAllPatrolQuestions,
+    deletePatrolQuestionsByDifficulty
+} from '@/ai/flows/manage-patrols';
 import { generatePatrolQuestions } from '@/ai/flows/patrol-question-generator';
 import {
   Dialog,
@@ -112,6 +121,8 @@ export default function ManagePatrolsPage() {
     const [isQuestionEditorOpen, setIsQuestionEditorOpen] = useState(false);
     const [editingQuestion, setEditingQuestion] = useState<PatrolQuestion | null>(null);
     const [questionToDelete, setQuestionToDelete] = useState<PatrolQuestion | null>(null);
+    const [difficultyToDelete, setDifficultyToDelete] = useState<'Meadows' | 'Badlands' | 'Mountains' | null>(null);
+    const [isClearingAll, setIsClearingAll] = useState(false);
 
     // Saving states
     const [isSaving, setIsSaving] = useState(false);
@@ -204,6 +215,41 @@ export default function ManagePatrolsPage() {
             setQuestionToDelete(null);
         }
     };
+
+    const handleClearAll = async () => {
+        if (!teacher) return;
+        setIsClearingAll(true);
+        try {
+            const result = await deleteAllPatrolQuestions(teacher.uid);
+            if (result.success) {
+                toast({ title: result.message });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsClearingAll(false);
+        }
+    };
+    
+    const handleClearDifficulty = async () => {
+        if (!teacher || !difficultyToDelete) return;
+        setIsSaving(true);
+        try {
+            const result = await deletePatrolQuestionsByDifficulty(teacher.uid, difficultyToDelete);
+             if (result.success) {
+                toast({ title: result.message });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsSaving(false);
+            setDifficultyToDelete(null);
+        }
+    };
     
     const handleGenerateQuestions = async () => {
         if (!aiSubject || !aiGradeLevel || !aiNumQuestions || !settings) {
@@ -234,6 +280,24 @@ export default function ManagePatrolsPage() {
         const filtered = questions.filter(q => q.difficulty === difficulty);
         return (
              <Card>
+                <CardHeader className="flex flex-row items-center justify-between py-2 px-4 border-b">
+                    <h4 className="font-bold">{difficulty} Questions ({filtered.length})</h4>
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="outline" size="sm" disabled={filtered.length === 0}><Trash2 className="mr-2 h-4 w-4"/> Delete All</Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Delete all {difficulty} questions?</AlertDialogTitle>
+                                <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => setDifficultyToDelete(difficulty)}>Confirm</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </CardHeader>
                 <CardContent className="p-2">
                      <Table>
                         <TableHeader>
@@ -251,8 +315,8 @@ export default function ManagePatrolsPage() {
                             )}
                             {filtered.map(q => (
                                 <TableRow key={q.id}>
-                                    <TableCell className="max-w-xs truncate">{q.text}</TableCell>
-                                    <TableCell className="max-w-xs truncate">{q.idealAnswer}</TableCell>
+                                    <TableCell className="whitespace-pre-wrap">{q.text}</TableCell>
+                                    <TableCell className="whitespace-pre-wrap">{q.idealAnswer}</TableCell>
                                     <TableCell className="text-right">
                                         <Button variant="ghost" size="icon" onClick={() => { setEditingQuestion(q); setIsQuestionEditorOpen(true); }}><Edit className="h-4 w-4" /></Button>
                                         <Button variant="ghost" size="icon" onClick={() => setQuestionToDelete(q)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
@@ -288,6 +352,22 @@ export default function ManagePatrolsPage() {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDeleteQuestion} disabled={isSaving} className="bg-destructive hover:bg-destructive/90">
                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null} Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={!!difficultyToDelete} onOpenChange={() => setDifficultyToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete all questions from the {difficultyToDelete} section. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleClearDifficulty} disabled={isSaving} className="bg-destructive hover:bg-destructive/90">
+                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'Yes, Delete All'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -387,7 +467,26 @@ export default function ManagePatrolsPage() {
                             <CardHeader>
                                 <div className="flex justify-between items-center">
                                     <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank</CardTitle>
-                                    <Button onClick={() => { setEditingQuestion(null); setIsQuestionEditorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Question</Button>
+                                    <div className="flex gap-2">
+                                        <Button onClick={() => { setEditingQuestion(null); setIsQuestionEditorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Question</Button>
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="destructive" disabled={questions.length === 0}><Trash2 className="mr-2 h-4 w-4"/> Delete All</Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>This will delete ALL patrol questions from ALL difficulty levels. This action cannot be undone.</AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={handleClearAll} disabled={isClearingAll}>
+                                                        {isClearingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'Yes, Delete All'}
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
                                 </div>
                                 <CardDescription>Manage the questions students will encounter on patrol.</CardDescription>
                             </CardHeader>

@@ -1,7 +1,8 @@
 
+
 'use server';
 
-import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc } from 'firebase/firestore';
+import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc, query, where, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PatrolSettings, PatrolQuestion } from '@/lib/patrols';
 
@@ -63,8 +64,6 @@ export async function updatePatrolSettings(teacherUid: string, settings: Partial
     }
 }
 
-
-// Placeholder functions for question management
 export async function addPatrolQuestion(teacherUid: string, question: Omit<PatrolQuestion, 'id'>): Promise<ActionResponse> {
     if (!teacherUid) return { success: false, error: 'User not authenticated.' };
     try {
@@ -91,6 +90,42 @@ export async function deletePatrolQuestion(teacherUid: string, questionId: strin
     try {
         await deleteDoc(doc(db, 'teachers', teacherUid, 'patrolQuestions', questionId));
         return { success: true, message: "Question deleted." };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function deleteAllPatrolQuestions(teacherUid: string): Promise<ActionResponse> {
+    if (!teacherUid) return { success: false, error: 'User not authenticated.' };
+    try {
+        const questionsRef = collection(db, 'teachers', teacherUid, 'patrolQuestions');
+        const snapshot = await getDocs(questionsRef);
+        if (snapshot.empty) return { success: true, message: 'Question bank is already empty.' };
+        
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+
+        return { success: true, message: 'All patrol questions have been deleted.' };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function deletePatrolQuestionsByDifficulty(teacherUid: string, difficulty: 'Meadows' | 'Badlands' | 'Mountains'): Promise<ActionResponse> {
+    if (!teacherUid) return { success: false, error: 'User not authenticated.' };
+    try {
+        const questionsRef = collection(db, 'teachers', teacherUid, 'patrolQuestions');
+        const q = query(questionsRef, where('difficulty', '==', difficulty));
+        const snapshot = await getDocs(q);
+        
+        if (snapshot.empty) return { success: true, message: `No questions to delete for ${difficulty}.` };
+
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+
+        return { success: true, message: `All ${difficulty} questions have been deleted.` };
     } catch (error: any) {
         return { success: false, error: error.message };
     }
