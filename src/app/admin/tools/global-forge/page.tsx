@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Diamond, Loader2, Upload, X, Save, PlusCircle, Edit, Trash2, Scissors, CheckCircle, Eye, EyeOff, Box, Dna } from 'lucide-react';
+import { ArrowLeft, Diamond, Loader2, Upload, X, Save, PlusCircle, Edit, Trash2, Scissors, CheckCircle, Eye, EyeOff, Box, Dna, Wand2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { addArmorPiece, updateArmorPiece, deleteArmorPiece } from '@/ai/flows/manage-forge';
 import { addMonster, updateMonster, deleteMonster } from '@/ai/flows/manage-monsters';
@@ -773,18 +773,50 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     const [formData, setFormData] = useState<Partial<Monster>>({});
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
-
+    
     useEffect(() => {
+        const defaultPowers = {
+            healSelf: { isEnabled: false, value: 1, chance: 10 },
+            damageHero: { isEnabled: false, value: 1, chance: 10 },
+            increaseDamage: { isEnabled: false, value: 1, chance: 10 },
+            decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
+        };
         if (isOpen) {
             const defaultData: Partial<Monster> = {
-                name: '', description: '', imageUrl: '', difficulty: 'Meadows', baseDamage: 1, maxHp: 10, vulnerability: 10
+                name: '', 
+                description: '', 
+                imageUrl: '', 
+                difficulty: 'Meadows', 
+                baseDamage: 1, 
+                maxHp: 10, 
+                vulnerability: 10,
+                powers: {
+                    healSelf: { ...(defaultPowers.healSelf), ...(monster?.powers?.healSelf || {}) },
+                    damageHero: { ...(defaultPowers.damageHero), ...(monster?.powers?.damageHero || {}) },
+                    increaseDamage: { ...(defaultPowers.increaseDamage), ...(monster?.powers?.increaseDamage || {}) },
+                    decreaseVulnerability: { ...(defaultPowers.decreaseVulnerability), ...(monster?.powers?.decreaseVulnerability || {}) },
+                },
             };
-            setFormData(monster ? { ...defaultData, ...monster } : defaultData);
+            const monsterData = monster ? { ...defaultData, ...monster } : defaultData;
+            setFormData(monsterData);
         }
     }, [isOpen, monster]);
 
     const handleInputChange = (field: keyof Monster, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
+    };
+    
+    const handlePowerChange = (power: keyof NonNullable<Monster['powers']>, field: 'isEnabled' | 'value' | 'chance', value: any) => {
+        setFormData(prev => ({
+            ...prev,
+            powers: {
+                ...prev.powers,
+                [power]: {
+                    ...prev.powers?.[power],
+                    [field]: value
+                }
+            }
+        }));
     };
 
     const handleFileUpload = async (file: File | null) => {
@@ -830,6 +862,13 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
             setIsSaving(false);
         }
     };
+    
+    const defaultPowers = {
+        healSelf: { isEnabled: false, value: 1, chance: 10 },
+        damageHero: { isEnabled: false, value: 1, chance: 10 },
+        increaseDamage: { isEnabled: false, value: 1, chance: 10 },
+        decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
+    };
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -838,7 +877,7 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
                     <DialogTitle>{monster ? 'Edit' : 'Create'} Monster</DialogTitle>
                 </DialogHeader>
                 <ScrollArea className="max-h-[70vh] pr-4">
-                    <div className="grid gap-4 py-4">
+                    <div className="space-y-4 py-4">
                         <div className="space-y-2">
                             <Label htmlFor="monster-name">Name</Label>
                             <Input id="monster-name" value={formData.name || ''} onChange={e => handleInputChange('name', e.target.value)} />
@@ -881,6 +920,39 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
                                 <Input id="monster-vulnerability" type="number" value={formData.vulnerability || ''} onChange={e => handleInputChange('vulnerability', Number(e.target.value))} />
                             </div>
                         </div>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2"><Wand2 /> Monster Powers</CardTitle>
+                                <CardDescription>Configure special abilities that can trigger during patrols.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                {Object.keys(defaultPowers).map(key => {
+                                    const powerKey = key as keyof typeof defaultPowers;
+                                    const powerData = formData.powers?.[powerKey];
+                                    const powerName = powerKey.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                                    return (
+                                        <div key={powerKey} className="p-3 border rounded-md space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <Label htmlFor={`power-enabled-${powerKey}`} className="font-semibold">{powerName}</Label>
+                                                <Switch id={`power-enabled-${powerKey}`} checked={powerData?.isEnabled ?? false} onCheckedChange={(checked) => handlePowerChange(powerKey, 'isEnabled', checked)} />
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-1">
+                                                    <Label htmlFor={`power-value-${powerKey}`}>Value (Xd3)</Label>
+                                                    <Input id={`power-value-${powerKey}`} type="number" value={powerData?.value ?? 1} onChange={(e) => handlePowerChange(powerKey, 'value', Number(e.target.value))} />
+                                                </div>
+                                                 <div className="space-y-1">
+                                                    <Label htmlFor={`power-chance-${powerKey}`}>Proc Chance (%)</Label>
+                                                    <Input id={`power-chance-${powerKey}`} type="number" value={powerData?.chance ?? 10} onChange={(e) => handlePowerChange(powerKey, 'chance', Number(e.target.value))} />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )
+                                })}
+                            </CardContent>
+                        </Card>
+
                     </div>
                 </ScrollArea>
                 <DialogFooter>
@@ -1110,7 +1182,7 @@ export default function GlobalForgePage() {
                 onSave={() => {}}
                 existingSetNames={existingSetNames}
             />}
-             {user && <MonsterEditorDialog
+            {user && <MonsterEditorDialog
                 isOpen={isMonsterEditorOpen}
                 onOpenChange={setIsMonsterEditorOpen}
                 monster={editingMonster}
