@@ -763,13 +763,6 @@ const BaseBodyEditorDialog = ({ isOpen, onOpenChange, body, onSave }: {
     );
 };
 
-const defaultPowers = {
-    healSelf: { isEnabled: false, value: 1, chance: 10 },
-    damageHero: { isEnabled: false, value: 1, chance: 10 },
-    increaseDamage: { isEnabled: false, value: 1, chance: 10 },
-    decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
-};
-
 const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
@@ -782,12 +775,29 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     const [isUploading, setIsUploading] = useState(false);
     
     useEffect(() => {
+        const defaultPowers = {
+            healSelf: { isEnabled: false, value: 1, chance: 10 },
+            damageHero: { isEnabled: false, value: 1, chance: 10 },
+            increaseDamage: { isEnabled: false, value: 1, chance: 10 },
+            decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
+        };
         if (isOpen) {
             const defaultData: Partial<Monster> = {
-                name: '', description: '', imageUrl: '', difficulty: 'Meadows', baseDamage: 1, maxHp: 10, vulnerability: 10,
-                powers: defaultPowers,
+                name: '', 
+                description: '', 
+                imageUrl: '', 
+                difficulty: 'Meadows', 
+                baseDamage: 1, 
+                maxHp: 10, 
+                vulnerability: 10,
+                powers: {
+                    healSelf: { ...(defaultPowers.healSelf), ...(monster?.powers?.healSelf || {}) },
+                    damageHero: { ...(defaultPowers.damageHero), ...(monster?.powers?.damageHero || {}) },
+                    increaseDamage: { ...(defaultPowers.increaseDamage), ...(monster?.powers?.increaseDamage || {}) },
+                    decreaseVulnerability: { ...(defaultPowers.decreaseVulnerability), ...(monster?.powers?.decreaseVulnerability || {}) },
+                },
             };
-            const monsterData = monster ? { ...defaultData, ...monster, powers: { ...defaultPowers, ...monster.powers } } : defaultData;
+            const monsterData = monster ? { ...defaultData, ...monster } : defaultData;
             setFormData(monsterData);
         }
     }, [isOpen, monster]);
@@ -851,6 +861,13 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
         } finally {
             setIsSaving(false);
         }
+    };
+    
+    const defaultPowers = {
+        healSelf: { isEnabled: false, value: 1, chance: 10 },
+        damageHero: { isEnabled: false, value: 1, chance: 10 },
+        increaseDamage: { isEnabled: false, value: 1, chance: 10 },
+        decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
     };
 
     return (
@@ -918,16 +935,16 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
                                         <div key={powerKey} className="p-3 border rounded-md space-y-2">
                                             <div className="flex items-center justify-between">
                                                 <Label htmlFor={`power-enabled-${powerKey}`} className="font-semibold">{powerName}</Label>
-                                                <Switch id={`power-enabled-${powerKey}`} checked={powerData?.isEnabled} onCheckedChange={(checked) => handlePowerChange(powerKey, 'isEnabled', checked)} />
+                                                <Switch id={`power-enabled-${powerKey}`} checked={powerData?.isEnabled ?? false} onCheckedChange={(checked) => handlePowerChange(powerKey, 'isEnabled', checked)} />
                                             </div>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-1">
                                                     <Label htmlFor={`power-value-${powerKey}`}>Value (Xd3)</Label>
-                                                    <Input id={`power-value-${powerKey}`} type="number" value={powerData?.value || 1} onChange={(e) => handlePowerChange(powerKey, 'value', Number(e.target.value))} />
+                                                    <Input id={`power-value-${powerKey}`} type="number" value={powerData?.value ?? 1} onChange={(e) => handlePowerChange(powerKey, 'value', Number(e.target.value))} />
                                                 </div>
                                                  <div className="space-y-1">
                                                     <Label htmlFor={`power-chance-${powerKey}`}>Proc Chance (%)</Label>
-                                                    <Input id={`power-chance-${powerKey}`} type="number" value={powerData?.chance || 10} onChange={(e) => handlePowerChange(powerKey, 'chance', Number(e.target.value))} />
+                                                    <Input id={`power-chance-${powerKey}`} type="number" value={powerData?.chance ?? 10} onChange={(e) => handlePowerChange(powerKey, 'chance', Number(e.target.value))} />
                                                 </div>
                                             </div>
                                         </div>
