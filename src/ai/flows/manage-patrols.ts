@@ -1,0 +1,97 @@
+
+'use server';
+
+import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { PatrolSettings, PatrolQuestion } from '@/lib/patrols';
+
+interface ActionResponse {
+  success: boolean;
+  message?: string;
+  error?: string;
+}
+
+export async function getPatrolSettings(teacherUid: string): Promise<PatrolSettings> {
+    const teacherRef = doc(db, 'teachers', teacherUid);
+    const teacherSnap = await getDoc(teacherRef);
+    if (teacherSnap.exists()) {
+        const data = teacherSnap.data();
+        // Provide default values for all nested properties to avoid runtime errors
+        const settings = data.patrolSettings || {};
+        return {
+            isPatrolsEnabled: settings.isPatrolsEnabled ?? true,
+            dailyPatrolLimit: settings.dailyPatrolLimit ?? 5,
+            rewards: {
+                meadows: { xp: settings.rewards?.meadows?.xp ?? 10 },
+                badlands: { xp: settings.rewards?.badlands?.xp ?? 25 },
+                mountains: { xp: settings.rewards?.mountains?.xp ?? 50 },
+            },
+            aiGradingSensitivity: settings.aiGradingSensitivity ?? 'Standard',
+            loot: {
+                dropChance: settings.loot?.dropChance ?? 10,
+                goldBonusMin: settings.loot?.goldBonusMin ?? 5,
+                goldBonusMax: settings.loot?.goldBonusMax ?? 20,
+                xpBonusMin: settings.loot?.xpBonusMin ?? 5,
+                xpBonusMax: settings.loot?.xpBonusMax ?? 20,
+            },
+        };
+    }
+    // Return a full default object if the teacher doc doesn't exist
+    return { 
+        isPatrolsEnabled: true,
+        dailyPatrolLimit: 5,
+        rewards: { meadows: { xp: 10 }, badlands: { xp: 25 }, mountains: { xp: 50 } },
+        aiGradingSensitivity: 'Standard',
+        loot: { dropChance: 10, goldBonusMin: 5, goldBonusMax: 20, xpBonusMin: 5, xpBonusMax: 20 },
+    };
+}
+
+export async function updatePatrolSettings(teacherUid: string, settings: Partial<PatrolSettings>): Promise<ActionResponse> {
+    if (!teacherUid) return { success: false, error: 'User not authenticated.' };
+    
+    try {
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        // Use dot notation to safely update nested properties
+        const updates: { [key: string]: any } = {};
+        for (const [key, value] of Object.entries(settings)) {
+            updates[`patrolSettings.${key}`] = value;
+        }
+        await updateDoc(teacherRef, updates);
+        return { success: true, message: 'Patrol settings updated.' };
+    } catch (error: any) {
+        return { success: false, error: error.message || 'Failed to update settings.' };
+    }
+}
+
+
+// Placeholder functions for question management
+export async function addPatrolQuestion(teacherUid: string, question: Omit<PatrolQuestion, 'id'>): Promise<ActionResponse> {
+    if (!teacherUid) return { success: false, error: 'User not authenticated.' };
+    try {
+        await addDoc(collection(db, 'teachers', teacherUid, 'patrolQuestions'), question);
+        return { success: true, message: "Question added." };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function updatePatrolQuestion(teacherUid: string, question: PatrolQuestion): Promise<ActionResponse> {
+    if (!teacherUid) return { success: false, error: 'User not authenticated.' };
+    try {
+        const { id, ...data } = question;
+        await updateDoc(doc(db, 'teachers', teacherUid, 'patrolQuestions', id), data);
+        return { success: true, message: "Question updated." };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function deletePatrolQuestion(teacherUid: string, questionId: string): Promise<ActionResponse> {
+     if (!teacherUid) return { success: false, error: 'User not authenticated.' };
+    try {
+        await deleteDoc(doc(db, 'teachers', teacherUid, 'patrolQuestions', questionId));
+        return { success: true, message: "Question deleted." };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
