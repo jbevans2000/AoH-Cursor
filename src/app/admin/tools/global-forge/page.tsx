@@ -776,7 +776,7 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     useEffect(() => {
         if (isOpen) {
             const defaultData: Partial<Monster> = {
-                name: '', imageUrl: '', difficulty: 'Meadows', baseDamage: 1, maxHp: 10, vulnerability: 10
+                name: '', description: '', imageUrl: '', difficulty: 'Meadows', baseDamage: 1, maxHp: 10, vulnerability: 10
             };
             setFormData(monster ? { ...defaultData, ...monster } : defaultData);
         }
@@ -805,8 +805,8 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     };
     
     const handleSave = async () => {
-        if (!formData.name || !formData.imageUrl) {
-            toast({ variant: 'destructive', title: 'Missing Fields', description: 'Name and Image are required.' });
+        if (!formData.name || !formData.description || !formData.imageUrl) {
+            toast({ variant: 'destructive', title: 'Missing Fields', description: 'Name, Description, and Image are required.' });
             return;
         }
         setIsSaving(true);
@@ -841,6 +841,10 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
                         <div className="space-y-2">
                             <Label htmlFor="monster-name">Name</Label>
                             <Input id="monster-name" value={formData.name || ''} onChange={e => handleInputChange('name', e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="monster-description">Description</Label>
+                            <Textarea id="monster-description" value={formData.description || ''} onChange={e => handleInputChange('description', e.target.value)} />
                         </div>
 
                         <div className="p-4 border rounded-md space-y-2">

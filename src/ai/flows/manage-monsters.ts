@@ -15,8 +15,8 @@ interface ActionResponse {
 }
 
 export async function addMonster(monsterData: CreateMonsterInput): Promise<ActionResponse> {
-  const { name, imageUrl, difficulty, baseDamage, maxHp, vulnerability } = monsterData;
-  if (!name || !imageUrl || !difficulty || baseDamage === undefined || maxHp === undefined || vulnerability === undefined) {
+  const { name, description, imageUrl, difficulty, baseDamage, maxHp, vulnerability } = monsterData;
+  if (!name || !description || !imageUrl || !difficulty || baseDamage === undefined || maxHp === undefined || vulnerability === undefined) {
     return { success: false, error: 'Missing required monster data.' };
   }
 

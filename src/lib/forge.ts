@@ -80,6 +80,7 @@ export type MonsterDifficulty = 'Meadows' | 'Badlands' | 'Mountains';
 export interface Monster {
     id: string;
     name: string;
+    description: string;
     imageUrl: string;
     difficulty: MonsterDifficulty;
     baseDamage: number; // Damage dealt by monster on incorrect answer
