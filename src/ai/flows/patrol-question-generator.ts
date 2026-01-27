@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview An AI flow for generating open-ended patrol questions.
@@ -11,6 +10,7 @@ const PatrolQuestionGeneratorInputSchema = z.object({
   subject: z.string().describe('The subject or topic for the question.'),
   sensitivity: z.enum(['Lenient', 'Standard', 'Strict']).describe('The desired grading sensitivity.'),
   numQuestions: z.number().min(1).max(5).describe('The number of questions to generate.'),
+  difficulty: z.enum(['Meadows', 'Badlands', 'Mountains']).describe('The difficulty setting for the question. Meadows is easy, Badlands is medium, Mountains is hard.'),
 });
 
 const GeneratedQuestionSchema = z.object({
@@ -32,12 +32,13 @@ const patrolQuestionPrompt = ai.definePrompt({
 Generate {{{numQuestions}}} unique, grade-appropriate questions about the following subject:
 Subject: {{{subject}}}
 Grade Level: {{{gradeLevel}}}
+Difficulty: {{{difficulty}}}
 
 For each question:
 - The question should be straightforward and require a 1-2 sentence answer, or even a single word (like a vocabulary definition). Do NOT add any fantasy flavor or narrative context.
 - Provide a concise, ideal answer. This answer will be used by another AI to grade the student's response.
 - Provide a comma-separated list of 3-5 essential keywords from the ideal answer. This will also be used for grading.
-- The difficulty of the question and answer should be appropriate for the specified grade level.
+- The difficulty of the question and answer should be appropriate for the specified grade level AND the {{{difficulty}}} setting. "Meadows" should be easy, "Badlands" should be medium, and "Mountains" should be hard.
 - The grading sensitivity is set to '{{{sensitivity}}}'. Adjust the complexity of your ideal answer and keywords accordingly. 'Lenient' allows for simpler answers, while 'Strict' expects more precision.
 
 Provide a response in the specified JSON format.

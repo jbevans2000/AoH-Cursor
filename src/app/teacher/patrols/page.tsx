@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -218,6 +217,7 @@ export default function ManagePatrolsPage() {
                 gradeLevel: aiGradeLevel,
                 numQuestions: Number(aiNumQuestions),
                 sensitivity: settings.aiGradingSensitivity || 'Standard',
+                difficulty: aiDifficulty,
             });
             const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: aiDifficulty }));
             await Promise.all(questionPromises);
