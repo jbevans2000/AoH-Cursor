@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
@@ -861,7 +860,7 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
                     <DialogTitle>{monster ? 'Edit' : 'Create'} Monster</DialogTitle>
                 </DialogHeader>
                 <ScrollArea className="max-h-[70vh] pr-4">
-                    <div className="grid gap-4 py-4">
+                    <div className="space-y-4 py-4">
                         <div className="space-y-2">
                             <Label htmlFor="monster-name">Name</Label>
                             <Input id="monster-name" value={formData.name || ''} onChange={e => handleInputChange('name', e.target.value)} />
@@ -1214,7 +1213,7 @@ export default function GlobalForgePage() {
              <AlertDialog open={!!monsterToDelete} onOpenChange={() => setMonsterToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Delete {monsterToDelete?.name}?</AlertDialogTitle></AlertDialogHeader>
-                    <AlertDialogDescription>This will permanently remove this monster from the database. This action cannot be undone.</AlertDialogDescription>
+                    <AlertDialogDescription>This will permanently remove this monster from the database. This action cannot be undone.</AlertDialogFooter>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDeleteMonster} disabled={isDeletingMonster} className="bg-destructive hover:bg-destructive/90">
@@ -1498,3 +1497,5 @@ export default function GlobalForgePage() {
         </>
     )
 }
+
+    
