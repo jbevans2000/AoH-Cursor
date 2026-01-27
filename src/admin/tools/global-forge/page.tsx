@@ -763,6 +763,13 @@ const BaseBodyEditorDialog = ({ isOpen, onOpenChange, body, onSave }: {
     );
 };
 
+const defaultPowers = {
+    healSelf: { isEnabled: false, value: 1, chance: 10 },
+    damageHero: { isEnabled: false, value: 1, chance: 10 },
+    increaseDamage: { isEnabled: false, value: 1, chance: 10 },
+    decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
+};
+
 const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
@@ -774,12 +781,6 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     
-    const defaultPowers = {
-        healSelf: { isEnabled: false, value: 1, chance: 10 },
-        damageHero: { isEnabled: false, value: 1, chance: 10 },
-        increaseDamage: { isEnabled: false, value: 1, chance: 10 },
-        decreaseVulnerability: { isEnabled: false, value: 1, chance: 10 },
-    };
 
     useEffect(() => {
         if (isOpen) {
@@ -790,7 +791,7 @@ const MonsterEditorDialog = ({ isOpen, onOpenChange, monster, onSave }: {
             const monsterData = monster ? { ...defaultData, ...monster, powers: { ...defaultPowers, ...monster.powers } } : defaultData;
             setFormData(monsterData);
         }
-    }, [isOpen, monster, defaultPowers]);
+    }, [isOpen, monster]);
 
     const handleInputChange = (field: keyof Monster, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -1164,7 +1165,7 @@ export default function GlobalForgePage() {
                 onSave={() => {}}
                 existingSetNames={existingSetNames}
             />}
-             {user && <MonsterEditorDialog
+            {user && <MonsterEditorDialog
                 isOpen={isMonsterEditorOpen}
                 onOpenChange={setIsMonsterEditorOpen}
                 monster={editingMonster}

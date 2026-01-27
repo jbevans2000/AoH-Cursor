@@ -92,11 +92,11 @@ export interface Monster {
     baseDamage: number; // Damage dealt by monster on incorrect answer
     maxHp: number; // Total health of the monster
     vulnerability: number; // Percentage of damage taken on correct answer
+    createdAt?: any;
     powers?: {
         healSelf?: MonsterPower;
         damageHero?: MonsterPower;
         increaseDamage?: MonsterPower;
         decreaseVulnerability?: MonsterPower;
     };
-    createdAt?: any;
 }
