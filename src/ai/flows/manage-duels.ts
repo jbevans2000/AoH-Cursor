@@ -259,3 +259,32 @@ export async function resetAllWheelSpins(teacherUid: string): Promise<ActionResp
         return { success: false, error: error.message || 'Failed to reset wheel spins.' };
     }
 }
+
+
+export async function resetAllPatrolCounts(teacherUid: string): Promise<ActionResponse> {
+    if (!teacherUid) {
+        return { success: false, error: 'Teacher UID is required.' };
+    }
+    try {
+        const studentsRef = collection(db, 'teachers', teacherUid, 'students');
+        const studentsSnapshot = await getDocs(studentsRef);
+
+        if (studentsSnapshot.empty) {
+            return { success: true, message: 'No students found to reset.' };
+        }
+
+        const batch = writeBatch(db);
+        studentsSnapshot.forEach(studentDoc => {
+            batch.update(studentDoc.ref, { 
+                dailyPatrols: 0
+            });
+        });
+        
+        await batch.commit();
+
+        return { success: true, message: 'All student Daily Patrol counts have been reset.' };
+    } catch (error: any) {
+        console.error("Error resetting patrol counts:", error);
+        return { success: false, error: error.message || 'Failed to reset patrol counts.' };
+    }
+}

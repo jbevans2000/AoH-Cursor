@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music, RefreshCcw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, db, app } from '@/lib/firebase';
@@ -26,6 +26,7 @@ import {
     deleteAllPatrolQuestions,
     deletePatrolQuestionsByDifficulty
 } from '@/ai/flows/manage-patrols';
+import { resetAllPatrolCounts } from '@/ai/flows/manage-duels';
 import { generatePatrolQuestions } from '@/ai/flows/patrol-question-generator';
 import {
   Dialog,
@@ -138,6 +139,7 @@ export default function ManagePatrolsPage() {
     const [badlandsMusicFile, setBadlandsMusicFile] = useState<File | null>(null);
     const [mountainsMusicFile, setMountainsMusicFile] = useState<File | null>(null);
     const [isUploadingMusic, setIsUploadingMusic] = useState<string | null>(null);
+    const [isResettingPatrols, setIsResettingPatrols] = useState(false);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, user => {
@@ -308,6 +310,22 @@ export default function ManagePatrolsPage() {
         }
     };
 
+    const handleResetPatrols = async () => {
+        if (!teacher) return;
+        setIsResettingPatrols(true);
+        try {
+            const result = await resetAllPatrolCounts(teacher.uid);
+            if (result.success) {
+                toast({ title: 'Patrols Reset', description: result.message });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+             toast({ variant: 'destructive', title: 'Reset Failed', description: error.message });
+        } finally {
+            setIsResettingPatrols(false);
+        }
+    };
 
     const renderQuestionTable = (difficulty: PatrolQuestion['difficulty']) => {
         const filtered = questions.filter(q => q.difficulty === difficulty);
@@ -422,9 +440,15 @@ export default function ManagePatrolsPage() {
                                     <Switch id="patrol-enabled" checked={settings.isPatrolsEnabled} onCheckedChange={(val) => handleSettingsChange('isPatrolsEnabled', val)} />
                                     <Label htmlFor="patrol-enabled" className="text-base font-semibold">Patrols are {settings.isPatrolsEnabled ? 'Enabled' : 'Disabled'}</Label>
                                 </div>
-                                <div className="space-y-2 max-w-xs">
-                                    <Label htmlFor="daily-limit">Daily Patrol Limit</Label>
-                                    <Input id="daily-limit" type="number" value={settings.dailyPatrolLimit || ''} onChange={e => handleSettingsChange('dailyPatrolLimit', Number(e.target.value))} />
+                                <div className="flex items-end gap-4">
+                                    <div className="space-y-2 max-w-xs flex-grow">
+                                        <Label htmlFor="daily-limit">Daily Patrol Limit</Label>
+                                        <Input id="daily-limit" type="number" value={settings.dailyPatrolLimit || ''} onChange={e => handleSettingsChange('dailyPatrolLimit', Number(e.target.value))} />
+                                    </div>
+                                    <Button variant="secondary" onClick={handleResetPatrols} disabled={isResettingPatrols}>
+                                        {isResettingPatrols ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                                        Reset All Patrol Counts
+                                    </Button>
                                 </div>
                                 
                                 <Card>
