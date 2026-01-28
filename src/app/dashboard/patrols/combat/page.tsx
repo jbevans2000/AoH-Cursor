@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
@@ -42,48 +41,6 @@ const locationData = {
     }
 };
 
-const formatTime = (totalSeconds: number) => {
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-};
-
-const CountdownTimer = ({ expiryTimestamp }: { expiryTimestamp: Date | undefined }) => {
-    const [timeLeft, setTimeLeft] = useState(180);
-
-    useEffect(() => {
-        if (!expiryTimestamp) return;
-
-        const interval = setInterval(() => {
-            const now = new Date().getTime();
-            const ends = expiryTimestamp.getTime();
-            const secondsLeft = Math.round(Math.max(0, (ends - now) / 1000));
-            setTimeLeft(secondsLeft);
-        }, 1000);
-
-        return () => clearInterval(interval);
-    }, [expiryTimestamp]);
-    
-    const isUrgent = timeLeft <= 10 && timeLeft > 0;
-
-    if (isUrgent) {
-        return (
-             <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center animate-in fade-in-50 pointer-events-none">
-                <div className="text-center animate-pulse">
-                    <p className="text-9xl font-bold font-mono text-destructive drop-shadow-[0_0_10px_rgba(255,0,0,0.8)]">{timeLeft}</p>
-                </div>
-            </div>
-        )
-    }
-
-    return (
-        <div className="flex items-center justify-center gap-2 text-2xl font-bold font-mono text-red-500">
-            <Hourglass className="h-6 w-6" />
-            <span>{timeLeft}</span>
-        </div>
-    );
-};
-
 function PatrolCombatContent() {
     const router = useRouter();
     const { toast } = useToast();
@@ -95,7 +52,6 @@ function PatrolCombatContent() {
     const [error, setError] = useState<string | null>(null);
     const [answer, setAnswer] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [timeLeft, setTimeLeft] = useState(180);
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
     const [isPlayerDefeated, setIsPlayerDefeated] = useState(false);
@@ -135,7 +91,6 @@ function PatrolCombatContent() {
         unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
             if (docSnap.exists()) {
                 setPatrol(docSnap.data() as ActivePatrol);
-                setTimeLeft(180); // Reset timer on new question
                 setAnswer(''); // Clear answer on new question
             } else {
                 if (!turnResult?.monsterDefeated) {
@@ -151,13 +106,10 @@ function PatrolCombatContent() {
         };
     }, [teacherUid, user, turnResult]);
     
-    const handleSubmitAnswer = useCallback(async (isTimeout = false) => {
+    const handleSubmitAnswer = useCallback(async () => {
         if (isSubmitting || !teacherUid || !user) return;
 
         setIsSubmitting(true);
-        if (isTimeout) {
-            toast({ title: "Time's Up!", description: "Submitting your current answer for grading." });
-        }
         
         try {
             const result = await handlePatrolTurn({ teacherUid, studentUid: user.uid, answer });
@@ -171,24 +123,6 @@ function PatrolCombatContent() {
              setIsSubmitting(false); // Allow retry on error
         }
     }, [answer, isSubmitting, toast, teacherUid, user]);
-
-    // Timer countdown effect
-    useEffect(() => {
-        if (isSubmitting || !patrol || timeLeft <= 0 || turnResult) return;
-
-        const timer = setInterval(() => {
-            setTimeLeft(prev => {
-                if (prev <= 1) {
-                    clearInterval(timer);
-                    handleSubmitAnswer(true); // Auto-submit when time is up
-                    return 0;
-                }
-                return prev - 1;
-            });
-        }, 1000);
-
-        return () => clearInterval(timer);
-    }, [isSubmitting, patrol, timeLeft, handleSubmitAnswer, turnResult]);
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -325,9 +259,6 @@ function PatrolCombatContent() {
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <CardTitle>Question</CardTitle>
-                                {turnResult === null && (
-                                    <CountdownTimer expiryTimestamp={patrol.startedAt ? new Date(patrol.startedAt.seconds * 1000 + 180000) : undefined} />
-                                )}
                             </div>
                              <CardDescription>{patrol!.question.text}</CardDescription>
                         </CardHeader>
@@ -351,7 +282,7 @@ function PatrolCombatContent() {
                         </CardContent>
                         {!turnResult && (
                              <CardFooter className="flex justify-end">
-                                <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer(false)}>
+                                <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer()}>
                                     {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
                                     Submit Answer
                                 </Button>
@@ -465,5 +396,3 @@ export default function Page() {
         </Suspense>
     )
 }
-
-    
