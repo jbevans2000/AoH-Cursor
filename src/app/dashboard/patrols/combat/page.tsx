@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot, getDoc, collection, query, where, documentId, getDocs } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+import { auth, db, app } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { Monster, PatrolQuestion, PatrolSettings } from '@/lib/patrols';
 import type { Boon } from '@/lib/boons';
@@ -156,16 +156,66 @@ function PatrolCombatContent() {
     const audioRef = useRef<HTMLAudioElement>(null);
     const [hasInteracted, setHasInteracted] = useState(false);
 
+    const onFirstInteraction = () => {
+      if (!hasInteracted) {
+          setHasInteracted(true);
+          const audio = audioRef.current;
+          if (audio) {
+              audio.volume = 0.2; // Start at a reasonable volume
+              audio.play().catch(e => console.error("Audio play failed on interaction:", e));
+          }
+      }
+    };
+
     // ... onFirstInteraction remains the same
 
     useEffect(() => {
-        // ... user and teacherUid fetching logic remains the same
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            if (currentUser) {
+                setUser(currentUser);
+                const studentMetaRef = doc(db, 'students', currentUser.uid);
+                const metaSnap = await getDoc(studentMetaRef);
+                if (metaSnap.exists()) {
+                    setTeacherUid(metaSnap.data().teacherUid);
+                }
+            } else {
+                router.push('/');
+            }
+        });
+        return () => unsubscribe();
     }, [router]);
     
     // ... student and patrol data fetching logic remains the same
 
     const handleSubmitAnswer = useCallback(async () => {
-        // ... same as before
+        if (!answer.trim() || isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
+        onFirstInteraction();
+
+        try {
+            const result = await handlePatrolTurn({
+                teacherUid: teacherUid!,
+                studentUid: user!.uid,
+                answer: answer.trim(),
+            });
+
+            if (result.success) {
+                if (result.summaryId) {
+                    setVictorySummary(result);
+                } else {
+                    setTurnResult(result);
+                }
+                setAnswer('');
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+            router.push('/dashboard/patrols');
+        } finally {
+            isSubmittingRef.current = false;
+        }
     }, [answer, toast, teacherUid, user, onFirstInteraction, router]);
 
     const handleContinue = () => {
@@ -174,7 +224,25 @@ function PatrolCombatContent() {
     };
     
     const handleUseItem = async (itemId: string) => {
-        // ... same as before
+        if (!teacherUid || !user) return;
+        setIsSubmitting(true);
+        try {
+            const result = await usePatrolItem({
+                teacherUid,
+                studentUid: user.uid,
+                boonId: itemId,
+            });
+            if (result.success) {
+                toast({ title: "Item Used!", description: result.message });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Could not use item', description: error.message });
+        } finally {
+            setIsSubmitting(false);
+            setIsItemUseOpen(false);
+        }
     };
     
     const handleUsePower = async (power: PatrolPower) => {
@@ -202,19 +270,57 @@ function PatrolCombatContent() {
     };
     
     const handleFlee = async () => {
-        // ... same as before
+        if (!teacherUid || !user) return;
+        setIsSubmitting(true);
+        try {
+            const result = await fleePatrol(teacherUid, user.uid);
+            if (result.success) {
+                toast({
+                    title: "You have fled!",
+                    description: result.goldLost > 0 ? `You dropped ${result.goldLost} Gold in your haste!` : "You escaped successfully."
+                });
+                router.push('/dashboard/patrols');
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Could not flee!', description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
     };
     
     if (isLoading) {
-        // ... same as before
+        return (
+             <div className="flex items-center justify-center h-screen bg-gray-900">
+                <Loader2 className="h-16 w-16 animate-spin text-primary" />
+            </div>
+        )
     }
     
     if (error) {
-        // ... same as before
+        return (
+             <div className="flex items-center justify-center min-h-screen">
+                <Card className="max-w-lg text-center">
+                    <CardHeader>
+                        <CardTitle className="text-destructive">An Error Occurred</CardTitle>
+                        <CardDescription>{error}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button onClick={() => router.push('/dashboard/patrols')}>Back to Patrol Selection</Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
     }
 
     if (!patrol || !student) {
-        // ... same as before
+         return (
+            <div className="flex items-center justify-center h-screen bg-gray-900">
+                 <Loader2 className="h-16 w-16 animate-spin text-primary" />
+                 <p className="ml-4 text-white">Loading patrol state...</p>
+             </div>
+        )
     }
     
     const difficulty = patrol.monster.difficulty.toLowerCase() as keyof typeof locationData;
@@ -360,3 +466,5 @@ export default function Page() {
         </Suspense>
     )
 }
+
+    
