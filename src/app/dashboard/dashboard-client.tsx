@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -26,6 +25,7 @@ import {
   Flame,
   Star,
   Dices,
+  Dna,
 } from "lucide-react";
 import { doc, updateDoc, collection, query, where, getDocs, onSnapshot, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -237,7 +237,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
           accept = false; // Force decline
         }
 
-        if (accept && duelSettings.duelCost && activeDuelRequest.cost > 0 && freshStudentData.gold < activeDuelRequest.cost) {
+        if (accept && activeDuelRequest.cost > 0 && freshStudentData.gold < activeDuelRequest.cost) {
           toast({
             variant: "destructive",
             title: "Not Enough Gold!",
@@ -370,7 +370,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
               </Link>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                         <div tabIndex={0} className={`col-span-2 ${isTrainingDone ? 'cursor-not-allowed' : ''}`}>
+                         <div tabIndex={0} className={`col-span-1 ${isTrainingDone ? 'cursor-not-allowed' : ''}`}>
                              <Button
                                 size="lg"
                                 className="w-full py-8 text-lg justify-center bg-yellow-500 text-black hover:bg-yellow-600"
@@ -391,6 +391,15 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                         </TooltipContent>
                     )}
                 </Tooltip>
+                
+                <Link href="/dashboard/patrols" passHref className="col-span-1">
+                    <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-500 text-white hover:bg-green-600">
+                        <div className="flex items-center justify-center">
+                            <Dna className="mr-4 h-8 w-8" />
+                            <span>Go on Patrol</span>
+                        </div>
+                    </Button>
+                </Link>
                 
                  <Tooltip>
                     <TooltipTrigger asChild>
@@ -538,36 +547,18 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
           </div>
 
           {/* Out of Combat Powers Section */}
-          <div className="pt-6">
-            {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
-              <div className="flex justify-center gap-4 mt-4">
-                {(student.class === "Mage" ? magePowers : student.class === "Healer" ? healerPowers : guardianPowers).map((power) => (
-                  <Tooltip key={power.name}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="w-24 h-24 rounded-full border-4 bg-background/80 overflow-hidden disabled:opacity-50"
-                        onClick={() => handleOpenPowerDialog(power.name)}
-                        disabled={student.level < power.level}
-                      >
-                        <Image src={power.imageUrl} alt={power.name} width={100} height={100} className="rounded-full object-cover" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-xs whitespace-normal">
-                      <p className="font-bold">
-                        {power.name} (Lvl {power.level})
-                      </p>
-                      <p>{power.description}</p>
-                      <p className="text-blue-500 font-semibold">Cost: {power.mpCost > 0 ? `${power.mpCost} MP` : "Special"}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
-              </div>
-            )}
-          </div>
+          {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
+            <div className="pt-6">
+              <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
+                <Flame className="mr-4 h-8 w-8" />
+                Cast Powers
+              </Button>
+            </div>
+          )}
+          
         </div>
       </div>
     </TooltipProvider>
   );
 }
+    
