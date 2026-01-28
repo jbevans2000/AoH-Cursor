@@ -231,3 +231,31 @@ export async function resetAllDailyTrainings(teacherUid: string): Promise<Action
         return { success: false, error: error.message || 'Failed to reset daily trainings.' };
     }
 }
+
+export async function resetAllWheelSpins(teacherUid: string): Promise<ActionResponse> {
+    if (!teacherUid) {
+        return { success: false, error: 'Teacher UID is required.' };
+    }
+    try {
+        const studentsRef = collection(db, 'teachers', teacherUid, 'students');
+        const studentsSnapshot = await getDocs(studentsRef);
+
+        if (studentsSnapshot.empty) {
+            return { success: true, message: 'No students found to reset.' };
+        }
+
+        const batch = writeBatch(db);
+        studentsSnapshot.forEach(studentDoc => {
+            batch.update(studentDoc.ref, {
+                dailyWheelSpins: 0
+            });
+        });
+
+        await batch.commit();
+
+        return { success: true, message: 'All student Fortune\'s Wheel spins have been reset.' };
+    } catch (error: any) {
+        console.error("Error resetting wheel spins:", error);
+        return { success: false, error: error.message || 'Failed to reset wheel spins.' };
+    }
+}

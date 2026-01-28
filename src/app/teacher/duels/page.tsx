@@ -22,7 +22,8 @@ import {
     getDuelSettings,
     updateDuelSettings,
     resetAllDuelStatuses,
-    resetAllDailyTrainings
+    resetAllDailyTrainings,
+    resetAllWheelSpins
 } from '@/ai/flows/manage-duels';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -59,6 +60,7 @@ export default function TrainingGroundsPage() {
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResettingTraining, setIsResettingTraining] = useState(false);
+  const [isResettingSpins, setIsResettingSpins] = useState(false);
 
   const { activeGuild } = useGuild();
 
@@ -251,6 +253,24 @@ export default function TrainingGroundsPage() {
         setIsResettingTraining(false);
     }
   };
+  
+    const handleResetSpins = async () => {
+        if (!teacherUidToUse) return;
+        setIsResettingSpins(true);
+        try {
+            const result = await resetAllWheelSpins(teacherUidToUse);
+            if (result.success) {
+                toast({ title: 'Spins Reset', description: result.message });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Reset Failed', description: error.message });
+        } finally {
+            setIsResettingSpins(false);
+        }
+    };
+
 
   const isDuelsEnabled = duelSettings.isDuelsEnabled ?? true;
   const isDailyTrainingEnabled = duelSettings.isDailyTrainingEnabled ?? true;
@@ -436,11 +456,16 @@ export default function TrainingGroundsPage() {
                     Reset All Daily Trainings
                   </Button>
                 </div>
-                 <div className="border-t pt-6 space-y-4">
+                <div className="border-t pt-6 space-y-4">
                   <div className="flex items-center space-x-2">
                     <Switch id="wheel-enabled" checked={isFortunesWheelEnabled} onCheckedChange={() => handleToggleFeature('isFortunesWheelEnabled')} disabled={isToggling === 'isFortunesWheelEnabled'} />
                     <Label htmlFor="wheel-enabled" className="text-lg font-semibold">Fortune's Wheel</Label>
                   </div>
+                  <p className="text-sm text-muted-foreground">The Fortune's Wheel has a hard-coded limit of 5 spins per day.</p>
+                  <Button variant="secondary" onClick={handleResetSpins} disabled={isResettingSpins}>
+                    {isResettingSpins ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                    Reset All Fortune's Wheel Spins
+                  </Button>
                 </div>
                 <div className="flex justify-end pt-6 border-t">
                   <Button onClick={handleSaveSettings} disabled={isSavingSettings}>
