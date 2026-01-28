@@ -97,15 +97,15 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             const score = gradingResult.score;
             let damageDealt = 0;
-            let maxDamage = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5));
+            const damageBuff = patrol.damageBuff || 0;
+            let maxDamage = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5)) + damageBuff;
 
             if (score > 0) {
                 damageDealt = Math.ceil(maxDamage * score);
             }
             
             const isPotentiallyDefeated = (patrol.monsterCurrentHp - damageDealt) <= 0;
-            let totalDamageTaken = Math.ceil((1 - score) * patrol.monster.baseDamage);
-            if (totalDamageTaken < 0) totalDamageTaken = 0;
+            let totalDamageTakenFromPowers = 0;
             let monsterPowerResult: { name: string; description: string } | null = null;
             
             if (!isPotentiallyDefeated) {
@@ -139,7 +139,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                                     }
                                     break;
                                 case 'damageHero':
-                                    totalDamageTaken += powerValue;
+                                    totalDamageTakenFromPowers += powerValue;
                                     monsterPowerResult = { name: 'Damage Hero', description: `The ${patrol.monster.name} unleashed a special attack, dealing an extra ${powerValue} damage!` };
                                     break;
                                 case 'increaseDamage':
@@ -150,7 +150,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                                     const newVulnerability = Math.max(0, patrol.monster.vulnerability - powerValue);
                                     patrol.monster.vulnerability = newVulnerability;
                                     
-                                    maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5));
+                                    maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5)) + damageBuff;
                                     if (score > 0) damageDealt = Math.ceil(maxDamage * score);
 
                                     monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, permanently reducing its vulnerability by ${powerValue}!` };
@@ -163,7 +163,13 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
 
             let monsterCurrentHp = patrol.monsterCurrentHp - damageDealt;
-            let studentCurrentHp = student.hp - totalDamageTaken;
+            
+            const damageFromAnswer = Math.ceil((1 - score) * patrol.monster.baseDamage);
+            const totalRawDamage = damageFromAnswer + totalDamageTakenFromPowers;
+            const defenseBuff = patrol.defenseBuff || 0;
+            const finalDamageTaken = Math.max(0, totalRawDamage - defenseBuff);
+
+            let studentCurrentHp = student.hp - finalDamageTaken;
 
             const patrolUpdates: { [key: string]: any } = {};
             
@@ -173,7 +179,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 score: gradingResult.score,
                 feedback: gradingResult.feedback,
                 damageDealt,
-                damageTaken: totalDamageTaken,
+                damageTaken: finalDamageTaken,
                 monsterPowerUsed: monsterPowerResult,
             };
 
@@ -250,7 +256,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                     score,
                     maxDamage,
                     damageDealt,
-                    damageTaken: totalDamageTaken,
+                    damageTaken: finalDamageTaken,
                     monsterDefeated: false,
                     feedback: gradingResult.feedback,
                     monsterPowerUsed: monsterPowerResult,

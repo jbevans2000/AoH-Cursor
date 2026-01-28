@@ -1,8 +1,9 @@
 
+
 export type BoonEffect = {
-  type: 'REAL_WORLD_PERK' | 'CONSUMABLE'; // New type for consumables
+  type: 'REAL_WORLD_PERK' | 'CONSUMABLE';
   // For Consumables
-  hpPercent?: number; // e.g., 50 for 50%
+  hpPercent?: number;
   mpPercent?: number;
   xp?: number;
   removesShadowMark?: boolean;
@@ -57,3 +58,4 @@ export interface BoonTransaction {
     timestamp: any; // Firestore ServerTimestamp
     studentInstructions?: string; // New: Instructions from the student on use.
 }
+
