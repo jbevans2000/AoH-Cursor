@@ -1,4 +1,3 @@
-
 'use server';
 
 import { doc, getDoc, runTransaction, increment, deleteDoc, collection, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
@@ -8,7 +7,6 @@ import type { Student } from '@/lib/data';
 import type { ActivePatrol, PatrolQuestion } from '@/app/dashboard/patrols/combat/page';
 import { getPatrolSettings } from './manage-patrols';
 import { gradePatrolAnswerFlow } from './grade-patrol-answer';
-import { logAvatarEvent } from '@/lib/avatar-log';
 import { generateDefeatText } from './generate-defeat-text';
 
 interface HandlePatrolTurnInput {
@@ -35,6 +33,24 @@ export interface PatrolTurnResult {
     summaryId?: string; // New: To redirect to summary page
     monsterName?: string;
     monsterDifficulty?: string;
+}
+
+// Helper function with retry logic
+async function gradeWithRetry(input: any, retries = 2, delay = 1000): Promise<{ score: number; feedback: string; }> {
+    try {
+        const result = await gradePatrolAnswerFlow(input);
+        if (!result) { // Handle cases where the flow returns undefined/null
+            throw new Error("AI grading returned no result.");
+        }
+        return result;
+    } catch (error: any) {
+        if (retries > 0 && (error.message.includes('overloaded') || error.message.includes('429'))) {
+            await new Promise(res => setTimeout(res, delay));
+            return gradeWithRetry(input, retries - 1, delay * 2); // Double the delay for next retry
+        }
+        // If retries are exhausted or it's a different error, rethrow.
+        throw error;
+    }
 }
 
 const shuffleArray = <T,>(array: T[]): T[] => {
@@ -70,7 +86,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             const patrol = patrolSnap.data() as ActivePatrol;
             const settings = await getPatrolSettings(teacherUid);
             
-            const gradingResult = await gradePatrolAnswerFlow({
+            const gradingResult = await gradeWithRetry({
                 studentAnswer: answer,
                 idealAnswer: patrol.question.idealAnswer,
                 keywords: patrol.question.keywords || '',
