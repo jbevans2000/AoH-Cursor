@@ -4,7 +4,8 @@
 import { doc, runTransaction, increment, arrayUnion, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
-import { getPatrolPowerSettings, type PatrolPower } from '@/lib/patrol-powers';
+import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
+import type { PatrolPower } from '@/lib/patrol-powers';
 
 interface UnlockPowerInput {
     teacherUid: string;
