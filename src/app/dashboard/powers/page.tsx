@@ -160,6 +160,21 @@ export default function PatrolPowersPage() {
         }
     };
     
+    const classPowers = student ? powerSettings?.[student.class] : undefined;
+    
+    const unlockedTierCount = useMemo(() => {
+        const counts: { [tier: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0 };
+        if (!classPowers || !student?.unlockedPatrolPowers) return counts;
+        const allClassPowers = Object.values(classPowers).flat();
+        student.unlockedPatrolPowers.forEach(powerName => {
+            const power = allClassPowers.find(p => p.name === powerName);
+            if (power) {
+                counts[power.tier]++;
+            }
+        });
+        return counts;
+    }, [student?.unlockedPatrolPowers, classPowers]);
+
     if (isLoading || !student || !powerSettings) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -168,23 +183,8 @@ export default function PatrolPowersPage() {
         )
     }
     
-    const classPowers = powerSettings[student.class];
     const tiers = [1, 2, 3, 4];
-    const unlockedPowers = student.unlockedPatrolPowers || [];
-
-    const unlockedTierCount = useMemo(() => {
-        const counts: { [tier: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0 };
-        if (!classPowers) return counts;
-        const allClassPowers = Object.values(classPowers).flat();
-        unlockedPowers.forEach(powerName => {
-            const power = allClassPowers.find(p => p.name === powerName);
-            if (power) {
-                counts[power.tier]++;
-            }
-        });
-        return counts;
-    }, [unlockedPowers, classPowers]);
-
+    
     return (
         <>
             <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
