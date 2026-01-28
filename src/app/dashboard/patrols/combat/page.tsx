@@ -144,6 +144,7 @@ function PatrolCombatContent() {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
+    const turnResultRef = useRef<PatrolTurnResult | null>(null); // Use a ref to avoid stale state in snapshot listener
     const [isDefeated, setIsDefeated] = useState(false);
 
     // Audio State
@@ -200,7 +201,7 @@ function PatrolCombatContent() {
                 setPatrol(docSnap.data() as ActivePatrol);
                 setAnswer(''); // Clear answer on new question
             } else {
-                if (!turnResult?.summaryId) {
+                if (!turnResultRef.current?.summaryId) {
                     setError('Your patrol session has ended.');
                 }
             }
@@ -212,7 +213,7 @@ function PatrolCombatContent() {
             unsubPatrol();
         }
 
-    }, [teacherUid, user, turnResult, isDefeated]);
+    }, [teacherUid, user, isDefeated]);
     
     useEffect(() => {
         if (isDefeated) {
@@ -238,6 +239,8 @@ function PatrolCombatContent() {
         
         try {
             const result = await handlePatrolTurn({ teacherUid, studentUid: user.uid, answer });
+            turnResultRef.current = result; // Set ref immediately
+            
             if (result.success) {
                 if (result.summaryId) {
                     router.push(`/dashboard/patrols/summary/${result.summaryId}`);
@@ -309,10 +312,10 @@ function PatrolCombatContent() {
         return <div className="flex items-center justify-center min-h-screen"><Loader2 className="h-16 w-16 animate-spin text-primary"/></div>;
     }
     
-    const difficulty = patrol!.monster.difficulty.toLowerCase() as keyof typeof locationData;
+    const difficulty = patrol.monster.difficulty.toLowerCase() as keyof typeof locationData;
     const locationInfo = locationData[difficulty];
 
-    const monsterHpPercentage = (patrol!.monsterCurrentHp / patrol!.monster.maxHp) * 100;
+    const monsterHpPercentage = (patrol.monsterCurrentHp / patrol.monster.maxHp) * 100;
     const studentHpPercentage = (student.hp / student.maxHp) * 100;
     const studentMpPercentage = (student.mp / student.maxMp) * 100;
 
@@ -325,7 +328,7 @@ function PatrolCombatContent() {
             <AudioPlayer patrol={patrol} settings={settings} audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />
             <Image
                 src={locationInfo.bg}
-                alt={`${patrol!.monster.difficulty} background`}
+                alt={`${patrol.monster.difficulty} background`}
                 fill
                 className="object-cover -z-10"
                 priority
@@ -335,14 +338,14 @@ function PatrolCombatContent() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                     <Card className="md:col-span-1 bg-card/80 backdrop-blur-sm text-center">
                         <CardHeader>
-                            <CardTitle>{patrol!.monster.name}</CardTitle>
+                            <CardTitle>{patrol.monster.name}</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <Image src={patrol!.monster.imageUrl} alt={patrol!.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
+                            <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
                             <div className="mt-4 space-y-2">
                                 <Label>Monster HP</Label>
                                 <Progress value={monsterHpPercentage} className="h-4" />
-                                <p className="font-mono text-sm">{patrol!.monsterCurrentHp} / {patrol!.monster.maxHp}</p>
+                                <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
                             </div>
                         </CardContent>
                     </Card>
@@ -351,7 +354,7 @@ function PatrolCombatContent() {
                             <div className="flex justify-between items-center">
                                 <CardTitle>Question</CardTitle>
                             </div>
-                             <CardDescription>{patrol!.question.text}</CardDescription>
+                             <CardDescription>{patrol.question.text}</CardDescription>
                         </CardHeader>
                         <CardContent>
                              {turnResult ? (
