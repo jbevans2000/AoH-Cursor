@@ -3,8 +3,9 @@
 
 import { doc, getDoc, runTransaction, increment, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { getAdminDb } from '@/lib/firebaseAdmin';
 import type { Student } from '@/lib/data';
-import type { ActivePatrol } from '@/app/dashboard/patrols/combat/page';
+import type { ActivePatrol, PatrolQuestion } from '@/app/dashboard/patrols/combat/page';
 import { getPatrolSettings } from './manage-patrols';
 import { gradePatrolAnswerFlow } from './grade-patrol-answer';
 import { logAvatarEvent } from '@/lib/avatar-log';
@@ -30,6 +31,15 @@ export interface PatrolTurnResult {
     } | null;
     error?: string;
 }
+
+const shuffleArray = <T,>(array: T[]): T[] => {
+    const newArray = [...array];
+    for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+    }
+    return newArray;
+};
 
 export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<PatrolTurnResult> {
     const { studentUid, teacherUid, answer } = input;
@@ -150,7 +160,19 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
                 transaction.delete(patrolRef);
             } else {
+                // Fetch a new question if the monster is not defeated
+                const adminDb = getAdminDb();
+                const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`).where('difficulty', '==', patrol.monster.difficulty);
+                const questionsSnapshot = await questionsQuery.get();
+                if (questionsSnapshot.empty) {
+                    throw new Error(`No more patrol questions available for ${patrol.monster.difficulty}. The patrol must end.`);
+                }
+                const questions = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
+                
+                const newQuestion = shuffleArray(questions)[0];
+
                 patrolUpdates['monsterCurrentHp'] = monsterCurrentHp;
+                patrolUpdates['question'] = newQuestion; // Set the new question
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
             }

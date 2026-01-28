@@ -60,7 +60,6 @@ function PatrolCombatContent() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [timeLeft, setTimeLeft] = useState(180);
 
-    // New state for turn results
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
     const [isPlayerDefeated, setIsPlayerDefeated] = useState(false);
 
@@ -87,8 +86,8 @@ function PatrolCombatContent() {
         let unsubPatrol: () => void;
 
         const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
-        unsubStudent = onSnapshot(studentRef, (doc) => {
-            const studentData = doc.data() as Student;
+        unsubStudent = onSnapshot(studentRef, (docSnap) => {
+            const studentData = docSnap.data() as Student;
             setStudent(studentData);
             if (studentData.hp <= 0) {
                 setIsPlayerDefeated(true);
@@ -99,8 +98,9 @@ function PatrolCombatContent() {
         unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
             if (docSnap.exists()) {
                 setPatrol(docSnap.data() as ActivePatrol);
+                setTimeLeft(180); // Reset timer on new question
+                setAnswer(''); // Clear answer on new question
             } else {
-                // If patrol doc is gone, it might be because we won. Check turnResult.
                 if (!turnResult?.monsterDefeated) {
                     setError('Your patrol session has ended.');
                 }
@@ -135,6 +135,7 @@ function PatrolCombatContent() {
         }
     }, [answer, isSubmitting, toast, teacherUid, user]);
 
+    // Timer countdown effect
     useEffect(() => {
         if (isSubmitting || !patrol || timeLeft <= 0 || turnResult) return;
 
@@ -151,6 +152,18 @@ function PatrolCombatContent() {
 
         return () => clearInterval(timer);
     }, [isSubmitting, patrol, timeLeft, handleSubmitAnswer, turnResult]);
+
+    // Effect to auto-advance after showing turn results
+    useEffect(() => {
+        if (turnResult && !turnResult.monsterDefeated) {
+            const timer = setTimeout(() => {
+                setTurnResult(null); // Clear result to show next question
+                setIsSubmitting(false);
+            }, 4000); // Show results for 4 seconds
+            return () => clearTimeout(timer);
+        }
+    }, [turnResult]);
+
 
     const handleNextEncounter = () => {
         // This will effectively reset the component to fetch a new encounter
@@ -252,7 +265,7 @@ function PatrolCombatContent() {
                         </CardHeader>
                         <CardContent>
                              {turnResult ? (
-                                <TurnResultDisplay result={turnResult} onNext={handleNextEncounter} />
+                                <TurnResultDisplay result={turnResult} />
                             ) : (
                                 <Textarea
                                     value={answer}
@@ -308,8 +321,8 @@ function PatrolCombatContent() {
     );
 }
 
-const TurnResultDisplay = ({ result, onNext }: { result: PatrolTurnResult, onNext: () => void }) => (
-    <div className="text-center space-y-4 animate-in fade-in-50">
+const TurnResultDisplay = ({ result }: { result: PatrolTurnResult }) => (
+    <div className="text-center space-y-4 animate-in fade-in-50 h-[218px] flex flex-col justify-center">
         <div className="space-y-2">
             {result.isCorrect ? (
                 <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
@@ -329,7 +342,8 @@ const TurnResultDisplay = ({ result, onNext }: { result: PatrolTurnResult, onNex
                 <p>{result.monsterPowerUsed.description}</p>
             </div>
         )}
-        <Button size="lg" onClick={onNext} className="mt-4">Next Encounter</Button>
+        <Loader2 className="h-8 w-8 animate-spin mx-auto mt-4" />
+        <p className="text-muted-foreground">Preparing next question...</p>
     </div>
 );
 

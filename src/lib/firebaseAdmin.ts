@@ -1,3 +1,4 @@
+
 /**
  * SACROSANCT: DO NOT TOUCH
  * This file contains the working and tested Firebase Admin SDK initialization logic.
