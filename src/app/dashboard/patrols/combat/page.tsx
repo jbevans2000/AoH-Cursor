@@ -20,6 +20,7 @@ import Image from 'next/image';
 import { Label } from '@/components/ui/label';
 import { handlePatrolTurn, fleePatrol, handlePatrolDefeat, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
 import { cn } from '@/lib/utils';
+import type { Timestamp } from 'firebase/firestore';
 
 
 export interface ActivePatrol {
@@ -45,6 +46,42 @@ const formatTime = (totalSeconds: number) => {
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
     return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+};
+
+const CountdownTimer = ({ expiryTimestamp }: { expiryTimestamp: Timestamp | undefined }) => {
+    const [timeLeft, setTimeLeft] = useState(60);
+
+    useEffect(() => {
+        if (!expiryTimestamp) return;
+
+        const interval = setInterval(() => {
+            const now = new Date().getTime();
+            const ends = expiryTimestamp.toDate().getTime();
+            const secondsLeft = Math.round(Math.max(0, (ends - now) / 1000));
+            setTimeLeft(secondsLeft);
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [expiryTimestamp]);
+    
+    const isUrgent = timeLeft <= 10 && timeLeft > 0;
+
+    if (isUrgent) {
+        return (
+             <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center animate-in fade-in-50 pointer-events-none">
+                <div className="text-center animate-pulse">
+                    <p className="text-9xl font-bold font-mono text-destructive drop-shadow-[0_0_10px_rgba(255,0,0,0.8)]">{timeLeft}</p>
+                </div>
+            </div>
+        )
+    }
+
+    return (
+        <div className="flex items-center justify-center gap-2 text-2xl font-bold font-mono text-red-500">
+            <Hourglass className="h-6 w-6" />
+            <span>{timeLeft}</span>
+        </div>
+    );
 };
 
 function PatrolCombatContent() {
@@ -289,10 +326,7 @@ function PatrolCombatContent() {
                             <div className="flex justify-between items-center">
                                 <CardTitle>Question</CardTitle>
                                 {turnResult === null && (
-                                    <div className="flex items-center gap-2 text-2xl font-bold font-mono text-yellow-400">
-                                        <Timer className="h-6 w-6" />
-                                        <span>{formatTime(timeLeft)}</span>
-                                    </div>
+                                    <CountdownTimer expiryTimestamp={patrol.startedAt ? new Date(patrol.startedAt.seconds * 1000 + 180000) : undefined} />
                                 )}
                             </div>
                              <CardDescription>{patrol!.question.text}</CardDescription>
