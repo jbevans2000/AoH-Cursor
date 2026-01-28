@@ -109,8 +109,15 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
                         switch (powerToCheck) {
                             case 'healSelf':
-                                patrol.monsterCurrentHp = Math.min(patrol.monster.maxHp, patrol.monsterCurrentHp + powerValue);
-                                monsterPowerResult = { name: 'Heal Self', description: `The ${patrol.monster.name} focused its energy and healed for ${powerValue} HP!` };
+                                if (patrol.monsterCurrentHp < patrol.monster.maxHp) {
+                                    const oldHp = patrol.monsterCurrentHp;
+                                    const newHp = Math.min(patrol.monster.maxHp, patrol.monsterCurrentHp + powerValue);
+                                    const healedAmount = newHp - oldHp;
+                                    patrol.monsterCurrentHp = newHp;
+                                    if (healedAmount > 0) {
+                                        monsterPowerResult = { name: 'Heal Self', description: `The ${patrol.monster.name} focused its energy and healed for ${healedAmount} HP!` };
+                                    }
+                                }
                                 break;
                             case 'damageHero':
                                 totalDamageTaken += powerValue;
@@ -124,7 +131,6 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                                 const newVulnerability = Math.max(0, patrol.monster.vulnerability - powerValue);
                                 patrol.monster.vulnerability = newVulnerability;
                                 
-                                // Recalculate damage dealt for this turn with new vulnerability
                                 maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5));
                                 if (score > 0) damageDealt = Math.ceil(maxDamage * score);
 
