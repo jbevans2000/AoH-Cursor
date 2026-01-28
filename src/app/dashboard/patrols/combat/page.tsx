@@ -29,6 +29,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import type { PatrolPower, PatrolPowerType } from '@/lib/patrol-powers';
 import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
 import { usePatrolPower } from '@/ai/flows/use-patrol-power';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+
 
 export interface ActivePatrol {
     monster: Monster;
@@ -37,8 +39,9 @@ export interface ActivePatrol {
     startedAt: any;
     damageBuff?: number;
     defenseBuff?: number;
-    shieldAmount?: number; // New field for one-time shields
+    shieldAmount?: number;
     powerUsersThisRound?: string[];
+    queuedDamage?: number;
     history?: {
         question: PatrolQuestion;
         answer: string;
@@ -317,6 +320,8 @@ function PatrolCombatContent() {
     // Dialog state
     const [isItemUseOpen, setIsItemUseOpen] = useState(false);
     const [isPowerUseOpen, setIsPowerUseOpen] = useState(false);
+    const [isFleeConfirmOpen, setIsFleeConfirmOpen] = useState(false);
+    const [isFleeing, setIsFleeing] = useState(false);
     
     const [powerUseMessage, setPowerUseMessage] = useState<string | null>(null);
 
@@ -332,7 +337,7 @@ function PatrolCombatContent() {
             setHasInteracted(true);
             const audio = audioRef.current;
             if (audio) {
-                audio.volume = 0.2; // Start at a reasonable volume
+                audio.volume = 0.2;
                 audio.play().catch(e => console.error("Audio play failed on interaction:", e));
             }
         }
@@ -381,8 +386,7 @@ function PatrolCombatContent() {
                     if (docSnap.exists()) {
                         setPatrol(docSnap.data() as ActivePatrol);
                     } else {
-                        // If there's no active patrol, check if there's a victory summary to redirect to.
-                        if (victorySummary === null) { // Only redirect if not already on victory screen
+                        if (victorySummary === null) {
                             setError("Your patrol session could not be found. It may have ended.");
                         }
                     }
@@ -452,7 +456,7 @@ function PatrolCombatContent() {
             }
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
-            setIsSubmitting(false); // Allow user to try again
+            setIsSubmitting(false);
         }
     }, [answer, toast, teacherUid, user, onFirstInteraction, router]);
 
@@ -508,7 +512,7 @@ function PatrolCombatContent() {
     
     const handleFlee = async () => {
         if (!teacherUid || !user) return;
-        setIsSubmitting(true);
+        setIsFleeing(true);
         try {
             const result = await fleePatrol(teacherUid, user.uid);
             if (result.success) {
@@ -522,8 +526,9 @@ function PatrolCombatContent() {
             }
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Could not flee', description: error.message });
-            setIsSubmitting(false); // Allow another action
+            setIsFleeing(false);
         }
+        setIsFleeConfirmOpen(false);
     };
 
     const hasUsedPowerThisRound = useMemo(() => {
@@ -572,6 +577,23 @@ function PatrolCombatContent() {
 
     return (
         <>
+        <AlertDialog open={isFleeConfirmOpen} onOpenChange={setIsFleeConfirmOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure you want to flee?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        You will escape the battle, but you may lose some gold in your haste! You will not receive any rewards for this patrol.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel disabled={isFleeing}>Stay and Fight</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleFlee} disabled={isFleeing} className="bg-destructive hover:bg-destructive/90">
+                        {isFleeing && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                        Flee Battle
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
          <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
          <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
          <div 
@@ -620,7 +642,7 @@ function PatrolCombatContent() {
                             {victorySummary ? (
                                 <VictoryDisplay result={victorySummary} router={router} />
                             ) : turnResult ? (
-                                <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={handleFlee} />
+                                <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={() => setIsFleeConfirmOpen(true)} />
                             ) : isSubmitting ? (
                                  <div className="flex items-center justify-center h-48">
                                     <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -641,7 +663,8 @@ function PatrolCombatContent() {
                             )}
                         </CardContent>
                         {!victorySummary && !turnResult && !isSubmitting && (
-                             <CardFooter className="flex justify-end">
+                             <CardFooter className="flex justify-between items-center">
+                                <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
                                 <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer()}>
                                     {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
                                     Submit Answer

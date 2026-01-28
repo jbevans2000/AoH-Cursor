@@ -104,6 +104,9 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 damageDealt = Math.ceil(maxDamage * score);
             }
             
+            // Add damage from powers queued this round
+            damageDealt += patrol.queuedDamage || 0;
+            
             const isPotentiallyDefeated = (patrol.monsterCurrentHp - damageDealt) <= 0;
             let totalDamageTakenFromPowers = 0;
             let monsterPowerResult: { name: string; description: string } | null = null;
@@ -260,6 +263,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 patrolUpdates['history'] = newHistory;
                 patrolUpdates['shieldAmount'] = patrol.shieldAmount || 0;
                 patrolUpdates['powerUsersThisRound'] = [];
+                patrolUpdates['queuedDamage'] = 0; // Reset for next round
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
 

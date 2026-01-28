@@ -73,8 +73,8 @@ export async function usePatrolPower(input: UsePowerInput): Promise<ActionRespon
                     message += ` Your defense is increased by ${power.buffAmount}.`;
                     break;
                 case 'damage':
-                    // This will now be handled by patrol-combat-turn logic
-                    // We just need to log it or queue it if needed
+                    patrolUpdates.queuedDamage = increment(power.damageAmount || 0);
+                    message += ` You prepare to unleash ${power.damageAmount} extra damage.`;
                     break;
                 case 'shield':
                     patrolUpdates.shieldAmount = increment(power.shieldAmount || 0);
