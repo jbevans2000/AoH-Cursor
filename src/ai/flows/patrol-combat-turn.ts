@@ -259,6 +259,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 patrolUpdates['question'] = newQuestion; 
                 patrolUpdates['history'] = newHistory;
                 patrolUpdates['shieldAmount'] = patrol.shieldAmount || 0;
+                patrolUpdates['powerUsersThisRound'] = [];
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
 

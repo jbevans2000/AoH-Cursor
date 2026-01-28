@@ -1,11 +1,11 @@
 
 'use server';
 
-import { doc, runTransaction, increment, updateDoc, getDoc } from 'firebase/firestore';
+import { doc, runTransaction, increment, updateDoc, getDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { PatrolPower } from '@/lib/patrol-powers';
-import { getPatrolPowerSettings } from './manage-patrol-powers';
+import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
 
 interface UsePowerInput {
     teacherUid: string;
@@ -40,7 +40,11 @@ export async function usePatrolPower(input: UsePowerInput): Promise<ActionRespon
             if (!patrolSnap.exists()) throw new Error("Not in an active patrol.");
 
             const student = studentSnap.data() as Student;
-            const patrol = patrolSnap.data();
+            const patrol = patrolSnap.data() as any; // Using any for new property
+
+            if (patrol.powerUsersThisRound && patrol.powerUsersThisRound.includes(student.uid)) {
+                throw new Error("You may only use one power per round.");
+            }
             
             const allPowers = Object.values(allPowerSettings).flatMap(classPowers => Object.values(classPowers).flat());
             const power = allPowers.find(p => p.name === powerName);
@@ -50,7 +54,9 @@ export async function usePatrolPower(input: UsePowerInput): Promise<ActionRespon
             if (student.mp < power.mpCost) throw new Error("Not enough MP.");
 
             const studentUpdates: { [key: string]: any } = { mp: increment(-power.mpCost) };
-            const patrolUpdates: { [key: string]: any } = {};
+            const patrolUpdates: { [key: string]: any } = {
+                powerUsersThisRound: arrayUnion(student.uid)
+            };
             let message = `You used ${power.name}!`;
 
             switch(power.type) {

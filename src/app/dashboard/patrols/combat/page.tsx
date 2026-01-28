@@ -38,6 +38,7 @@ export interface ActivePatrol {
     damageBuff?: number;
     defenseBuff?: number;
     shieldAmount?: number; // New field for one-time shields
+    powerUsersThisRound?: string[];
     history?: {
         question: PatrolQuestion;
         answer: string;
@@ -132,7 +133,7 @@ function ItemUseDialog({ isOpen, onOpenChange, student, onUseItem }: { isOpen: b
     )
 }
 
-function PowerUseDialog({ isOpen, onOpenChange, student, onUsePower }: { isOpen: boolean; onOpenChange: (open: boolean) => void; student: Student; onUsePower: (power: PatrolPower) => Promise<void>; }) {
+function PowerUseDialog({ isOpen, onOpenChange, student, onUsePower, hasUsedPowerThisRound }: { isOpen: boolean; onOpenChange: (open: boolean) => void; student: Student; onUsePower: (power: PatrolPower) => Promise<void>; hasUsedPowerThisRound: boolean; }) {
     const [powerSettings, setPowerSettings] = useState<any>(null);
     const [isUsing, setIsUsing] = useState<string | null>(null);
 
@@ -176,7 +177,7 @@ function PowerUseDialog({ isOpen, onOpenChange, student, onUsePower }: { isOpen:
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <span className="font-bold text-lg text-blue-400">{power.mpCost} MP</span>
-                                        <Button size="sm" onClick={() => handleUse(power)} disabled={!canAfford || !!isUsing}>
+                                        <Button size="sm" onClick={() => handleUse(power)} disabled={!canAfford || !!isUsing || hasUsedPowerThisRound}>
                                             {isUsing === power.name ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Use'}
                                         </Button>
                                     </div>
@@ -524,6 +525,11 @@ function PatrolCombatContent() {
             setIsSubmitting(false); // Allow another action
         }
     };
+
+    const hasUsedPowerThisRound = useMemo(() => {
+        if (!patrol?.powerUsersThisRound || !user) return false;
+        return patrol.powerUsersThisRound.includes(user.uid);
+    }, [patrol, user]);
     
     if (isLoading) {
         return (
@@ -567,7 +573,7 @@ function PatrolCombatContent() {
     return (
         <>
          <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
-         <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} />
+         <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
          <div 
             className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
             onPointerDown={onFirstInteraction}
@@ -681,10 +687,10 @@ function PatrolCombatContent() {
                          </div>
                     </CardContent>
                      <CardFooter className="flex justify-center gap-4 pt-4">
-                        <Button variant="outline" onClick={() => setIsPowerUseOpen(true)}>
+                        <Button variant="outline" onClick={() => setIsPowerUseOpen(true)} disabled={isSubmitting || hasUsedPowerThisRound}>
                             <Sparkles className="mr-2 h-4 w-4"/> Use Power
                         </Button>
-                        <Button variant="outline" onClick={() => setIsItemUseOpen(true)}>
+                        <Button variant="outline" onClick={() => setIsItemUseOpen(true)} disabled={isSubmitting}>
                             <Book className="mr-2 h-4 w-4"/> Use Item
                         </Button>
                     </CardFooter>
