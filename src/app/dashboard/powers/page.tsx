@@ -7,7 +7,8 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
-import { getPatrolPowerSettings, type PatrolPower, type ClassPatrolPowers } from '@/lib/patrol-powers';
+import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
+import type { PatrolPower, ClassPatrolPowers } from '@/lib/patrol-powers';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -173,6 +174,7 @@ export default function PatrolPowersPage() {
 
     const unlockedTierCount = useMemo(() => {
         const counts: { [tier: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0 };
+        if (!classPowers) return counts;
         const allClassPowers = Object.values(classPowers).flat();
         unlockedPowers.forEach(powerName => {
             const power = allClassPowers.find(p => p.name === powerName);
@@ -219,6 +221,7 @@ export default function PatrolPowersPage() {
                             </CardHeader>
                             <CardContent className="space-y-8">
                                 {tiers.map(tier => {
+                                    if (!classPowers) return null;
                                     const powersInTier = Object.values(classPowers).flat().filter(p => p.tier === tier);
                                     const isTierLocked = tier > 1 && unlockedTierCount[tier - 1] < 5;
                                     

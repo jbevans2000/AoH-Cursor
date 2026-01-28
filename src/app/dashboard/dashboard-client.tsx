@@ -559,17 +559,37 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
           </div>
 
           {/* Out of Combat Powers Section */}
-          {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
-            <div className="pt-6">
-              <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
-                <Flame className="mr-4 h-8 w-8" />
-                Cast Powers
-              </Button>
-            </div>
-          )}
-          
+          <div className="pt-6">
+            {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
+              <div className="flex justify-center gap-4 mt-4">
+                {(student.class === "Mage" ? magePowers : student.class === "Healer" ? healerPowers : guardianPowers).map((power) => (
+                  <Tooltip key={power.name}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="w-24 h-24 rounded-full border-4 bg-background/80 overflow-hidden disabled:opacity-50"
+                        onClick={() => handleOpenPowerDialog(power.name)}
+                        disabled={student.level < power.level}
+                      >
+                        <Image src={power.imageUrl} alt={power.name} width={100} height={100} className="rounded-full object-cover" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-xs whitespace-normal">
+                      <p className="font-bold">
+                        {power.name} (Lvl {power.level})
+                      </p>
+                      <p>{power.description}</p>
+                      <p className="text-blue-500 font-semibold">Cost: {power.mpCost > 0 ? `${power.mpCost} MP` : "Special"}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </TooltipProvider>
   );
 }
+
