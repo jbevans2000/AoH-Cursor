@@ -46,12 +46,13 @@ import {
 } from "@/components/ui/alert-dialog"
 import { ChallengeDialog } from '@/components/dashboard/challenge-dialog';
 import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
+import { getPatrolSettings, type PatrolSettings } from '@/ai/flows/manage-patrols';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { AvatarLogDialog } from '@/components/dashboard/avatar-log-dialog';
 import { xpForLevel as defaultXpTable } from "@/lib/game-mechanics";
 import { OutOfCombatPowerDialog } from '@/components/dashboard/out-of-combat-power-dialog';
 import Image from "next/image";
-import { ImpersonationBanner } from "@/components/dashboard/impersonation-banner";
+import { ImpersonationBanner } from "./impersonation-banner";
 
 interface DashboardClientProps {
   student: Student;
@@ -70,6 +71,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   const [activeDuelRequest, setActiveDuelRequest] = useState<any>(null);
   const [isAvatarLogOpen, setIsAvatarLogOpen] = useState(false);
   const [duelSettings, setDuelSettings] = useState<DuelSettings | null>(null);
+  const [patrolSettings, setPatrolSettings] = useState<PatrolSettings | null>(null);
   const [levelingTable, setLevelingTable] = useState(defaultXpTable);
   const [isPowerDialogOpen, setIsPowerDialogOpen] = useState(false);
   const [powerToCast, setPowerToCast] = useState<OutOfCombatPower | null>(null);
@@ -135,10 +137,9 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
   useEffect(() => {
     if (!student.teacherUid || isTeacherPreview) return;
 
-    // Fetch duel settings
-    getDuelSettings(student.teacherUid).then((settings) => {
-      setDuelSettings(settings);
-    });
+    // Fetch settings
+    getDuelSettings(student.teacherUid).then(setDuelSettings);
+    getPatrolSettings(student.teacherUid).then(setPatrolSettings);
 
     const duelsRef = collection(db, "teachers", student.teacherUid, "duels");
     const q = query(duelsRef, where("opponentUid", "==", student.uid), where("status", "==", "pending"));
@@ -193,6 +194,18 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
       });
     }
   };
+  
+  const handlePatrolsClick = () => {
+    if (patrolSettings?.isPatrolsEnabled ?? true) {
+      router.push("/dashboard/patrols");
+    } else {
+      toast({
+        title: "Patrols Paused",
+        description: "The Guild Leader has currently paused Patrols. Check back later!",
+      });
+    }
+  };
+
 
   const handleCheckCompany = async () => {
     if (!student.companyId || !student.teacherUid) {
@@ -372,7 +385,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
               </Link>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                         <div tabIndex={0} className={`col-span-1 ${isTrainingDone ? 'cursor-not-allowed' : ''}`}>
+                         <div tabIndex={0} className={`col-span-2 ${isTrainingDone ? 'cursor-not-allowed' : ''}`}>
                              <Button
                                 size="lg"
                                 className="w-full py-8 text-lg justify-center bg-yellow-500 text-black hover:bg-yellow-600"
@@ -394,14 +407,28 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
                     )}
                 </Tooltip>
                 
-                <Link href="/dashboard/patrols" passHref className="col-span-1">
-                    <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-500 text-white hover:bg-green-600">
-                        <div className="flex items-center justify-center">
-                            <Footprints className="mr-4 h-8 w-8" />
-                            <span>Go on Patrol</span>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div tabIndex={0} className={`col-span-1 ${!(patrolSettings?.isPatrolsEnabled ?? true) ? 'cursor-not-allowed' : ''}`}>
+                            <Button
+                                size="lg"
+                                className="w-full py-8 text-lg justify-center bg-green-500 text-white hover:bg-green-600"
+                                disabled={!(patrolSettings?.isPatrolsEnabled ?? true)}
+                                onClick={handlePatrolsClick}
+                            >
+                                <div className="flex items-center justify-center">
+                                    <Footprints className="mr-4 h-8 w-8" />
+                                    <span>Go on Patrol</span>
+                                </div>
+                            </Button>
                         </div>
-                    </Button>
-                </Link>
+                    </TooltipTrigger>
+                    {!(patrolSettings?.isPatrolsEnabled ?? true) && (
+                        <TooltipContent>
+                            <p>The Guild Leader has currently paused Patrols. Check back later!</p>
+                        </TooltipContent>
+                    )}
+                </Tooltip>
                 
                  <Tooltip>
                     <TooltipTrigger asChild>
@@ -559,37 +586,19 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
           </div>
 
           {/* Out of Combat Powers Section */}
-          <div className="pt-6">
-            {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
-              <div className="flex justify-center gap-4 mt-4">
-                {(student.class === "Mage" ? magePowers : student.class === "Healer" ? healerPowers : guardianPowers).map((power) => (
-                  <Tooltip key={power.name}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="w-24 h-24 rounded-full border-4 bg-background/80 overflow-hidden disabled:opacity-50"
-                        onClick={() => handleOpenPowerDialog(power.name)}
-                        disabled={student.level < power.level}
-                      >
-                        <Image src={power.imageUrl} alt={power.name} width={100} height={100} className="rounded-full object-cover" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-xs whitespace-normal">
-                      <p className="font-bold">
-                        {power.name} (Lvl {power.level})
-                      </p>
-                      <p>{power.description}</p>
-                      <p className="text-blue-500 font-semibold">Cost: {power.mpCost > 0 ? `${power.mpCost} MP` : "Special"}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
-              </div>
-            )}
-          </div>
+          {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
+            <div className="pt-6">
+              <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
+                <Flame className="mr-4 h-8 w-8" />
+                Cast Powers
+              </Button>
+            </div>
+          )}
+          
         </div>
       </div>
     </TooltipProvider>
   );
 }
 
+    
