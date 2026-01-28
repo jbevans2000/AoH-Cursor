@@ -454,7 +454,7 @@ function PatrolCombatContent() {
             toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
             setIsSubmitting(false); // Allow user to try again
         }
-    }, [answer, toast, teacherUid, user, onFirstInteraction, router]);
+    }, [answer, toast, teacherUid, user, onFirstInteraction]);
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -650,7 +650,7 @@ function PatrolCombatContent() {
                     <CardHeader>
                         <CardTitle className="text-center">{student.characterName}</CardTitle>
                     </CardHeader>
-                    <CardContent className="grid grid-cols-1 md:grid-cols-6 gap-4 items-center">
+                    <CardContent className="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
                          <div className="space-y-2">
                             <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
                             <Progress value={studentHpPercentage} className="h-4" />
@@ -673,15 +673,15 @@ function PatrolCombatContent() {
                             <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
                              <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
                          </div>
-                         <div className="flex gap-2 justify-center">
-                            <Button variant="outline" onClick={() => setIsPowerUseOpen(true)}>
-                                <Sparkles className="mr-2 h-4 w-4"/> Use Power
-                            </Button>
-                            <Button variant="outline" onClick={() => setIsItemUseOpen(true)}>
-                                <Book className="mr-2 h-4 w-4"/> Use Item
-                            </Button>
-                         </div>
                     </CardContent>
+                     <CardFooter className="flex justify-center gap-4 pt-4">
+                        <Button variant="outline" onClick={() => setIsPowerUseOpen(true)}>
+                            <Sparkles className="mr-2 h-4 w-4"/> Use Power
+                        </Button>
+                        <Button variant="outline" onClick={() => setIsItemUseOpen(true)}>
+                            <Book className="mr-2 h-4 w-4"/> Use Item
+                        </Button>
+                    </CardFooter>
                 </Card>
              </div>
         </div>
@@ -697,3 +697,5 @@ export default function Page() {
         </Suspense>
     )
 }
+
+    
