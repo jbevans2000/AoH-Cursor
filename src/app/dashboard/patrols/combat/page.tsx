@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
@@ -48,7 +48,7 @@ const formatTime = (totalSeconds: number) => {
     return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 };
 
-const CountdownTimer = ({ expiryTimestamp }: { expiryTimestamp: Timestamp | undefined }) => {
+const CountdownTimer = ({ expiryTimestamp }: { expiryTimestamp: Date | undefined }) => {
     const [timeLeft, setTimeLeft] = useState(180);
 
     useEffect(() => {
@@ -56,7 +56,7 @@ const CountdownTimer = ({ expiryTimestamp }: { expiryTimestamp: Timestamp | unde
 
         const interval = setInterval(() => {
             const now = new Date().getTime();
-            const ends = expiryTimestamp.toDate().getTime();
+            const ends = expiryTimestamp.getTime();
             const secondsLeft = Math.round(Math.max(0, (ends - now) / 1000));
             setTimeLeft(secondsLeft);
         }, 1000);
@@ -465,3 +465,5 @@ export default function Page() {
         </Suspense>
     )
 }
+
+    
