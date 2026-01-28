@@ -1,25 +1,28 @@
+
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
-import type { Monster, PatrolQuestion } from '@/lib/patrols';
+import type { Monster, PatrolQuestion, PatrolSettings } from '@/lib/patrols';
 import { generateDefeatText } from '@/ai/flows/generate-defeat-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins, Trophy, Hourglass, Skull } from 'lucide-react';
+import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins, Trophy, Hourglass, Skull, VolumeX, Volume1, Volume2 as VolumeIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
 import { handlePatrolTurn, fleePatrol, handlePatrolDefeat, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
+import { getPatrolSettings } from '@/ai/flows/manage-patrols';
 import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
+import { Slider } from '@/components/ui/slider';
 
 
 export interface ActivePatrol {
@@ -41,6 +44,75 @@ const locationData = {
     }
 };
 
+function VolumeControl({ audioRef, onFirstInteraction }: { audioRef: React.RefObject<HTMLAudioElement>; onFirstInteraction: () => void; }) {
+    const [volume, setVolume] = useState(20); 
+
+    const handleVolumeChange = (value: number[]) => {
+        onFirstInteraction(); // Signal interaction on any slider move
+        const newVolume = value[0];
+        setVolume(newVolume);
+        if (audioRef.current) {
+            audioRef.current.volume = newVolume / 100;
+        }
+    };
+    
+    const getVolumeIcon = () => {
+        if (volume === 0) return <VolumeX className="h-6 w-6" />;
+        if (volume <= 50) return <Volume1 className="h-6 w-6" />;
+        return <VolumeIcon className="h-6 w-6" />;
+    };
+
+    return (
+        <div className="fixed bottom-4 right-4 z-50 w-48 p-4 rounded-lg bg-black/50 backdrop-blur-sm text-white">
+            <p className="text-xs text-center mb-1">Volume</p>
+            <div className="flex items-center gap-2">
+                {getVolumeIcon()}
+                <Slider
+                    value={[volume]}
+                    onValueChange={handleVolumeChange}
+                    max={100}
+                    step={1}
+                />
+            </div>
+        </div>
+    );
+}
+
+const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction }: {
+    patrol: ActivePatrol | null;
+    settings: PatrolSettings | null;
+    audioRef: React.RefObject<HTMLAudioElement>;
+    onFirstInteraction: () => void;
+}) => {
+    useEffect(() => {
+        const audio = audioRef.current;
+        if (!audio || !patrol || !settings?.music) return;
+        
+        const difficulty = patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music;
+        const musicUrl = settings.music[difficulty];
+
+        if (musicUrl) {
+            if (audio.src !== musicUrl) {
+                audio.src = musicUrl;
+            }
+            audio.play().catch(e => console.error("Audio play failed:", e));
+        } else {
+            audio.pause();
+        }
+    }, [patrol, settings, audioRef]);
+    
+    const difficulty = patrol?.monster.difficulty.toLowerCase() as keyof typeof settings.music;
+    const musicUrl = settings?.music?.[difficulty];
+
+    return (
+        <>
+            <audio ref={audioRef} loop />
+            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} />}
+        </>
+    );
+}
+
+
 function PatrolCombatContent() {
     const router = useRouter();
     const { toast } = useToast();
@@ -48,6 +120,7 @@ function PatrolCombatContent() {
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
     const [patrol, setPatrol] = useState<ActivePatrol | null>(null);
+    const [settings, setSettings] = useState<PatrolSettings | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [answer, setAnswer] = useState('');
@@ -55,6 +128,21 @@ function PatrolCombatContent() {
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
     const [isPlayerDefeated, setIsPlayerDefeated] = useState(false);
+
+    // Audio State
+    const audioRef = useRef<HTMLAudioElement>(null);
+    const [hasInteracted, setHasInteracted] = useState(false);
+
+    const onFirstInteraction = useCallback(() => {
+        if (!hasInteracted) {
+            setHasInteracted(true);
+            const audio = audioRef.current;
+            if (audio) {
+                audio.volume = 0.2; // Start at a reasonable volume
+                audio.play().catch(e => console.error("Audio play failed on interaction:", e));
+            }
+        }
+    }, [hasInteracted]);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -75,20 +163,21 @@ function PatrolCombatContent() {
     useEffect(() => {
         if (!teacherUid || !user) return;
         
-        let unsubStudent: () => void;
-        let unsubPatrol: () => void;
+        const unsubs: (()=>void)[] = [];
 
+        getPatrolSettings(teacherUid).then(setSettings);
+        
         const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
-        unsubStudent = onSnapshot(studentRef, (docSnap) => {
+        unsubs.push(onSnapshot(studentRef, (docSnap) => {
             const studentData = docSnap.data() as Student;
             setStudent(studentData);
             if (studentData.hp <= 0) {
                 setIsPlayerDefeated(true);
             }
-        });
+        }));
 
         const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
-        unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
+        unsubs.push(onSnapshot(patrolRef, (docSnap) => {
             if (docSnap.exists()) {
                 setPatrol(docSnap.data() as ActivePatrol);
                 setAnswer(''); // Clear answer on new question
@@ -98,17 +187,15 @@ function PatrolCombatContent() {
                 }
             }
             setIsLoading(false);
-        });
+        }));
 
-        return () => {
-            unsubStudent();
-            unsubPatrol();
-        };
+        return () => unsubs.forEach(unsub => unsub());
     }, [teacherUid, user, turnResult]);
     
     const handleSubmitAnswer = useCallback(async () => {
         if (isSubmitting || !teacherUid || !user) return;
-
+        
+        onFirstInteraction();
         setIsSubmitting(true);
         
         try {
@@ -122,7 +209,7 @@ function PatrolCombatContent() {
              toast({ variant: 'destructive', title: 'Submission Error', description: error.message });
              setIsSubmitting(false); // Allow retry on error
         }
-    }, [answer, isSubmitting, toast, teacherUid, user]);
+    }, [answer, isSubmitting, toast, teacherUid, user, onFirstInteraction]);
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -232,6 +319,7 @@ function PatrolCombatContent() {
          <div 
             className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
         >
+            <AudioPlayer patrol={patrol} settings={settings} audioRef={audioRef} onFirstInteraction={onFirstInteraction} />
             <Image
                 src={locationInfo.bg}
                 alt={`${patrol!.monster.difficulty} background`}
