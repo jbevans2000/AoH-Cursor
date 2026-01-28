@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
@@ -11,7 +11,7 @@ import type { Monster, PatrolQuestion } from '@/lib/patrols';
 
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,6 +19,7 @@ import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer } f
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
+import { handlePatrolTurn } from '@/ai/flows/patrol-combat-turn';
 
 interface ActivePatrol {
     monster: Monster;
@@ -64,10 +65,19 @@ function PatrolCombatContent() {
         if (isTimeout) {
             toast({ title: "Time's Up!", description: "Submitting your current answer for grading." });
         }
-        // In Phase 4, this will call the AI grading flow.
-        console.log("Submitting answer:", isTimeout ? "TIMEOUT" : answer);
-        // For now, we'll just log and wait for the next phase.
+        
+        try {
+            await handlePatrolTurn(answer);
+            // This is where Phase 4 logic will go.
+            // For now, we'll just log and maybe show a placeholder success.
+             toast({ title: "Answer Submitted", description: "Awaiting grading from the Oracle..." });
+        } catch (error: any) {
+             toast({ variant: 'destructive', title: 'Submission Error', description: error.message });
+             setIsSubmitting(false); // Allow retry on error
+        }
+
     }, [answer, isSubmitting, toast]);
+
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -258,3 +268,5 @@ export default function Page() {
         </Suspense>
     )
 }
+
+    
