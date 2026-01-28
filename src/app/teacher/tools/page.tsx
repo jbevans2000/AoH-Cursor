@@ -75,38 +75,13 @@ const tools = [
         editPath: '/teacher/tools/wheel-of-fate/edit',
         disabled: false,
         bgImage: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Classroom%20Tools%20Images%2FWheel%20of%20Fate%20Background.jpg?alt=media&token=b5fe255d-9897-495d-bbde-1ddcb2d05e49',
-    },
-    {
-        title: 'Dragon Genetics',
-        description: 'A genetics activity where students breed dragons.',
-        icon: <Dna className="h-10 w-10 text-primary" />,
-        path: '/teacher/tools/genetics-lab',
-        disabled: false,
-        bgImage: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FGenetics%20Lab.png?alt=media&token=756c91a3-294b-4876-9286-6c8411b41c66'
     }
-];
-
-const adminTools = [
-     {
-        title: 'Global 2D Forge',
-        description: 'Create and manage all 2D cosmetic items like armor and hairstyles.',
-        icon: <Diamond className="h-10 w-10 text-primary" />,
-        path: '/admin/tools/global-forge',
-        bgImage: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Classroom%20Tools%20Images%2Fenvato-labs-ai-a2624b42-7576-444f-8012-6188e7f1d441.jpg?alt=media&token=96357608-7264-4458-963d-b4b6006e8b7c'
-    },
-    {
-        title: 'Patrol Powers',
-        description: 'Manage the effects and costs of Patrol Powers.',
-        icon: <Dna className="h-10 w-10 text-primary" />,
-        path: '/admin/tools/patrol-powers',
-        bgImage: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FPatrols.jpg?alt=media&token=06a147d3-9f22-48a5-926f-40e8a7199c23'
-    },
 ];
 
 export default function ClassroomToolsPage() {
     const router = useRouter();
 
-    const ToolCard = ({ tool }: { tool: (typeof tools[0] & { editPath?: string }) | typeof adminTools[0] & { disabled?: boolean } }) => (
+    const ToolCard = ({ tool }: { tool: (typeof tools[0] & { editPath?: string }) & { disabled?: boolean } }) => (
         <Card className="relative flex flex-col justify-between h-64 p-6 rounded-lg overflow-hidden border shadow-sm bg-card transition-transform hover:scale-105 group">
             <div className="absolute inset-0">
                 <Image
@@ -174,22 +149,6 @@ export default function ClassroomToolsPage() {
                         {tools.map((tool, index) => (
                            <ToolCard key={index} tool={tool} />
                         ))}
-                    </div>
-                    
-                    <div className="pt-8">
-                         <div className="p-6 rounded-lg bg-red-900/80 backdrop-blur-sm text-white">
-                            <div className="flex items-center gap-4">
-                                <div>
-                                    <h2 className="text-2xl font-bold">Master Admin Forges</h2>
-                                    <p>Tools for creating and managing global game assets.</p>
-                                </div>
-                            </div>
-                        </div>
-                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mt-4">
-                             {adminTools.map((tool, index) => (
-                               <ToolCard key={index} tool={tool} />
-                            ))}
-                        </div>
                     </div>
                 </div>
             </main>
