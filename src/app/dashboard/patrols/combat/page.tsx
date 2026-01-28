@@ -408,33 +408,61 @@ function PatrolCombatContent() {
     );
 }
 
-const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
-    <div className="text-center space-y-4 animate-in fade-in-50 h-[218px] flex flex-col justify-between">
-        <div className="space-y-2">
-            {result.isCorrect ? (
-                <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
-            ) : (
+const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => {
+    
+    const getResultContent = () => {
+        if (result.score === 1) {
+            return (
+                <>
+                    <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
+                    <h3 className="text-2xl font-bold">Correct!</h3>
+                    <p className="text-muted-foreground">{result.feedback}</p>
+                    <div className="font-semibold text-lg text-green-600">You dealt {result.damageDealt} damage!</div>
+                </>
+            );
+        }
+        if (result.score && result.score > 0) {
+            return (
+                 <>
+                    <CheckCircle className="mx-auto h-12 w-12 text-yellow-500" />
+                    <h3 className="text-2xl font-bold">Partially Correct!</h3>
+                    <p className="text-muted-foreground">{result.feedback}</p>
+                    <div className="font-semibold text-lg text-yellow-500">
+                        You dealt {result.damageDealt} damage out of a possible {result.maxDamage}!
+                    </div>
+                </>
+            )
+        }
+        // score is 0 or undefined
+        return (
+            <>
                 <XCircle className="mx-auto h-12 w-12 text-red-500" />
+                <h3 className="text-2xl font-bold">Incorrect!</h3>
+                <p className="text-muted-foreground">{result.feedback}</p>
+                {result.damageTaken ? <p className="font-semibold text-lg text-red-600">You took {result.damageTaken} damage!</p> : null}
+            </>
+        )
+    };
+
+    return (
+        <div className="text-center space-y-4 animate-in fade-in-50 h-[218px] flex flex-col justify-between">
+            <div className="space-y-2">
+                {getResultContent()}
+            </div>
+             {result.monsterPowerUsed && (
+                <div className="p-3 rounded-md bg-purple-900/20 border border-purple-700 text-purple-300">
+                    <h4 className="font-bold">{result.monsterPowerUsed.name}</h4>
+                    <p>{result.monsterPowerUsed.description}</p>
+                </div>
             )}
-            <h3 className="text-2xl font-bold">{result.isCorrect ? "Correct!" : "Incorrect!"}</h3>
-            <p className="text-muted-foreground">{result.feedback}</p>
-            <div className="font-semibold text-lg">
-                {result.damageDealt ? <p className="text-green-600">You dealt {result.damageDealt} damage!</p> : null}
-                {result.damageTaken ? <p className="text-red-600">You took {result.damageTaken} damage!</p> : null}
+            <div className="flex justify-center gap-4 pt-4">
+                <Button variant="destructive" onClick={onFlee}>Flee!</Button>
+                <Button onClick={onContinue}>Continue the Battle</Button>
             </div>
         </div>
-        {result.monsterPowerUsed && (
-            <div className="p-3 rounded-md bg-purple-900/20 border border-purple-700 text-purple-300">
-                <h4 className="font-bold">{result.monsterPowerUsed.name}</h4>
-                <p>{result.monsterPowerUsed.description}</p>
-            </div>
-        )}
-        <div className="flex justify-center gap-4 pt-4">
-             <Button variant="destructive" onClick={onFlee}>Flee!</Button>
-             <Button onClick={onContinue}>Continue the Battle</Button>
-        </div>
-    </div>
-);
+    );
+};
+
 
 const VictoryScreen = ({ monsterName, xpGained, goldGained, onContinue, onEnd }: { monsterName: string, xpGained: number, goldGained: number, onContinue: () => void, onEnd: () => void }) => (
     <div className="flex items-center justify-center min-h-screen">
@@ -507,3 +535,4 @@ export default function Page() {
 }
 
     
+

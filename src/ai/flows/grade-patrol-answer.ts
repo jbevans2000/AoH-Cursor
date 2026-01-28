@@ -11,8 +11,8 @@ const GradeAnswerInputSchema = z.object({
 });
 
 const GradeAnswerOutputSchema = z.object({
-  isCorrect: z.boolean().describe("Whether the student's answer is considered correct."),
-  feedback: z.string().describe("Brief, 1-sentence feedback for the student explaining why the answer was correct or incorrect."),
+  score: z.number().min(0).max(1).describe("A score from 0.0 to 1.0 indicating the correctness of the answer. 1.0 is fully correct, 0.0 is completely incorrect, and values in between represent partial credit."),
+  feedback: z.string().describe("Brief, 1-2 sentence feedback for the student explaining the reasoning for the score (e.g., 'You correctly identified X, but missed Y.')"),
 });
 
 const gradeAnswerPrompt = ai.definePrompt({
@@ -20,7 +20,7 @@ const gradeAnswerPrompt = ai.definePrompt({
     model: 'googleai/gemini-2.5-flash',
     input: { schema: GradeAnswerInputSchema },
     output: { schema: GradeAnswerOutputSchema },
-    prompt: `You are an AI grading assistant for a classroom game. Your task is to evaluate a student's short-answer response based on an ideal answer and a set of keywords.
+    prompt: `You are an AI grading assistant for a classroom game. Your task is to evaluate a student's short-answer response and provide a score and feedback.
 
     Grading Sensitivity: {{{sensitivity}}}
     - Lenient: Be forgiving of typos, minor grammatical errors, and incomplete sentences as long as the core concept is present.
@@ -32,10 +32,9 @@ const gradeAnswerPrompt = ai.definePrompt({
     Student's Answer: "{{{studentAnswer}}}"
 
     Instructions:
-    1.  Compare the "Student's Answer" to the "Ideal Answer".
-    2.  Check if the "Student's Answer" contains the essential ideas or keywords. The presence of keywords is a strong indicator, but conceptual understanding is more important.
-    3.  Based on the "Grading Sensitivity", determine if the student's answer is correct. If the student answer is blank, it is incorrect.
-    4.  Provide very brief, one-sentence, constructive feedback for the student explaining your decision.
+    1.  Compare the "Student's Answer" to the "Ideal Answer" and "Keywords".
+    2.  Determine a score between 0.0 (completely incorrect) and 1.0 (perfectly correct). Assign partial credit for answers that are partially correct. A blank answer is always 0.0.
+    3.  Provide brief, 1-2 sentence constructive feedback for the student. If the answer is partially correct, the feedback MUST explain what was right and what was missing. For example: "You correctly identified X, but failed to mention Y."
 
     Respond in the specified JSON format.`,
 });

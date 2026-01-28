@@ -18,7 +18,8 @@ interface HandlePatrolTurnInput {
 
 export interface PatrolTurnResult {
     success: boolean;
-    isCorrect?: boolean;
+    score?: number;
+    maxDamage?: number;
     damageDealt?: number;
     damageTaken?: number;
     monsterDefeated?: boolean;
@@ -81,10 +82,12 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             let monsterPowerResult: { name: string; description: string } | null = null;
             const patrolUpdates: { [key: string]: any } = {};
 
-            if (gradingResult.isCorrect) {
-                damageDealt = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5));
+            const maxDamage = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5));
+
+            if (gradingResult.score > 0) {
+                damageDealt = Math.ceil(maxDamage * gradingResult.score);
                 monsterCurrentHp = Math.max(0, monsterCurrentHp - damageDealt);
-            } else {
+            } else { // score is 0
                 damageTaken = patrol.monster.baseDamage;
                 studentCurrentHp = Math.max(0, studentCurrentHp - damageTaken);
             }
@@ -180,7 +183,8 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             finalResult = {
                 success: true,
-                isCorrect: gradingResult.isCorrect,
+                score: gradingResult.score,
+                maxDamage,
                 damageDealt,
                 damageTaken,
                 monsterDefeated,
