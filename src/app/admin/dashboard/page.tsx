@@ -21,7 +21,7 @@ import { getAdminNotepadContent, updateAdminNotepadContent } from '@/ai/flows/ma
 import { getKnownBugsContent, updateKnownBugsContent } from '@/ai/flows/manage-known-bugs';
 import { getUpcomingFeaturesContent, updateUpcomingFeaturesContent } from '@/ai/flows/manage-upcoming-features';
 import { markAllAdminMessagesAsRead } from '@/ai/flows/manage-admin-messages';
-import { Loader2, ToggleLeft, ToggleRight, RefreshCw, Star, Bug, Lightbulb, Trash2, Diamond, Wrench, ChevronDown, Upload, TestTube2, CheckCircle, XCircle, Box, ArrowUpDown, Send, MessageCircle, HelpCircle, Edit, Reply, FileText, Save, CreditCard, View, Power, Users, Archive, DatabaseZap, CornerDownRight, UserCheck, ShieldQuestion, FilePlus } from 'lucide-react';
+import { Loader2, ToggleLeft, ToggleRight, RefreshCw, Star, Bug, Lightbulb, Trash2, Diamond, Wrench, ChevronDown, Upload, TestTube2, CheckCircle, XCircle, Box, ArrowUpDown, Send, MessageCircle, HelpCircle, Edit, Reply, FileText, Save, CreditCard, View, Power, Users, Archive, DatabaseZap, CornerDownRight, UserCheck, ShieldQuestion, FilePlus, Dna } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -1419,6 +1419,11 @@ export default function AdminDashboardPage() {
                                     <DatabaseZap className="mr-2 h-4 w-4" /> Orphaned Account Explorer
                                 </Link>
                             </Button>
+                             <Button className="w-full justify-start" asChild>
+                                <Link href="/admin/tools/patrol-powers">
+                                    <Dna className="mr-2 h-4 w-4" /> Patrol Power Management
+                                </Link>
+                            </Button>
                         </CardContent>
                     </Card>
                      <Card>
@@ -1563,7 +1568,7 @@ export default function AdminDashboardPage() {
                             <AlertDialogFooter>
                                 <AlertDialogCancel disabled={isVerifying}>Cancel</AlertDialogCancel>
                                 <AlertDialogAction onClick={handleVerifyTeacher} disabled={isVerifying}>
-                                    {isVerifying ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Yes, Manually Verify'}
+                                    {isVerifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Yes, Manually Verify'}
                                 </AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
@@ -1573,3 +1578,4 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
