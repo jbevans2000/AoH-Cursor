@@ -144,8 +144,13 @@ function PatrolCombatContent() {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
-    const turnResultRef = useRef<PatrolTurnResult | null>(null); // Use a ref to avoid stale state in snapshot listener
+    const turnResultRef = useRef<PatrolTurnResult | null>(null);
     const [isDefeated, setIsDefeated] = useState(false);
+    
+    const isSubmittingRef = useRef(isSubmitting);
+    useEffect(() => {
+        isSubmittingRef.current = isSubmitting;
+    }, [isSubmitting]);
 
     // Audio State
     const audioRef = useRef<HTMLAudioElement>(null);
@@ -201,7 +206,7 @@ function PatrolCombatContent() {
                 setPatrol(docSnap.data() as ActivePatrol);
                 setAnswer(''); // Clear answer on new question
             } else {
-                if (!turnResultRef.current?.summaryId) {
+                if (!isSubmittingRef.current && !turnResultRef.current?.summaryId) {
                     setError('Your patrol session has ended.');
                 }
             }
