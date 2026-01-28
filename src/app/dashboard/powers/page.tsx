@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, onSnapshot, getDoc } from 'firebase/firestore';
+import { doc, onSnapshot, getDoc, updateDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Loader2, Sparkles, Wand2, Shield, Heart, HelpCircle, Check, Zap } from 'lucide-react';
+import { ArrowLeft, Loader2, Sparkles, Wand2, Shield, Heart, HelpCircle, Check, Dna, Zap } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -92,7 +92,7 @@ export default function PatrolPowersPage() {
     const [powerToUnlock, setPowerToUnlock] = useState<PatrolPower | null>(null);
     const [isConfirming, setIsConfirming] = useState(false);
     const [isProcessingUnlock, setIsProcessingUnlock] = useState(false);
-    
+
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
@@ -105,7 +105,19 @@ export default function PatrolPowersPage() {
                     
                     const unsubStudent = onSnapshot(studentRef, (doc) => {
                         if (doc.exists()) {
-                            setStudent(doc.data() as Student);
+                            const studentData = doc.data() as Student;
+                             if (!studentData.hasOwnProperty('unspentPatrolPowerPoints')) {
+                                const pointsToGrant = studentData.level || 1;
+                                updateDoc(doc.ref, {
+                                    unspentPatrolPowerPoints: pointsToGrant
+                                }).then(() => {
+                                    toast({
+                                        title: "Power Points Granted!",
+                                        description: `You have been awarded ${pointsToGrant} Power Points! Spend them here to learn new abilities.`
+                                    });
+                                });
+                            }
+                            setStudent(studentData);
                         } else {
                             router.push('/dashboard');
                         }
@@ -118,13 +130,36 @@ export default function PatrolPowersPage() {
             }
         });
         return () => unsubscribe();
-    }, [router]);
+    }, [router, toast]);
     
     useEffect(() => {
         getPatrolPowerSettings().then(settings => {
             setPowerSettings(settings);
         }).finally(() => setIsLoading(false));
     }, []);
+
+    const classPowers = student ? powerSettings?.[student.class] : undefined;
+
+    const unlockedTierCount = useMemo(() => {
+        const counts: { [tier: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0 };
+        if (!classPowers || !student?.unlockedPatrolPowers) return counts;
+        const allClassPowers = Object.values(classPowers).flat();
+        student.unlockedPatrolPowers.forEach(powerName => {
+            const power = allClassPowers.find(p => p.name === powerName);
+            if (power) {
+                counts[power.tier]++;
+            }
+        });
+        return counts;
+    }, [student?.unlockedPatrolPowers, classPowers]);
+
+    if (isLoading || !student || !powerSettings) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <Loader2 className="h-16 w-16 animate-spin text-primary" />
+            </div>
+        )
+    }
 
     const handleUnlockClick = (power: PatrolPower) => {
         if ((student?.unspentPatrolPowerPoints || 0) < 1) {
@@ -159,29 +194,6 @@ export default function PatrolPowersPage() {
             setPowerToUnlock(null);
         }
     };
-    
-    const classPowers = student ? powerSettings?.[student.class] : undefined;
-    
-    const unlockedTierCount = useMemo(() => {
-        const counts: { [tier: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0 };
-        if (!classPowers || !student?.unlockedPatrolPowers) return counts;
-        const allClassPowers = Object.values(classPowers).flat();
-        student.unlockedPatrolPowers.forEach(powerName => {
-            const power = allClassPowers.find(p => p.name === powerName);
-            if (power) {
-                counts[power.tier]++;
-            }
-        });
-        return counts;
-    }, [student?.unlockedPatrolPowers, classPowers]);
-
-    if (isLoading || !student || !powerSettings) {
-        return (
-            <div className="flex items-center justify-center min-h-screen">
-                <Loader2 className="h-16 w-16 animate-spin text-primary" />
-            </div>
-        )
-    }
     
     const tiers = [1, 2, 3, 4];
     
