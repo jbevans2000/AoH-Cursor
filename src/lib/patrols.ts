@@ -1,4 +1,5 @@
 
+      
 export interface PatrolQuestion {
     id: string;
     text: string;
@@ -29,3 +30,5 @@ export interface PatrolSettings {
         xpBonusMax: number; // percentage
     };
 }
+
+    

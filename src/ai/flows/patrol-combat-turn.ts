@@ -1,5 +1,5 @@
 
-'use server';
+      'use server';
 
 import { doc, getDoc, runTransaction, increment, deleteDoc, collection, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -244,7 +244,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 
                 const newQuestion = shuffleArray(questions)[0];
                 
-                patrolUpdates['monster'] = patrol.monster; // Save the potentially modified monster state
+                patrolUpdates['monster'] = patrol.monster; 
                 patrolUpdates['monsterCurrentHp'] = monsterCurrentHp;
                 patrolUpdates['question'] = newQuestion; 
                 patrolUpdates['history'] = newHistory;
@@ -302,7 +302,7 @@ export async function fleePatrol(teacherUid: string, studentUid: string): Promis
                 monsterName = `a ${patrolData.monster.name}`;
             }
 
-            if (Math.random() <= 0.10) { // 10% chance to drop gold
+            if (Math.random() <= 0.10) { 
                 const studentData = studentSnap.data() as Student;
                 goldLost = Math.floor(studentData.gold * 0.10);
                 if (goldLost > 0) {
@@ -366,3 +366,5 @@ export async function handlePatrolDefeat(teacherUid: string, studentUid: string)
         return { success: false, error: error.message || 'Failed to clean up after defeat.' };
     }
 }
+
+    

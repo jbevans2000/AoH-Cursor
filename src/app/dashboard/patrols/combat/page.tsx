@@ -4,10 +4,11 @@
 import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, onSnapshot, getDoc } from 'firebase/firestore';
+import { doc, onSnapshot, getDoc, collection, query, where, documentId, getDocs } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { Monster, PatrolQuestion, PatrolSettings } from '@/lib/patrols';
+import type { Boon } from '@/lib/boons';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -18,17 +19,21 @@ import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
 import { handlePatrolTurn, fleePatrol, handlePatrolDefeat, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
+import { usePatrolItem } from '@/ai/flows/use-patrol-item';
 import { getPatrolSettings } from '@/ai/flows/manage-patrols';
 import { cn } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
 import { Slider } from '@/components/ui/slider';
-
+import { Dialog, DialogContent as UiDialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export interface ActivePatrol {
     monster: Monster;
     question: PatrolQuestion;
     monsterCurrentHp: number;
     startedAt: any;
+    damageBuff?: number;
+    defenseBuff?: number;
     history?: {
         question: PatrolQuestion;
         answer: string;
@@ -52,11 +57,86 @@ const locationData = {
     }
 };
 
+function ItemUseDialog({ isOpen, onOpenChange, student, onUseItem }: { isOpen: boolean; onOpenChange: (open: boolean) => void; student: Student; onUseItem: (itemId: string) => Promise<void>; }) {
+    const [eligibleItems, setEligibleItems] = useState<Boon[]>([]);
+    const [isUsing, setIsUsing] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!isOpen || !student.teacherUid) return;
+
+        const inventory = student.inventory || {};
+        const ownedItemIds = Object.keys(inventory).filter(id => inventory[id] > 0);
+
+        if (ownedItemIds.length === 0) {
+            setEligibleItems([]);
+            return;
+        }
+
+        const itemsRef = collection(db, 'teachers', student.teacherUid, 'boons');
+        const q = query(itemsRef, where(documentId(), 'in', ownedItemIds.slice(0,30)));
+
+        const fetchItems = async () => {
+            const snapshot = await getDocs(q);
+            const allOwnedItems = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Boon));
+            const filtered = allOwnedItems.filter(item => 
+                item.isConsumable && (
+                    item.effect.hpPercent || 
+                    item.effect.mpPercent ||
+                    item.effect.patrolDamageBonus ||
+                    item.effect.patrolDefenseBonus
+                )
+            );
+            setEligibleItems(filtered);
+        };
+        fetchItems();
+
+    }, [isOpen, student]);
+
+    const handleUse = async (itemId: string) => {
+        setIsUsing(itemId);
+        await onUseItem(itemId);
+        setIsUsing(null);
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <UiDialogContent className="max-w-xl">
+                <DialogHeader>
+                    <DialogTitle>Use an Item</DialogTitle>
+                </DialogHeader>
+                <ScrollArea className="max-h-[60vh] -mx-6 px-6">
+                    <div className="space-y-3 py-4">
+                        {eligibleItems.length === 0 && <p className="text-muted-foreground text-center">You have no usable items for patrol combat.</p>}
+                        {eligibleItems.map(item => (
+                            <div key={item.id} className="flex items-center justify-between p-2 border rounded-md">
+                                <div className="flex items-center gap-3">
+                                    <Image src={item.imageUrl} alt={item.name} width={40} height={40} className="rounded-md bg-secondary" />
+                                    <div>
+                                        <p className="font-bold">{item.name}</p>
+                                        <p className="text-xs text-muted-foreground">{item.description}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                     <span className="font-bold text-lg">x{student.inventory?.[item.id] || 0}</span>
+                                     <Button size="sm" onClick={() => handleUse(item.id)} disabled={!!isUsing}>
+                                        {isUsing === item.id ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Use'}
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </UiDialogContent>
+        </Dialog>
+    )
+}
+
+
 function VolumeControl({ audioRef, onFirstInteraction }: { audioRef: React.RefObject<HTMLAudioElement>; onFirstInteraction: () => void; }) {
     const [volume, setVolume] = useState(20); 
 
     const handleVolumeChange = (value: number[]) => {
-        onFirstInteraction(); // Signal interaction on any slider move
+        onFirstInteraction(); 
         const newVolume = value[0];
         setVolume(newVolume);
         if (audioRef.current) {
@@ -172,9 +252,9 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
                 {getResultContent()}
             </div>
             {result.monsterPowerUsed && (
-                <div className="p-3 rounded-md bg-purple-100 dark:bg-purple-900/50 border border-purple-400">
-                    <h4 className="font-bold text-black dark:text-purple-100">{result.monsterPowerUsed.name}</h4>
-                    <p className="text-black dark:text-purple-100">{result.monsterPowerUsed.description}</p>
+                <div className="p-3 rounded-md bg-purple-200 dark:bg-purple-900/50 border border-purple-400">
+                    <h4 className="font-bold text-black">{result.monsterPowerUsed.name}</h4>
+                    <p className="text-black">{result.monsterPowerUsed.description}</p>
                 </div>
             )}
             <div className="flex justify-center gap-4 pt-4">
@@ -213,6 +293,7 @@ function PatrolCombatContent() {
     const [error, setError] = useState<string | null>(null);
     const [answer, setAnswer] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isItemUseOpen, setIsItemUseOpen] = useState(false);
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
     const isSubmittingRef = useRef(isSubmitting);
@@ -224,7 +305,6 @@ function PatrolCombatContent() {
         isSubmittingRef.current = isSubmitting;
     }, [isSubmitting]);
 
-    // Audio State
     const audioRef = useRef<HTMLAudioElement>(null);
     const [hasInteracted, setHasInteracted] = useState(false);
 
@@ -233,7 +313,7 @@ function PatrolCombatContent() {
             setHasInteracted(true);
             const audio = audioRef.current;
             if (audio) {
-                audio.volume = 0.2; // Start at a reasonable volume
+                audio.volume = 0.2;
                 audio.play().catch(e => console.error("Audio play failed on interaction:", e));
             }
         }
@@ -276,9 +356,8 @@ function PatrolCombatContent() {
         const unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
             if (docSnap.exists()) {
                 setPatrol(docSnap.data() as ActivePatrol);
-                setAnswer(''); // Clear answer on new question
+                setAnswer('');
             } else {
-                // If we are submitting and expecting a summary, don't show error.
                 if (!isSubmittingRef.current && !victorySummary) {
                     setError('Your patrol session has ended.');
                 }
@@ -331,7 +410,7 @@ function PatrolCombatContent() {
             }
         } catch (error: any) {
              toast({ variant: 'destructive', title: 'Submission Error', description: error.message });
-             setIsSubmitting(false); // Allow retry on error
+             setIsSubmitting(false);
         }
     }, [answer, toast, teacherUid, user, onFirstInteraction, router]);
 
@@ -340,9 +419,31 @@ function PatrolCombatContent() {
         setIsSubmitting(false);
     };
     
+    const handleUseItem = async (itemId: string) => {
+        if (!teacherUid || !user) return;
+        setIsSubmitting(true);
+        try {
+            const result = await usePatrolItem({
+                teacherUid,
+                studentUid: user.uid,
+                boonId: itemId,
+            });
+            if (result.success) {
+                toast({ title: "Item Used!", description: result.message });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Could not use item', description: error.message });
+        } finally {
+            setIsSubmitting(false);
+            setIsItemUseOpen(false);
+        }
+    };
+    
     const handleFlee = async () => {
         if (!teacherUid || !user) return;
-        setIsSubmitting(true); // Disable buttons while fleeing
+        setIsSubmitting(true); 
         try {
             const result = await fleePatrol(teacherUid, user.uid);
             if (result.success) {
@@ -357,7 +458,7 @@ function PatrolCombatContent() {
             }
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Could Not Flee', description: error.message });
-            setIsSubmitting(false); // Re-enable buttons if flee fails
+            setIsSubmitting(false); 
         }
     };
 
@@ -398,6 +499,8 @@ function PatrolCombatContent() {
     const studentMpPercentage = (student.mp / student.maxMp) * 100;
 
     return (
+        <>
+         <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
          <div 
             className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
             onPointerDown={onFirstInteraction}
@@ -472,7 +575,7 @@ function PatrolCombatContent() {
                     <CardHeader>
                         <CardTitle className="text-center">{student.characterName}</CardTitle>
                     </CardHeader>
-                    <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                    <CardContent className="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
                          <div className="space-y-2">
                             <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
                             <Progress value={studentHpPercentage} className="h-4" />
@@ -483,18 +586,24 @@ function PatrolCombatContent() {
                             <Progress value={studentMpPercentage} className="h-4" />
                             <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
                          </div>
+                         <div className="space-y-2 text-center">
+                            <Label className="flex items-center justify-center gap-2"><Shield className="text-yellow-500"/> Damage Buff</Label>
+                             <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
+                         </div>
+                         <div className="space-y-2 text-center">
+                            <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
+                             <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
+                         </div>
                          <div className="flex gap-2 justify-center">
-                            <Button variant="outline" disabled>
+                            <Button variant="outline" onClick={() => setIsItemUseOpen(true)}>
                                 <Book className="mr-2 h-4 w-4"/> Use Item
-                            </Button>
-                             <Button variant="outline" disabled>
-                                <Sparkles className="mr-2 h-4 w-4"/> Use Power
                             </Button>
                          </div>
                     </CardContent>
                 </Card>
              </div>
         </div>
+        </>
     );
 }
 
@@ -505,3 +614,4 @@ export default function Page() {
         </Suspense>
     )
 }
+

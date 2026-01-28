@@ -1,5 +1,5 @@
 
-
+      
 export type BoonEffect = {
   type: 'REAL_WORLD_PERK' | 'CONSUMABLE';
   // For Consumables
@@ -59,3 +59,4 @@ export interface BoonTransaction {
     studentInstructions?: string; // New: Instructions from the student on use.
 }
 
+    

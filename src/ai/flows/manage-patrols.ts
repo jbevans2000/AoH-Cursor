@@ -1,5 +1,5 @@
 
-'use server';
+      'use client';
 
 import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc, query, where, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -139,3 +139,5 @@ export async function deletePatrolQuestionsByDifficulty(teacherUid: string, diff
         return { success: false, error: error.message };
     }
 }
+
+    
