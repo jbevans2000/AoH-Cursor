@@ -154,6 +154,7 @@ export function handleLevelChange(studentData: Student, newXp: number, customXpT
         const levelsGained = newLevel - currentLevel;
         updates.level = newLevel;
         updates.unseenLevelUp = true; // Set the flag for the UI to catch
+        updates.unspentPatrolPowerPoints = (studentData.unspentPatrolPowerPoints || 0) + levelsGained; // Add patrol power points
         // Correctly increment max stats by ADDING gains to existing values
         updates.maxHp = (studentData.maxHp || calculateBaseMaxHp(studentData.class, currentLevel, 'hp')) + calculateHpGain(studentData.class, levelsGained);
         updates.maxMp = (studentData.maxMp || calculateBaseMaxHp(studentData.class, currentLevel, 'mp')) + calculateMpGain(studentData.class, levelsGained);

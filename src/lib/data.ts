@@ -75,6 +75,8 @@ export type Student = {
     hubsCompleted: number; // The order number of the last hub completed
     isNewlyRegistered?: boolean;
     unseenLevelUp?: boolean; // New flag for level up notification
+    unspentPatrolPowerPoints?: number; // New for Patrol Powers
+    unlockedPatrolPowers?: string[]; // New for Patrol Powers
     lastChapterCompletion?: any; // Firestore ServerTimestamp
     lastDailyRegen?: any; // Firestore ServerTimestamp
     lastDailyTraining?: any; // Firestore ServerTimestamp
@@ -173,6 +175,8 @@ export type PendingStudent = {
   mp: number;
   maxHp: number;
   maxMp: number;
+  unspentPatrolPowerPoints?: number;
+  unlockedPatrolPowers?: string[];
   status: 'pending';
   requestedAt: any; // Firestore ServerTimestamp
 }

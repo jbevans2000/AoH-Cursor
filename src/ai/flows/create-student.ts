@@ -73,6 +73,8 @@ export async function createStudentDocuments(input: RegistrationInput): Promise<
       mp: baseStats.mp,
       maxHp: baseStats.hp,
       maxMp: baseStats.mp,
+      unspentPatrolPowerPoints: 1,
+      unlockedPatrolPowers: [],
       status: 'pending',
       requestedAt: serverTimestamp(),
     });

@@ -89,6 +89,8 @@ export async function bulkCreateStudents(input: BulkCreateInput): Promise<BulkCr
         mp: baseStats.mp,
         maxHp: baseStats.hp,
         maxMp: baseStats.mp,
+        unspentPatrolPowerPoints: 1,
+        unlockedPatrolPowers: [],
         questProgress: {},
         hubsCompleted: 0,
         inBattle: false,
@@ -131,4 +133,3 @@ export async function bulkCreateStudents(input: BulkCreateInput): Promise<BulkCr
       return { success: false, createdCount: 0, failedCount: students.length, error: 'Failed to save student data to database.' };
   }
 }
-
