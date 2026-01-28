@@ -1,3 +1,4 @@
+
 'use server';
 
 import { doc, getDoc, runTransaction, increment, deleteDoc, collection, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
@@ -8,6 +9,7 @@ import type { ActivePatrol, PatrolQuestion } from '@/app/dashboard/patrols/comba
 import { getPatrolSettings } from './manage-patrols';
 import { gradePatrolAnswerFlow } from './grade-patrol-answer';
 import { generateDefeatText } from './generate-defeat-text';
+import { logAvatarEvent } from '@/lib/avatar-log';
 
 interface HandlePatrolTurnInput {
     studentUid: string;
@@ -44,7 +46,7 @@ async function gradeWithRetry(input: any, retries = 2, delay = 1000): Promise<{ 
         }
         return result;
     } catch (error: any) {
-        if (retries > 0 && (error.message.includes('overloaded') || error.message.includes('429'))) {
+        if (retries > 0 && (error.message.includes('overloaded') || error.message.includes('429') || error.message.includes('503'))) {
             await new Promise(res => setTimeout(res, delay));
             return gradeWithRetry(input, retries - 1, delay * 2); // Double the delay for next retry
         }
@@ -129,8 +131,8 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                                     const oldHp = patrol.monsterCurrentHp;
                                     const newHp = Math.min(patrol.monster.maxHp, patrol.monsterCurrentHp + powerValue);
                                     const healedAmount = newHp - oldHp;
-                                    patrol.monsterCurrentHp = newHp;
                                     if (healedAmount > 0) {
+                                        patrol.monsterCurrentHp = newHp;
                                         monsterPowerResult = { name: 'Heal Self', description: `The ${patrol.monster.name} focused its energy and healed for ${healedAmount} HP!` };
                                     }
                                 }

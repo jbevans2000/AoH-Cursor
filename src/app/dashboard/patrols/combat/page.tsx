@@ -144,10 +144,11 @@ function PatrolCombatContent() {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
-    const turnResultRef = useRef<PatrolTurnResult | null>(null);
+    const isSubmittingRef = useRef(isSubmitting);
     const [isDefeated, setIsDefeated] = useState(false);
     
-    const isSubmittingRef = useRef(isSubmitting);
+    const turnResultRef = useRef<PatrolTurnResult | null>(null);
+    
     useEffect(() => {
         isSubmittingRef.current = isSubmitting;
     }, [isSubmitting]);
@@ -206,9 +207,8 @@ function PatrolCombatContent() {
                 setPatrol(docSnap.data() as ActivePatrol);
                 setAnswer(''); // Clear answer on new question
             } else {
-                // Check the ref to see if we are in the middle of a submission that will lead to a summary.
-                // If not, it's a genuine end/error state.
-                if (!isSubmittingRef.current && !turnResultRef.current?.summaryId) {
+                // If we are submitting and expecting a summary, don't show error.
+                if (!isSubmittingRef.current) {
                     setError('Your patrol session has ended.');
                 }
             }
@@ -239,22 +239,21 @@ function PatrolCombatContent() {
     }, [isDefeated, teacherUid, user, router, toast]);
     
     const handleSubmitAnswer = useCallback(async () => {
-        if (isSubmitting || !teacherUid || !user) return;
+        if (isSubmittingRef.current || !teacherUid || !user) return;
         
         onFirstInteraction();
         setIsSubmitting(true);
         
         try {
             const result = await handlePatrolTurn({ teacherUid, studentUid: user.uid, answer });
-            turnResultRef.current = result; // Set ref immediately
             
             if (result.success) {
                 if (result.summaryId) {
-                    // Give a moment for the user to see they are loading before redirect
-                    setTimeout(() => {
-                        router.push(`/dashboard/patrols/summary/${result.summaryId}`);
-                    }, 1000);
+                    // It was a victory, redirect to summary.
+                    // The onSnapshot will fire, but isSubmittingRef is true, so no error is shown.
+                    router.push(`/dashboard/patrols/summary/${result.summaryId}`);
                 } else {
+                    // Not a victory, show turn result.
                     setTurnResult(result);
                 }
             } else {
@@ -264,7 +263,7 @@ function PatrolCombatContent() {
              toast({ variant: 'destructive', title: 'Submission Error', description: error.message });
              setIsSubmitting(false); // Allow retry on error
         }
-    }, [answer, isSubmitting, toast, teacherUid, user, onFirstInteraction, router]);
+    }, [answer, toast, teacherUid, user, onFirstInteraction, router]);
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -318,7 +317,6 @@ function PatrolCombatContent() {
     }
 
     if (!patrol || !student) {
-        // This state can be hit briefly after a patrol ends, before redirect.
         return <div className="flex items-center justify-center min-h-screen"><Loader2 className="h-16 w-16 animate-spin text-primary"/></div>;
     }
     
@@ -359,7 +357,7 @@ function PatrolCombatContent() {
                             </div>
                         </CardContent>
                     </Card>
-                    <Card className="md:col-span-2 bg-card/80 backdrop-blur-sm">
+                    <Card className="md:col-span-2 bg-card/80 backdrop-blur-sm min-h-[400px]">
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <CardTitle>Question</CardTitle>
@@ -369,6 +367,10 @@ function PatrolCombatContent() {
                         <CardContent>
                              {turnResult ? (
                                 <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={handleFlee} />
+                            ) : isSubmitting ? (
+                                 <div className="flex items-center justify-center h-48">
+                                    <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                                </div>
                             ) : (
                                 <Textarea
                                     value={answer}
@@ -384,7 +386,7 @@ function PatrolCombatContent() {
                                 />
                             )}
                         </CardContent>
-                        {!turnResult && (
+                        {!turnResult && !isSubmitting && (
                              <CardFooter className="flex justify-end">
                                 <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer()}>
                                     {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
@@ -394,7 +396,7 @@ function PatrolCombatContent() {
                         )}
                     </Card>
                 </div>
-                <Card className="bg-card/80 backdrop-blur-sm">
+                 <Card className="bg-card/80 backdrop-blur-sm">
                     <CardHeader>
                         <CardTitle className="text-center">{student.characterName}</CardTitle>
                     </CardHeader>
@@ -467,9 +469,9 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
                 {getResultContent()}
             </div>
             {result.monsterPowerUsed && (
-                <div className="p-3 rounded-md bg-purple-200 border border-purple-400 text-black">
-                    <h4 className="font-bold">{result.monsterPowerUsed.name}</h4>
-                    <p>{result.monsterPowerUsed.description}</p>
+                <div className="p-3 rounded-md bg-purple-100 dark:bg-purple-900/50 border border-purple-400">
+                    <h4 className="font-bold text-black">{result.monsterPowerUsed.name}</h4>
+                    <p className="text-black">{result.monsterPowerUsed.description}</p>
                 </div>
             )}
             <div className="flex justify-center gap-4 pt-4">
