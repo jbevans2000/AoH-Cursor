@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
@@ -14,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins, Trophy, Hourglass, Skull, VolumeX, Volume1, Volume2 as VolumeIcon } from 'lucide-react';
+import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins, Trophy, Hourglass, Skull, VolumeX, Volume1, Volume2 as VolumeIcon, Swords } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
@@ -575,7 +574,7 @@ function PatrolCombatContent() {
                     <CardHeader>
                         <CardTitle className="text-center">{student.characterName}</CardTitle>
                     </CardHeader>
-                    <CardContent className="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
+                    <CardContent className="grid grid-cols-1 md:grid-cols-6 gap-4 items-center">
                          <div className="space-y-2">
                             <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
                             <Progress value={studentHpPercentage} className="h-4" />
@@ -585,6 +584,10 @@ function PatrolCombatContent() {
                             <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
                             <Progress value={studentMpPercentage} className="h-4" />
                             <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
+                         </div>
+                          <div className="space-y-2 text-center">
+                            <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
+                             <p className="text-2xl font-bold">{student.level * 5}</p>
                          </div>
                          <div className="space-y-2 text-center">
                             <Label className="flex items-center justify-center gap-2"><Shield className="text-yellow-500"/> Damage Buff</Label>
@@ -614,4 +617,3 @@ export default function Page() {
         </Suspense>
     )
 }
-
