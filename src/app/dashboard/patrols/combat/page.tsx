@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
@@ -464,5 +465,3 @@ export default function Page() {
         </Suspense>
     )
 }
-
-    
