@@ -85,10 +85,8 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 damageDealt = Math.ceil(maxDamage * score);
             }
             
-            let damageTakenFromAnswer = Math.ceil((1 - score) * patrol.monster.baseDamage);
-            if (damageTakenFromAnswer < 0) damageTakenFromAnswer = 0;
-            
-            let totalDamageTaken = damageTakenFromAnswer;
+            let totalDamageTaken = Math.ceil((1 - score) * patrol.monster.baseDamage);
+            if (totalDamageTaken < 0) totalDamageTaken = 0;
 
             let monsterPowerResult: { name: string; description: string } | null = null;
             const monsterPowers = patrol.monster.powers;
