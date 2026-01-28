@@ -1,12 +1,10 @@
-
 'use server';
 /**
  * @fileOverview AI flows for generating narrative content for patrols.
  */
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { getAdminDb } from '@/lib/firebaseAdmin'; // Use the Admin SDK
 import type { Monster, PatrolQuestion } from '@/lib/patrols';
 
 // --- Gearing Up Flow ---
@@ -62,14 +60,15 @@ const generateEncounterTextPrompt = ai.definePrompt({
 
 export async function getPatrolEncounter(input: z.infer<typeof EncounterInputSchema>): Promise<z.infer<typeof EncounterOutputSchema>> {
     const { difficulty, teacherUid } = input;
+    const adminDb = getAdminDb();
 
-    // 1. Fetch monsters and questions
-    const monstersQuery = query(collection(db, 'monsters'), where('difficulty', '==', difficulty));
-    const questionsQuery = query(collection(db, 'teachers', teacherUid, 'patrolQuestions'), where('difficulty', '==', difficulty));
-
+    // 1. Fetch monsters and questions using the Admin SDK
+    const monstersQuery = adminDb.collection('monsters').where('difficulty', '==', difficulty);
+    const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`).where('difficulty', '==', difficulty);
+    
     const [monstersSnapshot, questionsSnapshot] = await Promise.all([
-        getDocs(monstersQuery),
-        getDocs(questionsQuery)
+        monstersQuery.get(),
+        questionsQuery.get()
     ]);
 
     if (monstersSnapshot.empty) {
