@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -110,6 +109,20 @@ export default function Dashboard() {
                 router.push('/account-archived');
                 return;
               }
+              
+              // Retroactive Patrol Power Points
+              if (typeof studentData.unspentPatrolPowerPoints === 'undefined') {
+                  const pointsToGrant = studentData.level || 1;
+                  await updateDoc(studentRef, {
+                      unspentPatrolPowerPoints: pointsToGrant
+                  });
+                  studentData.unspentPatrolPowerPoints = pointsToGrant; // Update local state immediately
+                  toast({
+                      title: "Power Points Granted!",
+                      description: `You have been awarded ${pointsToGrant} Power Points for reaching Level ${studentData.level}! Visit your new Patrol Powers page to spend them.`
+                  });
+              }
+
 
               // Handle automatic release from meditation
               if (studentData.isInMeditationChamber && studentData.meditationReleaseAt) {
@@ -180,6 +193,7 @@ export default function Dashboard() {
     });
 
     return () => authUnsubscribe();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, toast]);
   
   // Effect to specifically check for level-up
