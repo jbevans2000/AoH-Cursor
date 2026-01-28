@@ -18,7 +18,7 @@ import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, Ch
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
-import { handlePatrolTurn, fleePatrol, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
+import { handlePatrolTurn, fleePatrol, handlePatrolDefeat, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
 import { cn } from '@/lib/utils';
 
 
@@ -184,6 +184,26 @@ function PatrolCombatContent() {
         router.push(`/dashboard/patrols/${patrol!.monster.difficulty.toLowerCase()}/start`);
     }
 
+    const handleDefeatReturn = async () => {
+        if (!teacherUid || !user) return;
+        try {
+            const result = await handlePatrolDefeat(teacherUid, user.uid);
+            if (!result.success) {
+                throw new Error(result.error);
+            }
+            router.push('/dashboard/patrols');
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: `Could not clean up patrol session: ${error.message}`
+            });
+            // Still navigate away so the user isn't stuck
+            router.push('/dashboard/patrols');
+        }
+    };
+
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -210,7 +230,7 @@ function PatrolCombatContent() {
 
     if (isPlayerDefeated) {
         return (
-            <DefeatScreen onReturn={() => router.push('/dashboard/patrols')} />
+            <DefeatScreen onReturn={handleDefeatReturn} />
         )
     }
 

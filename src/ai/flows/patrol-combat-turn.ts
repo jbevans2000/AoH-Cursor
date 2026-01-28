@@ -235,3 +235,33 @@ export async function fleePatrol(teacherUid: string, studentUid: string): Promis
         return { success: false, goldLost: 0, error: error.message || 'Failed to flee from patrol.' };
     }
 }
+
+export async function handlePatrolDefeat(teacherUid: string, studentUid: string): Promise<{ success: boolean; error?: string }> {
+    if (!teacherUid || !studentUid) {
+        return { success: false, error: 'Invalid input.' };
+    }
+
+    const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
+    const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const studentSnap = await transaction.get(studentRef);
+            if (!studentSnap.exists()) {
+                throw new Error('Student not found.');
+            }
+            const studentData = studentSnap.data();
+
+            // Restore HP to full
+            transaction.update(studentRef, { hp: studentData.maxHp });
+
+            // Delete the active patrol document
+            transaction.delete(patrolRef);
+        });
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error handling patrol defeat:", error);
+        return { success: false, error: error.message || 'Failed to clean up after defeat.' };
+    }
+}
