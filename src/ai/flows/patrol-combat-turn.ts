@@ -74,7 +74,8 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 keywords: patrol.question.keywords || '',
                 sensitivity: settings.aiGradingSensitivity || 'Standard',
             });
-            
+
+            const score = gradingResult.score;
             let damageDealt = 0;
             let damageTaken = 0;
             let monsterCurrentHp = patrol.monsterCurrentHp;
@@ -84,11 +85,13 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             const maxDamage = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5));
 
-            if (gradingResult.score > 0) {
-                damageDealt = Math.ceil(maxDamage * gradingResult.score);
+            if (score > 0) {
+                damageDealt = Math.ceil(maxDamage * score);
                 monsterCurrentHp = Math.max(0, monsterCurrentHp - damageDealt);
-            } else { // score is 0
-                damageTaken = patrol.monster.baseDamage;
+            }
+
+            if (score < 1) { // If the answer is not perfect, the student takes some damage.
+                damageTaken = Math.ceil((1 - score) * patrol.monster.baseDamage);
                 studentCurrentHp = Math.max(0, studentCurrentHp - damageTaken);
             }
             
@@ -183,7 +186,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             finalResult = {
                 success: true,
-                score: gradingResult.score,
+                score,
                 maxDamage,
                 damageDealt,
                 damageTaken,

@@ -238,10 +238,6 @@ function PatrolCombatContent() {
     };
 
 
-    const handleNextEncounter = () => {
-        router.push(`/dashboard/patrols/${patrol!.monster.difficulty.toLowerCase()}/start`);
-    }
-
     const handleDefeatReturn = async () => {
         if (!teacherUid || !user) return;
         try {
@@ -298,7 +294,7 @@ function PatrolCombatContent() {
                 monsterName={patrol!.monster.name}
                 xpGained={turnResult.xpGained || 0}
                 goldGained={turnResult.goldGained || 0}
-                onContinue={handleNextEncounter}
+                onContinue={() => router.push(`/dashboard/patrols/${patrol!.monster.difficulty.toLowerCase()}/start`)}
                 onEnd={() => router.push('/dashboard/patrols')}
             />
         )
@@ -430,6 +426,7 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
                     <div className="font-semibold text-lg text-yellow-500">
                         You dealt {result.damageDealt} damage out of a possible {result.maxDamage}!
                     </div>
+                    {result.damageTaken && result.damageTaken > 0 ? <p className="font-semibold text-lg text-red-600">You took {result.damageTaken} damage!</p> : null}
                 </>
             )
         }
@@ -533,6 +530,3 @@ export default function Page() {
         </Suspense>
     )
 }
-
-    
-
