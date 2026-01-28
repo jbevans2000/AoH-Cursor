@@ -457,7 +457,7 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
     };
 
     return (
-        <div className="text-center space-y-4 animate-in fade-in-50 h-[218px] flex flex-col justify-between">
+        <div className="text-center space-y-4 animate-in fade-in-50 min-h-[218px] flex flex-col justify-between">
             <div className="space-y-2">
                 {getResultContent()}
             </div>
