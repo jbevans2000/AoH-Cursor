@@ -7,13 +7,13 @@ import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { Monster, PatrolQuestion } from '@/lib/patrols';
-
+import { generateDefeatText } from '@/ai/flows/generate-defeat-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins, Trophy, Hourglass } from 'lucide-react';
+import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins, Trophy, Hourglass, Skull } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
@@ -371,22 +371,43 @@ const VictoryScreen = ({ monsterName, xpGained, goldGained, onContinue, onEnd }:
     </div>
 );
 
-const DefeatScreen = ({ onReturn }: { onReturn: () => void }) => (
-    <div className="flex items-center justify-center min-h-screen">
-        <Card className="text-center p-8 max-w-lg bg-card/90">
-            <CardHeader>
-                <CardTitle className="text-4xl font-headline text-destructive">Defeated!</CardTitle>
-                <CardDescription>Your hero has fallen in battle.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <p>You have been returned to the patrols area to recover.</p>
-            </CardContent>
-            <CardFooter>
-                <Button size="lg" onClick={onReturn}>Return to Patrols</Button>
-            </CardFooter>
-        </Card>
-    </div>
-);
+const DefeatScreen = ({ onReturn }: { onReturn: () => void }) => {
+    const [defeatText, setDefeatText] = useState('You have been returned to the patrols area to recover.');
+    const [isLoadingText, setIsLoadingText] = useState(true);
+
+    useEffect(() => {
+        const fetchText = async () => {
+            try {
+                const text = await generateDefeatText();
+                setDefeatText(text);
+            } catch (error) {
+                console.error("Failed to generate defeat text:", error);
+                // Keep the default text on error
+            } finally {
+                setIsLoadingText(false);
+            }
+        };
+        fetchText();
+    }, []);
+
+    return (
+        <div className="flex items-center justify-center min-h-screen">
+            <Card className="text-center p-8 max-w-lg bg-card/90">
+                <CardHeader>
+                    <Skull className="h-16 w-16 mx-auto text-destructive" />
+                    <CardTitle className="text-4xl font-headline text-destructive">Defeated!</CardTitle>
+                    <CardDescription>Your hero has fallen in battle.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {isLoadingText ? <Loader2 className="mx-auto h-6 w-6 animate-spin"/> : <p className="text-lg">{defeatText}</p>}
+                </CardContent>
+                <CardFooter>
+                    <Button size="lg" onClick={onReturn}>Return to Patrols</Button>
+                </CardFooter>
+            </Card>
+        </div>
+    );
+};
 
 
 export default function Page() {
@@ -396,3 +417,5 @@ export default function Page() {
         </Suspense>
     )
 }
+
+    

@@ -1,4 +1,3 @@
-
 'use server';
 
 import { doc, getDoc, runTransaction, increment, deleteDoc } from 'firebase/firestore';
@@ -266,3 +265,5 @@ export async function handlePatrolDefeat(teacherUid: string, studentUid: string)
         return { success: false, error: error.message || 'Failed to clean up after defeat.' };
     }
 }
+
+    
