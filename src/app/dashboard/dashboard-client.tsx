@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import type { Student } from "@/lib/data";
 import { outOfCombatPowers, type OutOfCombatPower } from "@/lib/out-of-combat-powers";
 import { StatsCard } from "@/components/dashboard/stats-card";
@@ -52,7 +52,7 @@ import { AvatarLogDialog } from '@/components/dashboard/avatar-log-dialog';
 import { xpForLevel as defaultXpTable } from "@/lib/game-mechanics";
 import { OutOfCombatPowerDialog } from '@/components/dashboard/out-of-combat-power-dialog';
 import Image from "next/image";
-import { ImpersonationBanner } from "./impersonation-banner";
+import { ImpersonationBanner } from "@/components/dashboard/impersonation-banner";
 
 interface DashboardClientProps {
   student: Student;
@@ -588,7 +588,7 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
           {/* Out of Combat Powers Section */}
           {(student.class === "Mage" || student.class === "Healer" || student.class === "Guardian") && !isTeacherPreview && (
             <div className="pt-6">
-              <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={handleOpenPowerDialog}>
+              <Button size="lg" className="w-full py-8 text-lg justify-center bg-green-600 text-white hover:bg-green-700" onClick={() => handleOpenPowerDialog('')}>
                 <Flame className="mr-4 h-8 w-8" />
                 Cast Powers
               </Button>
@@ -600,5 +600,3 @@ export function DashboardClient({ student, isTeacherPreview = false }: Dashboard
     </TooltipProvider>
   );
 }
-
-    
