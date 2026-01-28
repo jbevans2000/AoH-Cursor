@@ -1,6 +1,4 @@
 
-      'use client';
-
 import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc, query, where, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PatrolSettings, PatrolQuestion } from '@/lib/patrols';
