@@ -8,7 +8,6 @@ import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { Monster, PatrolQuestion, PatrolSettings } from '@/lib/patrols';
-import { generateDefeatText } from '@/ai/flows/generate-defeat-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -30,6 +29,15 @@ export interface ActivePatrol {
     question: PatrolQuestion;
     monsterCurrentHp: number;
     startedAt: any;
+    history?: {
+        question: PatrolQuestion;
+        answer: string;
+        score: number;
+        feedback: string;
+        damageDealt?: number;
+        damageTaken?: number;
+        monsterPowerUsed?: { name: string; description: string; } | null;
+    }[];
 }
 
 const locationData = {
@@ -127,7 +135,7 @@ function PatrolCombatContent() {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
-    const [isPlayerDefeated, setIsPlayerDefeated] = useState(false);
+    const [isDefeated, setIsDefeated] = useState(false);
 
     // Audio State
     const audioRef = useRef<HTMLAudioElement>(null);
@@ -163,34 +171,55 @@ function PatrolCombatContent() {
     useEffect(() => {
         if (!teacherUid || !user) return;
         
-        const unsubs: (()=>void)[] = [];
-
+        let unsubStudent: () => void;
         getPatrolSettings(teacherUid).then(setSettings);
         
         const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
-        unsubs.push(onSnapshot(studentRef, (docSnap) => {
-            const studentData = docSnap.data() as Student;
-            setStudent(studentData);
-            if (studentData.hp <= 0) {
-                setIsPlayerDefeated(true);
+        unsubStudent = onSnapshot(studentRef, (docSnap) => {
+            if(docSnap.exists()) {
+                const studentData = docSnap.data() as Student;
+                setStudent(studentData);
+                 if (studentData.hp <= 0 && !isDefeated) {
+                    setIsDefeated(true);
+                }
             }
-        }));
+        });
 
         const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
-        unsubs.push(onSnapshot(patrolRef, (docSnap) => {
+        const unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
             if (docSnap.exists()) {
                 setPatrol(docSnap.data() as ActivePatrol);
                 setAnswer(''); // Clear answer on new question
             } else {
-                if (!turnResult?.monsterDefeated) {
+                if (!turnResult?.summaryId) {
                     setError('Your patrol session has ended.');
                 }
             }
             setIsLoading(false);
-        }));
+        });
 
-        return () => unsubs.forEach(unsub => unsub());
-    }, [teacherUid, user, turnResult]);
+        return () => {
+            unsubStudent();
+            unsubPatrol();
+        }
+
+    }, [teacherUid, user, turnResult, isDefeated]);
+    
+    useEffect(() => {
+        if (isDefeated) {
+            const endPatrolOnDefeat = async () => {
+                if (!teacherUid || !user) return;
+                const result = await handlePatrolDefeat(teacherUid, user.uid);
+                if (result.success && result.summaryId) {
+                    router.push(`/dashboard/patrols/summary/${result.summaryId}`);
+                } else {
+                    toast({ variant: 'destructive', title: 'Error', description: 'Could not save defeat summary.' });
+                    router.push('/dashboard/patrols');
+                }
+            };
+            endPatrolOnDefeat();
+        }
+    }, [isDefeated, teacherUid, user, router, toast]);
     
     const handleSubmitAnswer = useCallback(async () => {
         if (isSubmitting || !teacherUid || !user) return;
@@ -201,7 +230,11 @@ function PatrolCombatContent() {
         try {
             const result = await handlePatrolTurn({ teacherUid, studentUid: user.uid, answer });
             if (result.success) {
-                setTurnResult(result);
+                if (result.summaryId) {
+                    router.push(`/dashboard/patrols/summary/${result.summaryId}`);
+                } else {
+                    setTurnResult(result);
+                }
             } else {
                 throw new Error(result.error);
             }
@@ -209,7 +242,7 @@ function PatrolCombatContent() {
              toast({ variant: 'destructive', title: 'Submission Error', description: error.message });
              setIsSubmitting(false); // Allow retry on error
         }
-    }, [answer, isSubmitting, toast, teacherUid, user, onFirstInteraction]);
+    }, [answer, isSubmitting, toast, teacherUid, user, onFirstInteraction, router]);
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -238,26 +271,6 @@ function PatrolCombatContent() {
     };
 
 
-    const handleDefeatReturn = async () => {
-        if (!teacherUid || !user) return;
-        try {
-            const result = await handlePatrolDefeat(teacherUid, user.uid);
-            if (!result.success) {
-                throw new Error(result.error);
-            }
-            router.push('/dashboard/patrols');
-        } catch (error: any) {
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: `Could not clean up patrol session: ${error.message}`
-            });
-            // Still navigate away so the user isn't stuck
-            router.push('/dashboard/patrols');
-        }
-    };
-
-
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -282,26 +295,9 @@ function PatrolCombatContent() {
         );
     }
 
-    if (isPlayerDefeated) {
-        return (
-            <DefeatScreen onReturn={handleDefeatReturn} />
-        )
-    }
-
-    if (turnResult?.monsterDefeated) {
-        return (
-            <VictoryScreen 
-                monsterName={patrol!.monster.name}
-                xpGained={turnResult.xpGained || 0}
-                goldGained={turnResult.goldGained || 0}
-                onContinue={() => router.push(`/dashboard/patrols/${patrol!.monster.difficulty.toLowerCase()}/start`)}
-                onEnd={() => router.push('/dashboard/patrols')}
-            />
-        )
-    }
-
     if (!patrol || !student) {
-        return <div className="flex items-center justify-center min-h-screen"><p>Loading patrol data...</p></div>;
+        // This state can be hit briefly after a patrol ends, before redirect.
+        return <div className="flex items-center justify-center min-h-screen"><Loader2 className="h-16 w-16 animate-spin text-primary"/></div>;
     }
     
     const difficulty = patrol!.monster.difficulty.toLowerCase() as keyof typeof locationData;
@@ -459,69 +455,6 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
         </div>
     );
 };
-
-
-const VictoryScreen = ({ monsterName, xpGained, goldGained, onContinue, onEnd }: { monsterName: string, xpGained: number, goldGained: number, onContinue: () => void, onEnd: () => void }) => (
-    <div className="flex items-center justify-center min-h-screen">
-        <Card className="text-center p-8 max-w-lg bg-card/90">
-            <CardHeader>
-                <Trophy className="h-16 w-16 mx-auto text-yellow-400" />
-                <CardTitle className="text-4xl font-headline text-primary">Victory!</CardTitle>
-                <CardDescription>You have defeated the {monsterName}!</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <p className="text-xl">Your rewards:</p>
-                <div className="flex justify-center gap-6 text-2xl font-bold">
-                    <span className="flex items-center gap-2 text-yellow-400"><Star className="h-6 w-6"/> +{xpGained} XP</span>
-                    <span className="flex items-center gap-2 text-amber-500"><Coins className="h-6 w-6"/> +{goldGained} Gold</span>
-                </div>
-            </CardContent>
-            <CardFooter className="flex-col sm:flex-row gap-4">
-                <Button size="lg" className="flex-1" onClick={onContinue}>Continue Patrol</Button>
-                <Button size="lg" variant="outline" className="flex-1" onClick={onEnd}>End Patrol</Button>
-            </CardFooter>
-        </Card>
-    </div>
-);
-
-const DefeatScreen = ({ onReturn }: { onReturn: () => void }) => {
-    const [defeatText, setDefeatText] = useState('You have been returned to the patrols area to recover.');
-    const [isLoadingText, setIsLoadingText] = useState(true);
-
-    useEffect(() => {
-        const fetchText = async () => {
-            try {
-                const text = await generateDefeatText();
-                setDefeatText(text);
-            } catch (error) {
-                console.error("Failed to generate defeat text:", error);
-                // Keep the default text on error
-            } finally {
-                setIsLoadingText(false);
-            }
-        };
-        fetchText();
-    }, []);
-
-    return (
-        <div className="flex items-center justify-center min-h-screen">
-            <Card className="text-center p-8 max-w-lg bg-card/90">
-                <CardHeader>
-                    <Skull className="h-16 w-16 mx-auto text-destructive" />
-                    <CardTitle className="text-4xl font-headline text-destructive">Defeated!</CardTitle>
-                    <CardDescription>Your hero has fallen in battle.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {isLoadingText ? <Loader2 className="mx-auto h-6 w-6 animate-spin"/> : <p className="text-lg">{defeatText}</p>}
-                </CardContent>
-                <CardFooter>
-                    <Button size="lg" onClick={onReturn}>Return to Patrols</Button>
-                </CardFooter>
-            </Card>
-        </div>
-    );
-};
-
 
 export default function Page() {
     return (

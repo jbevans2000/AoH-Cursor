@@ -1,7 +1,7 @@
 
 'use server';
 
-import { doc, getDoc, runTransaction, increment, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, runTransaction, increment, deleteDoc, collection, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import type { Student } from '@/lib/data';
@@ -9,6 +9,7 @@ import type { ActivePatrol, PatrolQuestion } from '@/app/dashboard/patrols/comba
 import { getPatrolSettings } from './manage-patrols';
 import { gradePatrolAnswerFlow } from './grade-patrol-answer';
 import { logAvatarEvent } from '@/lib/avatar-log';
+import { generateDefeatText } from './generate-defeat-text';
 
 interface HandlePatrolTurnInput {
     studentUid: string;
@@ -31,6 +32,7 @@ export interface PatrolTurnResult {
         description: string;
     } | null;
     error?: string;
+    summaryId?: string; // New: To redirect to summary page
 }
 
 const shuffleArray = <T,>(array: T[]): T[] => {
@@ -52,9 +54,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
     const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
 
     try {
-        let finalResult: PatrolTurnResult = { success: false };
-
-        await runTransaction(db, async (transaction) => {
+        const finalResult: PatrolTurnResult = await runTransaction(db, async (transaction) => {
             const [studentSnap, patrolSnap] = await Promise.all([
                 transaction.get(studentRef),
                 transaction.get(patrolRef)
@@ -89,54 +89,26 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 damageDealt = Math.ceil(maxDamage * score);
                 monsterCurrentHp = Math.max(0, monsterCurrentHp - damageDealt);
             }
-
-            if (score < 1) { // If the answer is not perfect, the student takes some damage.
-                damageTaken = Math.ceil((1 - score) * patrol.monster.baseDamage);
+            
+            damageTaken = Math.ceil((1 - score) * patrol.monster.baseDamage);
+            if (damageTaken > 0) {
                 studentCurrentHp = Math.max(0, studentCurrentHp - damageTaken);
             }
             
+            const historyEntry = {
+                question: patrol.question,
+                answer: answer,
+                score: gradingResult.score,
+                feedback: gradingResult.feedback,
+                damageDealt,
+                damageTaken,
+                monsterPowerUsed: monsterPowerResult,
+            };
+
+            const newHistory = [...(patrol.history || []), historyEntry];
             const monsterDefeated = monsterCurrentHp <= 0;
             let xpGained = 0;
             let goldGained = 0;
-
-            if (!monsterDefeated && patrol.monster.powers) {
-                const powers = patrol.monster.powers;
-                const rollXd3 = (x: number) => {
-                    let total = 0;
-                    for (let i = 0; i < x; i++) {
-                        total += Math.floor(Math.random() * 3) + 1;
-                    }
-                    return total;
-                };
-
-                const powerKeys: (keyof typeof powers)[] = ['healSelf', 'damageHero', 'increaseDamage', 'decreaseVulnerability'];
-
-                for (const key of powerKeys) {
-                    const power = powers[key];
-                    if (power && power.isEnabled && Math.random() * 100 <= power.chance) {
-                        const effectValue = rollXd3(power.value);
-                        switch(key) {
-                            case 'healSelf':
-                                monsterCurrentHp = Math.min(patrol.monster.maxHp, monsterCurrentHp + effectValue);
-                                monsterPowerResult = { name: `${patrol.monster.name} used Heal Self!`, description: `It recovered ${effectValue} HP.` };
-                                break;
-                            case 'damageHero':
-                                studentCurrentHp = Math.max(0, studentCurrentHp - effectValue);
-                                monsterPowerResult = { name: `${patrol.monster.name} used a Special Attack!`, description: `You took an extra ${effectValue} damage.` };
-                                break;
-                            case 'increaseDamage':
-                                patrolUpdates['monster.baseDamage'] = increment(effectValue);
-                                monsterPowerResult = { name: `${patrol.monster.name} is enraged!`, description: `Its damage increased by ${effectValue}!` };
-                                break;
-                            case 'decreaseVulnerability':
-                                patrolUpdates['monster.vulnerability'] = Math.max(0, (patrol.monster.vulnerability || 0) - effectValue);
-                                monsterPowerResult = { name: `${patrol.monster.name} hardened its defenses!`, description: `Its vulnerability decreased by ${effectValue}!` };
-                                break;
-                        }
-                        break; 
-                    }
-                }
-            }
             
             if (monsterDefeated) {
                 const rewardsForDifficulty = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
@@ -152,23 +124,34 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                     xpGained += Math.ceil(xpGained * (xpBonusPercent / 100));
                 }
 
+                const summaryRef = doc(collection(db, 'teachers', teacherUid, 'students', studentUid, 'patrolSummaries'));
+                transaction.set(summaryRef, {
+                    ...patrol,
+                    history: newHistory,
+                    monsterCurrentHp: 0,
+                    result: 'victory',
+                    xpGained,
+                    goldGained,
+                    endedAt: serverTimestamp()
+                });
+                
                 transaction.update(studentRef, { 
                     xp: increment(xpGained), 
                     gold: increment(goldGained),
                     dailyPatrols: increment(1)
                 });
                 
-                await logAvatarEvent(teacherUid, studentUid, {
-                    source: 'Patrol Victory' as any,
-                    xp: xpGained,
-                    gold: goldGained,
-                    reason: `Defeated a ${patrol.monster.name} in the ${patrol.monster.difficulty}.`
-                });
-
                 transaction.delete(patrolRef);
+
+                return {
+                    success: true,
+                    summaryId: summaryRef.id,
+                    xpGained,
+                    goldGained
+                };
+
             } else {
-                // Fetch a new question if the monster is not defeated
-                const adminDb = getAdminDb();
+                 const adminDb = getAdminDb();
                 const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`).where('difficulty', '==', patrol.monster.difficulty);
                 const questionsSnapshot = await questionsQuery.get();
                 if (questionsSnapshot.empty) {
@@ -179,24 +162,32 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 const newQuestion = shuffleArray(questions)[0];
 
                 patrolUpdates['monsterCurrentHp'] = monsterCurrentHp;
-                patrolUpdates['question'] = newQuestion; // Set the new question
+                patrolUpdates['question'] = newQuestion; 
+                patrolUpdates['history'] = newHistory;
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
-            }
 
-            finalResult = {
-                success: true,
-                score,
-                maxDamage,
-                damageDealt,
-                damageTaken,
-                monsterDefeated,
-                feedback: gradingResult.feedback,
-                xpGained,
-                goldGained,
-                monsterPowerUsed: monsterPowerResult,
-            };
+                 return {
+                    success: true,
+                    score,
+                    maxDamage,
+                    damageDealt,
+                    damageTaken,
+                    monsterDefeated: false,
+                    feedback: gradingResult.feedback,
+                    monsterPowerUsed: monsterPowerResult,
+                };
+            }
         });
+
+        if (finalResult.success && finalResult.summaryId && finalResult.xpGained !== undefined) {
+             await logAvatarEvent(teacherUid, studentUid, {
+                source: 'Patrol Victory' as any,
+                xp: finalResult.xpGained,
+                gold: finalResult.goldGained,
+                reason: `Defeated a ${patrol?.monster.name} in the ${patrol?.monster.difficulty}.`
+            });
+        }
 
         return finalResult;
     } catch (error: any) {
@@ -244,7 +235,7 @@ export async function fleePatrol(teacherUid: string, studentUid: string): Promis
     }
 }
 
-export async function handlePatrolDefeat(teacherUid: string, studentUid: string): Promise<{ success: boolean; error?: string }> {
+export async function handlePatrolDefeat(teacherUid: string, studentUid: string): Promise<{ success: boolean; error?: string; summaryId?: string }> {
     if (!teacherUid || !studentUid) {
         return { success: false, error: 'Invalid input.' };
     }
@@ -253,12 +244,32 @@ export async function handlePatrolDefeat(teacherUid: string, studentUid: string)
     const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
 
     try {
-        await runTransaction(db, async (transaction) => {
-            // Delete the active patrol document, leaving the student's HP at 0
-            transaction.delete(patrolRef);
-        });
+        const patrolSnap = await getDoc(patrolRef);
+        if (!patrolSnap.exists()) {
+            return { success: true };
+        }
+        const patrolData = patrolSnap.data() as ActivePatrol;
 
-        return { success: true };
+        const [summaryId, defeatText] = await Promise.all([
+            runTransaction(db, async (transaction) => {
+                const summaryRef = doc(collection(db, 'teachers', teacherUid, 'students', studentUid, 'patrolSummaries'));
+                transaction.set(summaryRef, {
+                    ...patrolData,
+                    result: 'defeat',
+                    endedAt: serverTimestamp()
+                });
+                transaction.delete(patrolRef);
+                return summaryRef.id;
+            }),
+            generateDefeatText()
+        ]);
+        
+        if (summaryId) {
+            const summaryRef = doc(db, 'teachers', teacherUid, 'students', studentUid, 'patrolSummaries', summaryId);
+            await updateDoc(summaryRef, { defeatText });
+        }
+
+        return { success: true, summaryId };
     } catch (error: any) {
         console.error("Error handling patrol defeat:", error);
         return { success: false, error: error.message || 'Failed to clean up after defeat.' };
