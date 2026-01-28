@@ -63,48 +63,58 @@ export async function getPatrolEncounter(input: z.infer<typeof EncounterInputSch
     const { difficulty, teacherUid } = input;
     const adminDb = getAdminDb();
     
-    // --- TEMPORARY DEBUGGING ---
-    const allMonstersRef = adminDb.collection('monsters');
-    const allMonstersSnapshot = await allMonstersRef.get();
-    console.log(`[DEBUG] Found ${allMonstersSnapshot.size} total monsters in the global collection.`);
-    allMonstersSnapshot.forEach(doc => {
-        console.log(`[DEBUG] Monster Doc: ${doc.id}`, doc.data());
-    });
-    // --- END TEMPORARY DEBUGGING ---
+    try {
+        // 1. Fetch monsters and questions using the Admin SDK
+        const monstersQuery = adminDb.collection('monsters').where('difficulty', '==', difficulty);
+        const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`).where('difficulty', '==', difficulty);
+        
+        const [monstersSnapshot, questionsSnapshot] = await Promise.all([
+            monstersQuery.get(),
+            questionsQuery.get()
+        ]);
 
-    // 1. Fetch monsters and questions using the Admin SDK
-    const monstersQuery = adminDb.collection('monsters').where('difficulty', '==', difficulty);
-    const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`).where('difficulty', '==', difficulty);
-    
-    const [monstersSnapshot, questionsSnapshot] = await Promise.all([
-        monstersQuery.get(),
-        questionsQuery.get()
-    ]);
+        if (monstersSnapshot.empty) {
+            throw new Error(`No monsters found for the ${difficulty} difficulty. The Guild Leader must create some first!`);
+        }
+        if (questionsSnapshot.empty) {
+            throw new Error(`No patrol questions found for the ${difficulty} difficulty. The Guild Leader must create some first!`);
+        }
 
-    if (monstersSnapshot.empty) {
-        throw new Error(`No monsters found for the ${difficulty} difficulty. The Guild Leader must create some first!`);
+        // 2. Randomly select one of each
+        const monsters = monstersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Monster));
+        const questions = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
+        
+        const selectedMonster = monsters[Math.floor(Math.random() * monsters.length)];
+        const selectedQuestion = questions[Math.floor(Math.random() * questions.length)];
+
+        // 3. Generate encounter text
+        const { text: encounterText } = await generateEncounterTextPrompt({
+            monsterName: selectedMonster.name,
+            monsterDescription: selectedMonster.description,
+            location: difficulty,
+        });
+
+        return {
+            monster: selectedMonster,
+            question: selectedQuestion,
+            encounterText,
+        };
+    } catch (error: any) {
+        // --- TEMPORARY DEBUGGING ---
+        // If we fail, let's fetch ALL monsters and see what we get, then throw that data to the screen.
+        const allMonstersRef = adminDb.collection('monsters');
+        const allMonstersSnapshot = await allMonstersRef.get();
+        const allMonstersData = allMonstersSnapshot.docs.map(doc => doc.data());
+        
+        const debugInfo = {
+            originalError: error.message,
+            queryDifficulty: difficulty,
+            totalMonstersFound: allMonstersData.length,
+            allMonstersData: allMonstersData, // Include the actual data in the error
+        };
+
+        // Throw a new error with all the debug info stringified.
+        throw new Error(`[DEBUG] Patrol Encounter Failed: ${JSON.stringify(debugInfo, null, 2)}`);
+        // --- END TEMPORARY DEBUGGING ---
     }
-    if (questionsSnapshot.empty) {
-        throw new Error(`No patrol questions found for the ${difficulty} difficulty. The Guild Leader must create some first!`);
-    }
-
-    // 2. Randomly select one of each
-    const monsters = monstersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Monster));
-    const questions = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
-    
-    const selectedMonster = monsters[Math.floor(Math.random() * monsters.length)];
-    const selectedQuestion = questions[Math.floor(Math.random() * questions.length)];
-
-    // 3. Generate encounter text
-    const { text: encounterText } = await generateEncounterTextPrompt({
-        monsterName: selectedMonster.name,
-        monsterDescription: selectedMonster.description,
-        location: difficulty,
-    });
-
-    return {
-        monster: selectedMonster,
-        question: selectedQuestion,
-        encounterText,
-    };
 }
