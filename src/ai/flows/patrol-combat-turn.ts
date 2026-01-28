@@ -79,7 +79,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             const score = gradingResult.score;
             let damageDealt = 0;
-            const maxDamage = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5));
+            let maxDamage = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5));
 
             if (score > 0) {
                 damageDealt = Math.ceil(maxDamage * score);
@@ -119,14 +119,18 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                                 monsterPowerResult = { name: 'Damage Hero', description: `The ${patrol.monster.name} unleashed a special attack, dealing an extra ${powerValue} damage!` };
                                 break;
                             case 'increaseDamage':
-                                totalDamageTaken += powerValue;
-                                monsterPowerResult = { name: 'Increased Attack', description: `The ${patrol.monster.name}'s rage empowered its attack, dealing an extra ${powerValue} damage!` };
+                                patrol.monster.baseDamage += powerValue;
+                                monsterPowerResult = { name: 'Increased Attack', description: `The ${patrol.monster.name}'s rage grows, permanently increasing its attack power by ${powerValue}!` };
                                 break;
                             case 'decreaseVulnerability':
                                 const newVulnerability = Math.max(0, patrol.monster.vulnerability - powerValue);
-                                const newMaxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5));
-                                if (score > 0) damageDealt = Math.ceil(newMaxDamage * score);
-                                monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, reducing the damage it took!` };
+                                patrol.monster.vulnerability = newVulnerability;
+                                
+                                // Recalculate damage dealt for this turn with new vulnerability
+                                maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5));
+                                if (score > 0) damageDealt = Math.ceil(maxDamage * score);
+
+                                monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, permanently reducing its vulnerability by ${powerValue}!` };
                                 break;
                         }
                     }
@@ -206,7 +210,8 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 const questions = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
                 
                 const newQuestion = shuffleArray(questions)[0];
-
+                
+                patrolUpdates['monster'] = patrol.monster; // Save the potentially modified monster state
                 patrolUpdates['monsterCurrentHp'] = monsterCurrentHp;
                 patrolUpdates['question'] = newQuestion; 
                 patrolUpdates['history'] = newHistory;
