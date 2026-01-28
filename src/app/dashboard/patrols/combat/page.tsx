@@ -69,6 +69,69 @@ const powerTypeIcons: { [key in PatrolPowerType]: React.ReactNode } = {
     shield: <Shield className="h-4 w-4 text-sky-400" />,
 };
 
+function ItemUseDialog({ isOpen, onOpenChange, student, onUseItem }: { isOpen: boolean, onOpenChange: (open: boolean) => void, student: Student, onUseItem: (itemId: string) => void }) {
+    const [consumables, setConsumables] = useState<Boon[]>([]);
+    const [isLoadingItems, setIsLoadingItems] = useState(false);
+    const [isUsing, setIsUsing] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (isOpen && student.teacherUid && student.inventory) {
+            const ownedConsumableIds = Object.keys(student.inventory).filter(id => student.inventory![id] > 0);
+            if (ownedConsumableIds.length === 0) return;
+
+            setIsLoadingItems(true);
+            const itemsQuery = query(collection(db, 'teachers', student.teacherUid, 'boons'), where(documentId(), 'in', ownedConsumableIds));
+            const unsubscribe = onSnapshot(itemsQuery, snapshot => {
+                const fetchedItems = snapshot.docs
+                    .map(doc => ({ id: doc.id, ...doc.data() } as Boon))
+                    .filter(item => item.isConsumable && (item.effect.patrolDamageBonus || item.effect.patrolDefenseBonus || item.effect.hpPercent || item.effect.mpPercent));
+                setConsumables(fetchedItems);
+                setIsLoadingItems(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [isOpen, student.teacherUid, student.inventory]);
+    
+    const handleUse = async (itemId: string) => {
+        setIsUsing(itemId);
+        await onUseItem(itemId);
+        setIsUsing(null);
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <UiDialogContent>
+                <DialogHeader>
+                    <DialogTitle>Use an Item</DialogTitle>
+                </DialogHeader>
+                <ScrollArea className="max-h-[60vh] -mx-6 px-6">
+                    <div className="space-y-3 py-4">
+                        {isLoadingItems && <Loader2 className="h-6 w-6 animate-spin mx-auto" />}
+                        {!isLoadingItems && consumables.length === 0 && <p className="text-muted-foreground text-center">You have no usable patrol items.</p>}
+                        {consumables.map(item => (
+                            <div key={item.id} className="flex items-center justify-between p-2 border rounded-md">
+                                <div className="flex items-center gap-3">
+                                    <Image src={item.imageUrl} alt={item.name} width={40} height={40} className="rounded-md" />
+                                    <div>
+                                        <p className="font-bold">{item.name}</p>
+                                        <p className="text-xs text-muted-foreground">{item.description}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                     <span className="font-bold text-lg">{student.inventory?.[item.id] || 0}x</span>
+                                     <Button size="sm" onClick={() => handleUse(item.id)} disabled={!!isUsing}>
+                                        {isUsing === item.id ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Use'}
+                                     </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </UiDialogContent>
+        </Dialog>
+    )
+}
+
 function PowerUseDialog({ isOpen, onOpenChange, student, onUsePower }: { isOpen: boolean; onOpenChange: (open: boolean) => void; student: Student; onUsePower: (power: PatrolPower) => Promise<void>; }) {
     const [powerSettings, setPowerSettings] = useState<any>(null);
     const [isUsing, setIsUsing] = useState<string | null>(null);
@@ -127,7 +190,115 @@ function PowerUseDialog({ isOpen, onOpenChange, student, onUsePower }: { isOpen:
     );
 }
 
-// Other components (ItemUseDialog, VolumeControl, AudioPlayer, TurnResultDisplay, VictoryDisplay) remain the same...
+function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioRef: React.RefObject<HTMLAudioElement>; onFirstInteraction: () => void; hasInteracted: boolean; }) {
+    const [volume, setVolume] = useState(hasInteracted ? 20 : 0); 
+
+    const handleVolumeChange = (value: number[]) => {
+        if (!hasInteracted) onFirstInteraction();
+        const newVolume = value[0];
+        setVolume(newVolume);
+        if (audioRef.current) {
+            audioRef.current.volume = newVolume / 100;
+        }
+    };
+    
+    const getVolumeIcon = () => {
+        if (volume === 0) return <VolumeX className="h-6 w-6" />;
+        if (volume <= 50) return <Volume1 className="h-6 w-6" />;
+        return <VolumeIcon className="h-6 w-6" />;
+    };
+
+    return (
+        <div className="fixed bottom-4 right-4 z-50 w-48 p-4 rounded-lg bg-black/50 backdrop-blur-sm text-white">
+            <p className="text-xs text-center mb-1">Volume</p>
+            <div className="flex items-center gap-2">
+                {getVolumeIcon()}
+                <Slider
+                    value={[volume]}
+                    onValueChange={handleVolumeChange}
+                    max={100}
+                    step={1}
+                />
+            </div>
+        </div>
+    );
+}
+
+const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasInteracted }: {
+    patrol: ActivePatrol | null;
+    settings: PatrolSettings | null;
+    audioRef: React.RefObject<HTMLAudioElement>;
+    onFirstInteraction: () => void;
+    hasInteracted: boolean;
+}) => {
+    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
+    
+    useEffect(() => {
+        const audio = audioRef.current;
+        if (!audio || !musicUrl) return;
+
+        if (audio.src !== musicUrl) {
+            audio.src = musicUrl;
+        }
+        audio.play().catch(e => console.error("Audio play failed:", e));
+        
+        return () => {
+            audio.pause();
+        };
+    }, [musicUrl, audioRef]);
+    
+    return (
+        <>
+            <audio ref={audioRef} loop />
+            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />}
+        </>
+    );
+}
+
+const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
+        <h3 className="text-2xl font-bold">Round Result</h3>
+        <p>Your answer was <span className="font-bold">{(result.score || 0) * 100}% correct</span>.</p>
+        <p className="text-lg">{result.feedback}</p>
+        <div className="grid grid-cols-2 gap-4 text-center">
+            <div className="p-2 bg-green-900/50 rounded">
+                <p className="text-sm">Damage Dealt</p>
+                <p className="text-2xl font-bold">{result.damageDealt || 0}</p>
+            </div>
+            <div className="p-2 bg-red-900/50 rounded">
+                <p className="text-sm">Damage Taken</p>
+                <p className="text-2xl font-bold">{result.damageTaken || 0}</p>
+            </div>
+        </div>
+        {result.monsterPowerUsed && (
+            <div className="p-2 bg-purple-900/50 rounded">
+                <p className="font-bold text-purple-300">{result.monsterPowerUsed.name}</p>
+                <p className="text-sm">{result.monsterPowerUsed.description}</p>
+            </div>
+        )}
+        <div className="flex justify-center gap-4 pt-4">
+            <Button onClick={onContinue}>Continue</Button>
+            <Button variant="destructive" onClick={onFlee}>Flee</Button>
+        </div>
+    </div>
+);
+
+const VictoryDisplay = ({ result, router }: { result: PatrolTurnResult, router: any }) => (
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
+        <Trophy className="h-16 w-16 text-yellow-400 mx-auto"/>
+        <h3 className="text-4xl font-headline">Victory!</h3>
+        <p>You have defeated the {result.monsterName}!</p>
+        <div className="p-4 rounded-lg bg-green-100 dark:bg-green-900/50 text-center">
+            <h4 className="font-semibold">Rewards</h4>
+            <div className="flex justify-center gap-6 text-xl font-bold mt-2">
+                <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{result.xpGained || 0} XP</span>
+                <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{result.goldGained || 0} Gold</span>
+            </div>
+        </div>
+        <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
+    </div>
+);
+
 
 function PatrolCombatContent() {
     const router = useRouter();
@@ -156,18 +327,16 @@ function PatrolCombatContent() {
     const audioRef = useRef<HTMLAudioElement>(null);
     const [hasInteracted, setHasInteracted] = useState(false);
 
-    const onFirstInteraction = () => {
-      if (!hasInteracted) {
-          setHasInteracted(true);
-          const audio = audioRef.current;
-          if (audio) {
-              audio.volume = 0.2; // Start at a reasonable volume
-              audio.play().catch(e => console.error("Audio play failed on interaction:", e));
-          }
-      }
-    };
-
-    // ... onFirstInteraction remains the same
+    const onFirstInteraction = useCallback(() => {
+        if (!hasInteracted) {
+            setHasInteracted(true);
+            const audio = audioRef.current;
+            if (audio) {
+                audio.volume = 0.2; // Start at a reasonable volume
+                audio.play().catch(e => console.error("Audio play failed on interaction:", e));
+            }
+        }
+    }, [hasInteracted]);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -185,36 +354,105 @@ function PatrolCombatContent() {
         return () => unsubscribe();
     }, [router]);
     
-    // ... student and patrol data fetching logic remains the same
+    useEffect(() => {
+        if (!teacherUid || !user) return;
+        let unsubStudent: () => void;
+        let unsubPatrol: () => void;
+
+        const setupListeners = async () => {
+            setIsLoading(true);
+            try {
+                const settingsData = await getPatrolSettings(teacherUid);
+                setSettings(settingsData);
+
+                const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
+                unsubStudent = onSnapshot(studentRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const studentData = { uid: docSnap.id, ...docSnap.data() } as Student;
+                        setStudent(studentData);
+                        if (studentData.hp <= 0 && !isSubmittingRef.current) {
+                            setIsDefeated(true);
+                        }
+                    }
+                });
+
+                const patrolRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
+                unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        setPatrol(docSnap.data() as ActivePatrol);
+                    } else {
+                        // If there's no active patrol, check if there's a victory summary to redirect to.
+                        if (victorySummary === null) { // Only redirect if not already on victory screen
+                            setError("Your patrol session could not be found. It may have ended.");
+                        }
+                    }
+                });
+            } catch (err: any) {
+                setError(err.message || "Failed to load patrol data.");
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        setupListeners();
+        return () => {
+            if (unsubStudent) unsubStudent();
+            if (unsubPatrol) unsubPatrol();
+        };
+    }, [teacherUid, user, victorySummary]);
+    
+    useEffect(() => {
+        isSubmittingRef.current = isSubmitting;
+    }, [isSubmitting]);
+
+    useEffect(() => {
+        if (isDefeated) {
+            const processDefeat = async () => {
+                if (!teacherUid || !user) return;
+                const result = await handlePatrolDefeat(teacherUid, user.uid);
+                if (result.success && result.summaryId) {
+                    router.push(`/dashboard/patrols/summary/${result.summaryId}`);
+                }
+            };
+            processDefeat();
+        }
+    }, [isDefeated, teacherUid, user, router]);
 
     const handleSubmitAnswer = useCallback(async () => {
-        if (!answer.trim() || isSubmittingRef.current) return;
-        isSubmittingRef.current = true;
-        setIsSubmitting(true);
+        if (!answer.trim() || !teacherUid || !user) {
+            toast({
+                variant: 'destructive',
+                title: 'No Answer',
+                description: 'Please provide an answer to the question.',
+            });
+            return;
+        }
+
         onFirstInteraction();
+        setIsSubmitting(true);
+        setTurnResult(null);
 
         try {
             const result = await handlePatrolTurn({
-                teacherUid: teacherUid!,
-                studentUid: user!.uid,
-                answer: answer.trim(),
+                teacherUid,
+                studentUid: user.uid,
+                answer,
             });
+            
+            setAnswer('');
 
             if (result.success) {
-                if (result.summaryId) {
+                if (result.monsterDefeated) {
                     setVictorySummary(result);
                 } else {
                     setTurnResult(result);
                 }
-                setAnswer('');
             } else {
                 throw new Error(result.error);
             }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-            router.push('/dashboard/patrols');
-        } finally {
-            isSubmittingRef.current = false;
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
+            setIsSubmitting(false); // Allow user to try again
         }
     }, [answer, toast, teacherUid, user, onFirstInteraction, router]);
 
@@ -230,15 +468,15 @@ function PatrolCombatContent() {
             const result = await usePatrolItem({
                 teacherUid,
                 studentUid: user.uid,
-                boonId: itemId,
+                itemId: itemId,
             });
-            if (result.success) {
+             if (result.success) {
                 toast({ title: "Item Used!", description: result.message });
             } else {
                 throw new Error(result.error);
             }
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Could not use item', description: error.message });
+             toast({ variant: 'destructive', title: 'Could not use item', description: error.message });
         } finally {
             setIsSubmitting(false);
             setIsItemUseOpen(false);
@@ -257,7 +495,7 @@ function PatrolCombatContent() {
             if (result.success) {
                 toast({ title: "Power Used!", description: result.message });
                 setPowerUseMessage(result.message || `Used ${power.name}!`);
-                setTimeout(() => setPowerUseMessage(null), 4000); // Prominent message display
+                setTimeout(() => setPowerUseMessage(null), 4000);
             } else {
                 throw new Error(result.error);
             }
@@ -276,23 +514,22 @@ function PatrolCombatContent() {
             const result = await fleePatrol(teacherUid, user.uid);
             if (result.success) {
                 toast({
-                    title: "You have fled!",
-                    description: result.goldLost > 0 ? `You dropped ${result.goldLost} Gold in your haste!` : "You escaped successfully."
+                    title: 'Fled from Battle',
+                    description: result.goldLost > 0 ? `In your haste, you dropped ${result.goldLost} Gold!` : 'You escaped safely!',
                 });
                 router.push('/dashboard/patrols');
             } else {
                 throw new Error(result.error);
             }
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Could not flee!', description: error.message });
-        } finally {
-            setIsSubmitting(false);
+            toast({ variant: 'destructive', title: 'Could not flee', description: error.message });
+            setIsSubmitting(false); // Allow another action
         }
     };
     
     if (isLoading) {
         return (
-             <div className="flex items-center justify-center h-screen bg-gray-900">
+            <div className="flex items-center justify-center min-h-screen">
                 <Loader2 className="h-16 w-16 animate-spin text-primary" />
             </div>
         )
@@ -300,10 +537,10 @@ function PatrolCombatContent() {
     
     if (error) {
         return (
-             <div className="flex items-center justify-center min-h-screen">
+            <div className="flex items-center justify-center min-h-screen">
                 <Card className="max-w-lg text-center">
                     <CardHeader>
-                        <CardTitle className="text-destructive">An Error Occurred</CardTitle>
+                        <CardTitle>Error</CardTitle>
                         <CardDescription>{error}</CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -316,10 +553,9 @@ function PatrolCombatContent() {
 
     if (!patrol || !student) {
          return (
-            <div className="flex items-center justify-center h-screen bg-gray-900">
-                 <Loader2 className="h-16 w-16 animate-spin text-primary" />
-                 <p className="ml-4 text-white">Loading patrol state...</p>
-             </div>
+            <div className="flex items-center justify-center min-h-screen">
+                <p>Loading patrol session...</p>
+            </div>
         )
     }
     
@@ -453,11 +689,6 @@ function PatrolCombatContent() {
     );
 }
 
-// The rest of the components (ItemUseDialog, VolumeControl, AudioPlayer, TurnResultDisplay, VictoryDisplay)
-// and the main Page component with Suspense remain unchanged.
-
-// ... unchanged components
-// ... (The unchanged components from the original file should be here)
 
 export default function Page() {
     return (
