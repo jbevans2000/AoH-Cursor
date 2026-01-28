@@ -24,15 +24,15 @@ interface EncounterData {
 const locationData = {
     meadows: {
         bg: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Patrols%2FImage_fx.png?alt=media&token=991323a3-b09b-44dc-8885-69a56f490746',
-        name: 'The Meadows'
+        name: 'Meadows'
     },
     badlands: {
         bg: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Patrols%2FImage_fx%20(1).png?alt=media&token=a94604c5-3a4f-427c-b766-9d0860227111',
-        name: 'The Badlands'
+        name: 'Badlands'
     },
     mountains: {
         bg: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Patrols%2FImage_fx%20(2).png?alt=media&token=5b652c0c-2701-4e8d-96dd-88e37be151eb',
-        name: 'The Mountains'
+        name: 'Mountains'
     }
 };
 
@@ -69,9 +69,11 @@ function PatrolStartContent() {
     }, [router]);
 
     useEffect(() => {
+        if (!difficulty) return;
         const fetchGearingUpText = async () => {
             try {
-                const text = await generateGearingUpText({ difficulty: locationData[difficulty].name });
+                const locationName = locationData[difficulty]?.name || 'the wilderness';
+                const text = await generateGearingUpText({ difficulty: locationName });
                 setFlavorText(text);
                 setStep('gearingUp');
             } catch (err: any) {
@@ -87,7 +89,10 @@ function PatrolStartContent() {
         if (!teacherUid) return;
         setStep('loading');
         try {
-            const data = await getPatrolEncounter({ difficulty: locationData[difficulty].name as any, teacherUid });
+            const locationName = locationData[difficulty]?.name as 'Meadows' | 'Badlands' | 'Mountains';
+            if (!locationName) throw new Error("Invalid patrol location.");
+            
+            const data = await getPatrolEncounter({ difficulty: locationName, teacherUid });
             setEncounterData(data);
             setFlavorText(data.encounterText);
             setStep('encounter');
@@ -115,6 +120,22 @@ function PatrolStartContent() {
     };
 
     const locationInfo = locationData[difficulty];
+
+    if (!locationInfo) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <Card className="max-w-lg text-center">
+                    <CardHeader>
+                        <CardTitle>Invalid Patrol Zone</CardTitle>
+                        <CardDescription>The area you're trying to enter does not exist.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button onClick={() => router.push('/dashboard/patrols')}>Back to Patrol Selection</Button>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
 
     const renderContent = () => {
         switch (step) {

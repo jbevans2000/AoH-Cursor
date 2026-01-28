@@ -100,21 +100,7 @@ export async function getPatrolEncounter(input: z.infer<typeof EncounterInputSch
             encounterText,
         };
     } catch (error: any) {
-        // --- TEMPORARY DEBUGGING ---
-        // If we fail, let's fetch ALL monsters and see what we get, then throw that data to the screen.
-        const allMonstersRef = adminDb.collection('monsters');
-        const allMonstersSnapshot = await allMonstersRef.get();
-        const allMonstersData = allMonstersSnapshot.docs.map(doc => doc.data());
-        
-        const debugInfo = {
-            originalError: error.message,
-            queryDifficulty: difficulty,
-            totalMonstersFound: allMonstersData.length,
-            allMonstersData: allMonstersData, // Include the actual data in the error
-        };
-
-        // Throw a new error with all the debug info stringified.
-        throw new Error(`[DEBUG] Patrol Encounter Failed: ${JSON.stringify(debugInfo, null, 2)}`);
-        // --- END TEMPORARY DEBUGGING ---
+        // If we fail, just throw the original error message.
+        throw new Error(error.message);
     }
 }
