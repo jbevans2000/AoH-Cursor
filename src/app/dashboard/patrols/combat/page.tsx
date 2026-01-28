@@ -14,11 +14,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins } from 'lucide-react';
+import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins, Trophy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
-import { handlePatrolTurn, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
+import { handlePatrolTurn, fleePatrol, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
 import { cn } from '@/lib/utils';
 
 
@@ -153,20 +153,34 @@ function PatrolCombatContent() {
         return () => clearInterval(timer);
     }, [isSubmitting, patrol, timeLeft, handleSubmitAnswer, turnResult]);
 
-    // Effect to auto-advance after showing turn results
-    useEffect(() => {
-        if (turnResult && !turnResult.monsterDefeated) {
-            const timer = setTimeout(() => {
-                setTurnResult(null); // Clear result to show next question
-                setIsSubmitting(false);
-            }, 4000); // Show results for 4 seconds
-            return () => clearTimeout(timer);
+    const handleContinue = () => {
+        setTurnResult(null);
+        setIsSubmitting(false);
+    };
+    
+    const handleFlee = async () => {
+        if (!teacherUid || !user) return;
+        setIsSubmitting(true); // Disable buttons while fleeing
+        try {
+            const result = await fleePatrol(teacherUid, user.uid);
+            if (result.success) {
+                let description = 'You have successfully escaped from the battle.';
+                if (result.goldLost > 0) {
+                    description = `You escaped, but dropped ${result.goldLost} Gold in your haste!`
+                }
+                toast({ title: 'Fled from Battle', description });
+                router.push('/dashboard/patrols');
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Could Not Flee', description: error.message });
+            setIsSubmitting(false); // Re-enable buttons if flee fails
         }
-    }, [turnResult]);
+    };
 
 
     const handleNextEncounter = () => {
-        // This will effectively reset the component to fetch a new encounter
         router.push(`/dashboard/patrols/${patrol!.monster.difficulty.toLowerCase()}/start`);
     }
 
@@ -265,7 +279,7 @@ function PatrolCombatContent() {
                         </CardHeader>
                         <CardContent>
                              {turnResult ? (
-                                <TurnResultDisplay result={turnResult} />
+                                <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={handleFlee} />
                             ) : (
                                 <Textarea
                                     value={answer}
@@ -321,8 +335,8 @@ function PatrolCombatContent() {
     );
 }
 
-const TurnResultDisplay = ({ result }: { result: PatrolTurnResult }) => (
-    <div className="text-center space-y-4 animate-in fade-in-50 h-[218px] flex flex-col justify-center">
+const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
+    <div className="text-center space-y-4 animate-in fade-in-50 h-[218px] flex flex-col justify-between">
         <div className="space-y-2">
             {result.isCorrect ? (
                 <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
@@ -342,8 +356,10 @@ const TurnResultDisplay = ({ result }: { result: PatrolTurnResult }) => (
                 <p>{result.monsterPowerUsed.description}</p>
             </div>
         )}
-        <Loader2 className="h-8 w-8 animate-spin mx-auto mt-4" />
-        <p className="text-muted-foreground">Preparing next question...</p>
+        <div className="flex justify-center gap-4 pt-4">
+             <Button variant="destructive" onClick={onFlee}>Flee!</Button>
+             <Button onClick={onContinue}>Continue the Battle</Button>
+        </div>
     </div>
 );
 
@@ -351,6 +367,7 @@ const VictoryScreen = ({ monsterName, xpGained, goldGained, onContinue, onEnd }:
     <div className="flex items-center justify-center min-h-screen">
         <Card className="text-center p-8 max-w-lg bg-card/90">
             <CardHeader>
+                <Trophy className="h-16 w-16 mx-auto text-yellow-400" />
                 <CardTitle className="text-4xl font-headline text-primary">Victory!</CardTitle>
                 <CardDescription>You have defeated the {monsterName}!</CardDescription>
             </CardHeader>

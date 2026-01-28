@@ -196,3 +196,42 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
         return { success: false, error: error.message || "An unknown server error occurred." };
     }
 }
+
+export async function fleePatrol(teacherUid: string, studentUid: string): Promise<{ success: boolean; goldLost: number; error?: string }> {
+    if (!teacherUid || !studentUid) {
+        return { success: false, goldLost: 0, error: 'Invalid input.' };
+    }
+    
+    const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
+    const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
+    let goldLost = 0;
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const studentSnap = await transaction.get(studentRef);
+            if (!studentSnap.exists()) throw new Error('Student not found.');
+
+            if (Math.random() <= 0.10) { // 10% chance to drop gold
+                const studentData = studentSnap.data() as Student;
+                goldLost = Math.floor(studentData.gold * 0.10);
+                if (goldLost > 0) {
+                    transaction.update(studentRef, { gold: increment(-goldLost) });
+                }
+            }
+            
+            transaction.delete(patrolRef);
+        });
+
+        if (goldLost > 0) {
+             await logAvatarEvent(teacherUid, studentUid, {
+                source: 'Patrol' as any,
+                gold: -goldLost,
+                reason: `Dropped ${goldLost} Gold while fleeing from a patrol.`
+            });
+        }
+
+        return { success: true, goldLost };
+    } catch (error: any) {
+        return { success: false, goldLost: 0, error: error.message || 'Failed to flee from patrol.' };
+    }
+}
