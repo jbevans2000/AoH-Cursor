@@ -86,11 +86,12 @@ function VolumeControl({ audioRef, onFirstInteraction }: { audioRef: React.RefOb
     );
 }
 
-const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction }: {
+const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasInteracted }: {
     patrol: ActivePatrol | null;
     settings: PatrolSettings | null;
     audioRef: React.RefObject<HTMLAudioElement>;
     onFirstInteraction: () => void;
+    hasInteracted: boolean;
 }) => {
     useEffect(() => {
         const audio = audioRef.current;
@@ -103,11 +104,19 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction }: {
             if (audio.src !== musicUrl) {
                 audio.src = musicUrl;
             }
-            audio.play().catch(e => console.error("Audio play failed:", e));
+            if (hasInteracted && audio.paused) {
+                audio.play().catch(e => console.error("Audio play failed:", e));
+            }
         } else {
             audio.pause();
         }
-    }, [patrol, settings, audioRef]);
+        
+        return () => {
+            if (audio) {
+                audio.pause();
+            }
+        };
+    }, [patrol, settings, audioRef, hasInteracted]);
     
     const difficulty = patrol?.monster.difficulty.toLowerCase() as keyof typeof settings.music;
     const musicUrl = settings?.music?.[difficulty];
@@ -118,7 +127,7 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction }: {
             {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} />}
         </>
     );
-}
+};
 
 
 function PatrolCombatContent() {
@@ -310,8 +319,10 @@ function PatrolCombatContent() {
     return (
          <div 
             className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
+            onPointerDown={onFirstInteraction}
+            onKeyDown={onFirstInteraction}
         >
-            <AudioPlayer patrol={patrol} settings={settings} audioRef={audioRef} onFirstInteraction={onFirstInteraction} />
+            <AudioPlayer patrol={patrol} settings={settings} audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />
             <Image
                 src={locationInfo.bg}
                 alt={`${patrol!.monster.difficulty} background`}
