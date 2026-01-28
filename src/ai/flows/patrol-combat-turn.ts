@@ -103,57 +103,59 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 damageDealt = Math.ceil(maxDamage * score);
             }
             
+            const isPotentiallyDefeated = (patrol.monsterCurrentHp - damageDealt) <= 0;
             let totalDamageTaken = Math.ceil((1 - score) * patrol.monster.baseDamage);
             if (totalDamageTaken < 0) totalDamageTaken = 0;
-
             let monsterPowerResult: { name: string; description: string } | null = null;
-            const monsterPowers = patrol.monster.powers;
+            
+            if (!isPotentiallyDefeated) {
+                const monsterPowers = patrol.monster.powers;
+                if (monsterPowers) {
+                    const powerRoll = Math.floor(Math.random() * 4) + 1; // 1-4
+                    let powerToCheck: keyof typeof monsterPowers | null = null;
 
-            if (monsterPowers) {
-                const powerRoll = Math.floor(Math.random() * 4) + 1; // 1-4
-                let powerToCheck: keyof typeof monsterPowers | null = null;
+                    if (powerRoll === 1 && monsterPowers.healSelf?.isEnabled) powerToCheck = 'healSelf';
+                    else if (powerRoll === 2 && monsterPowers.damageHero?.isEnabled) powerToCheck = 'damageHero';
+                    else if (powerRoll === 3 && monsterPowers.increaseDamage?.isEnabled) powerToCheck = 'increaseDamage';
+                    else if (powerRoll === 4 && monsterPowers.decreaseVulnerability?.isEnabled) powerToCheck = 'decreaseVulnerability';
+                    
+                    if (powerToCheck) {
+                        const powerData = monsterPowers[powerToCheck];
+                        const procRoll = Math.random() * 100;
+                        if (powerData && procRoll <= (powerData.chance || 0)) {
+                            const d3 = () => Math.floor(Math.random() * 3) + 1;
+                            const powerValue = Array.from({ length: powerData.value || 1 }, d3).reduce((a, b) => a + b, 0);
 
-                if (powerRoll === 1 && monsterPowers.healSelf?.isEnabled) powerToCheck = 'healSelf';
-                else if (powerRoll === 2 && monsterPowers.damageHero?.isEnabled) powerToCheck = 'damageHero';
-                else if (powerRoll === 3 && monsterPowers.increaseDamage?.isEnabled) powerToCheck = 'increaseDamage';
-                else if (powerRoll === 4 && monsterPowers.decreaseVulnerability?.isEnabled) powerToCheck = 'decreaseVulnerability';
-                
-                if (powerToCheck) {
-                    const powerData = monsterPowers[powerToCheck];
-                    const procRoll = Math.random() * 100;
-                    if (powerData && procRoll <= (powerData.chance || 0)) {
-                        const d3 = () => Math.floor(Math.random() * 3) + 1;
-                        const powerValue = Array.from({ length: powerData.value || 1 }, d3).reduce((a, b) => a + b, 0);
-
-                        switch (powerToCheck) {
-                            case 'healSelf':
-                                if (patrol.monsterCurrentHp < patrol.monster.maxHp) {
-                                    const oldHp = patrol.monsterCurrentHp;
-                                    const newHp = Math.min(patrol.monster.maxHp, patrol.monsterCurrentHp + powerValue);
-                                    const healedAmount = newHp - oldHp;
-                                    if (healedAmount > 0) {
-                                        patrol.monsterCurrentHp = newHp;
-                                        monsterPowerResult = { name: 'Heal Self', description: `The ${patrol.monster.name} focused its energy and healed for ${healedAmount} HP!` };
+                            switch (powerToCheck) {
+                                case 'healSelf':
+                                    if (patrol.monsterCurrentHp < patrol.monster.maxHp) {
+                                        const oldHp = patrol.monsterCurrentHp;
+                                        const newHp = Math.min(patrol.monster.maxHp, patrol.monsterCurrentHp + powerValue);
+                                        const healedAmount = newHp - oldHp;
+                                        if (healedAmount > 0) {
+                                            patrol.monsterCurrentHp = newHp;
+                                            monsterPowerResult = { name: 'Heal Self', description: `The ${patrol.monster.name} focused its energy and healed for ${healedAmount} HP!` };
+                                        }
                                     }
-                                }
-                                break;
-                            case 'damageHero':
-                                totalDamageTaken += powerValue;
-                                monsterPowerResult = { name: 'Damage Hero', description: `The ${patrol.monster.name} unleashed a special attack, dealing an extra ${powerValue} damage!` };
-                                break;
-                            case 'increaseDamage':
-                                patrol.monster.baseDamage += powerValue;
-                                monsterPowerResult = { name: 'Increased Attack', description: `The ${patrol.monster.name}'s rage grows, permanently increasing its attack power by ${powerValue}!` };
-                                break;
-                            case 'decreaseVulnerability':
-                                const newVulnerability = Math.max(0, patrol.monster.vulnerability - powerValue);
-                                patrol.monster.vulnerability = newVulnerability;
-                                
-                                maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5));
-                                if (score > 0) damageDealt = Math.ceil(maxDamage * score);
+                                    break;
+                                case 'damageHero':
+                                    totalDamageTaken += powerValue;
+                                    monsterPowerResult = { name: 'Damage Hero', description: `The ${patrol.monster.name} unleashed a special attack, dealing an extra ${powerValue} damage!` };
+                                    break;
+                                case 'increaseDamage':
+                                    patrol.monster.baseDamage += powerValue;
+                                    monsterPowerResult = { name: 'Increased Attack', description: `The ${patrol.monster.name}'s rage grows, permanently increasing its attack power by ${powerValue}!` };
+                                    break;
+                                case 'decreaseVulnerability':
+                                    const newVulnerability = Math.max(0, patrol.monster.vulnerability - powerValue);
+                                    patrol.monster.vulnerability = newVulnerability;
+                                    
+                                    maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5));
+                                    if (score > 0) damageDealt = Math.ceil(maxDamage * score);
 
-                                monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, permanently reducing its vulnerability by ${powerValue}!` };
-                                break;
+                                    monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, permanently reducing its vulnerability by ${powerValue}!` };
+                                    break;
+                            }
                         }
                     }
                 }
@@ -220,6 +222,9 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                     goldGained,
                     monsterName: patrol.monster.name,
                     monsterDifficulty: patrol.monster.difficulty,
+                    monsterDefeated: true,
+                    feedback: gradingResult.feedback,
+                    damageDealt
                 };
 
             } else {

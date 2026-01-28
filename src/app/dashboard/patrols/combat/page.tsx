@@ -129,6 +129,77 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasIntera
     );
 };
 
+const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => {
+    
+    const getResultContent = () => {
+        if (result.score === 1) {
+            return (
+                <>
+                    <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
+                    <h3 className="text-2xl font-bold">Correct!</h3>
+                    <p className="text-muted-foreground">{result.feedback}</p>
+                    <div className="font-semibold text-lg text-green-600">You dealt {result.damageDealt} damage!</div>
+                </>
+            );
+        }
+        if (result.score && result.score > 0) {
+            return (
+                 <>
+                    <CheckCircle className="mx-auto h-12 w-12 text-yellow-500" />
+                    <h3 className="text-2xl font-bold">Partially Correct!</h3>
+                    <p className="text-muted-foreground">{result.feedback}</p>
+                    <div className="font-semibold text-lg text-yellow-500">
+                        You dealt {result.damageDealt} damage out of a possible {result.maxDamage}!
+                    </div>
+                    {result.damageTaken && result.damageTaken > 0 ? <p className="font-semibold text-lg text-red-600">You took {result.damageTaken} damage!</p> : null}
+                </>
+            )
+        }
+        // score is 0 or undefined
+        return (
+            <>
+                <XCircle className="mx-auto h-12 w-12 text-red-500" />
+                <h3 className="text-2xl font-bold">Incorrect!</h3>
+                <p className="text-muted-foreground">{result.feedback}</p>
+                {result.damageTaken ? <p className="font-semibold text-lg text-red-600">You took {result.damageTaken} damage!</p> : null}
+            </>
+        )
+    };
+
+    return (
+        <div className="text-center space-y-4 animate-in fade-in-50 flex flex-col justify-between">
+            <div className="space-y-2">
+                {getResultContent()}
+            </div>
+            {result.monsterPowerUsed && (
+                <div className="p-3 rounded-md bg-purple-100 dark:bg-purple-900/50 border border-purple-400">
+                    <h4 className="font-bold text-black dark:text-purple-100">{result.monsterPowerUsed.name}</h4>
+                    <p className="text-black dark:text-purple-100">{result.monsterPowerUsed.description}</p>
+                </div>
+            )}
+            <div className="flex justify-center gap-4 pt-4">
+                <Button variant="destructive" onClick={onFlee}>Flee!</Button>
+                <Button onClick={onContinue}>Continue the Battle</Button>
+            </div>
+        </div>
+    );
+};
+
+const VictoryDisplay = ({ result, router }: { result: PatrolTurnResult, router: any }) => {
+    return (
+        <div className="text-center space-y-4 animate-in fade-in-50 flex flex-col justify-center items-center h-48">
+            <div className="space-y-2">
+                <Trophy className="mx-auto h-16 w-16 text-yellow-400" />
+                <h3 className="text-3xl font-bold">Victory!</h3>
+                <p className="text-muted-foreground">{`You have defeated the ${result.monsterName}!`}</p>
+                <div className="font-semibold text-lg text-green-600">Your final blow dealt {result.damageDealt} damage!</div>
+            </div>
+            <Button size="lg" onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>
+                Proceed to Patrol Summary
+            </Button>
+        </div>
+    );
+}
 
 function PatrolCombatContent() {
     const router = useRouter();
@@ -147,7 +218,7 @@ function PatrolCombatContent() {
     const isSubmittingRef = useRef(isSubmitting);
     const [isDefeated, setIsDefeated] = useState(false);
     
-    const turnResultRef = useRef<PatrolTurnResult | null>(null);
+    const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
     
     useEffect(() => {
         isSubmittingRef.current = isSubmitting;
@@ -208,7 +279,7 @@ function PatrolCombatContent() {
                 setAnswer(''); // Clear answer on new question
             } else {
                 // If we are submitting and expecting a summary, don't show error.
-                if (!isSubmittingRef.current) {
+                if (!isSubmittingRef.current && !victorySummary) {
                     setError('Your patrol session has ended.');
                 }
             }
@@ -220,7 +291,7 @@ function PatrolCombatContent() {
             unsubPatrol();
         }
 
-    }, [teacherUid, user, isDefeated]);
+    }, [teacherUid, user, isDefeated, victorySummary]);
     
     useEffect(() => {
         if (isDefeated) {
@@ -248,12 +319,11 @@ function PatrolCombatContent() {
             const result = await handlePatrolTurn({ teacherUid, studentUid: user.uid, answer });
             
             if (result.success) {
-                if (result.summaryId) {
-                    // It was a victory, redirect to summary.
-                    // The onSnapshot will fire, but isSubmittingRef is true, so no error is shown.
+                if (result.monsterDefeated) {
+                    setVictorySummary(result);
+                } else if (result.summaryId) {
                     router.push(`/dashboard/patrols/summary/${result.summaryId}`);
                 } else {
-                    // Not a victory, show turn result.
                     setTurnResult(result);
                 }
             } else {
@@ -365,7 +435,9 @@ function PatrolCombatContent() {
                              <CardDescription>{patrol.question.text}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                             {turnResult ? (
+                            {victorySummary ? (
+                                <VictoryDisplay result={victorySummary} router={router} />
+                            ) : turnResult ? (
                                 <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={handleFlee} />
                             ) : isSubmitting ? (
                                  <div className="flex items-center justify-center h-48">
@@ -386,7 +458,7 @@ function PatrolCombatContent() {
                                 />
                             )}
                         </CardContent>
-                        {!turnResult && !isSubmitting && (
+                        {!victorySummary && !turnResult && !isSubmitting && (
                              <CardFooter className="flex justify-end">
                                 <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer()}>
                                     {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
@@ -425,62 +497,6 @@ function PatrolCombatContent() {
         </div>
     );
 }
-
-const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => {
-    
-    const getResultContent = () => {
-        if (result.score === 1) {
-            return (
-                <>
-                    <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
-                    <h3 className="text-2xl font-bold">Correct!</h3>
-                    <p className="text-muted-foreground">{result.feedback}</p>
-                    <div className="font-semibold text-lg text-green-600">You dealt {result.damageDealt} damage!</div>
-                </>
-            );
-        }
-        if (result.score && result.score > 0) {
-            return (
-                 <>
-                    <CheckCircle className="mx-auto h-12 w-12 text-yellow-500" />
-                    <h3 className="text-2xl font-bold">Partially Correct!</h3>
-                    <p className="text-muted-foreground">{result.feedback}</p>
-                    <div className="font-semibold text-lg text-yellow-500">
-                        You dealt {result.damageDealt} damage out of a possible {result.maxDamage}!
-                    </div>
-                    {result.damageTaken && result.damageTaken > 0 ? <p className="font-semibold text-lg text-red-600">You took {result.damageTaken} damage!</p> : null}
-                </>
-            )
-        }
-        // score is 0 or undefined
-        return (
-            <>
-                <XCircle className="mx-auto h-12 w-12 text-red-500" />
-                <h3 className="text-2xl font-bold">Incorrect!</h3>
-                <p className="text-muted-foreground">{result.feedback}</p>
-                {result.damageTaken ? <p className="font-semibold text-lg text-red-600">You took {result.damageTaken} damage!</p> : null}
-            </>
-        )
-    };
-
-    return (
-        <div className="text-center space-y-4 animate-in fade-in-50 flex flex-col justify-between">
-            <div className="space-y-2">
-                {getResultContent()}
-            </div>
-            {result.monsterPowerUsed && (
-                <div className="p-3 rounded-md bg-purple-100 dark:bg-purple-900/50 border border-purple-400">
-                    <h4 className="font-bold text-black">{result.monsterPowerUsed.name}</h4>
-                    <p className="text-black">{result.monsterPowerUsed.description}</p>
-                </div>
-            )}
-            <div className="flex justify-center gap-4 pt-4">
-                <Button variant="destructive" onClick={onFlee}>Flee!</Button>
-                <Button onClick={onContinue}>Continue the Battle</Button>
-            </div>
-        </div>
-    );
-};
 
 export default function Page() {
     return (
