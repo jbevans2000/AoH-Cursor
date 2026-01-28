@@ -206,6 +206,8 @@ function PatrolCombatContent() {
                 setPatrol(docSnap.data() as ActivePatrol);
                 setAnswer(''); // Clear answer on new question
             } else {
+                // Check the ref to see if we are in the middle of a submission that will lead to a summary.
+                // If not, it's a genuine end/error state.
                 if (!isSubmittingRef.current && !turnResultRef.current?.summaryId) {
                     setError('Your patrol session has ended.');
                 }
@@ -248,7 +250,10 @@ function PatrolCombatContent() {
             
             if (result.success) {
                 if (result.summaryId) {
-                    router.push(`/dashboard/patrols/summary/${result.summaryId}`);
+                    // Give a moment for the user to see they are loading before redirect
+                    setTimeout(() => {
+                        router.push(`/dashboard/patrols/summary/${result.summaryId}`);
+                    }, 1000);
                 } else {
                     setTurnResult(result);
                 }
@@ -457,12 +462,12 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
     };
 
     return (
-        <div className="text-center space-y-4 animate-in fade-in-50 min-h-[218px] flex flex-col justify-between">
+        <div className="text-center space-y-4 animate-in fade-in-50 flex flex-col justify-between">
             <div className="space-y-2">
                 {getResultContent()}
             </div>
             {result.monsterPowerUsed && (
-                <div className="p-3 rounded-md bg-purple-900/20 border border-purple-700 text-purple-300">
+                <div className="p-3 rounded-md bg-purple-200 border border-purple-400 text-black">
                     <h4 className="font-bold">{result.monsterPowerUsed.name}</h4>
                     <p>{result.monsterPowerUsed.description}</p>
                 </div>
