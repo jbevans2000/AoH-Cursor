@@ -1,0 +1,184 @@
+
+'use client';
+
+import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useRouter, useParams } from 'next/navigation';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase';
+import type { Student } from '@/lib/data';
+import type { Monster, PatrolQuestion } from '@/lib/patrols';
+import { generateGearingUpText, getPatrolEncounter } from '@/ai/flows/patrol-encounter-flow';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Loader2, ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
+import Image from 'next/image';
+
+interface EncounterData {
+    monster: Monster;
+    question: PatrolQuestion;
+    encounterText: string;
+}
+
+const locationData = {
+    meadows: {
+        bg: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Patrols%2FImage_fx.png?alt=media&token=991323a3-b09b-44dc-8885-69a56f490746',
+        name: 'The Meadows'
+    },
+    badlands: {
+        bg: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Patrols%2FImage_fx%20(1).png?alt=media&token=a94604c5-3a4f-427c-b766-9d0860227111',
+        name: 'The Badlands'
+    },
+    mountains: {
+        bg: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Patrols%2FImage_fx%20(2).png?alt=media&token=5b652c0c-2701-4e8d-96dd-88e37be151eb',
+        name: 'The Mountains'
+    }
+};
+
+function PatrolStartContent() {
+    const router = useRouter();
+    const params = useParams();
+    const { toast } = useToast();
+    const difficulty = params.difficulty as keyof typeof locationData;
+
+    const [step, setStep] = useState<'loading' | 'gearingUp' | 'encounter' | 'error'>('loading');
+    const [flavorText, setFlavorText] = useState('');
+    const [encounterData, setEncounterData] = useState<EncounterData | null>(null);
+    const [errorMessage, setErrorMessage] = useState('');
+    const [user, setUser] = useState<User | null>(null);
+    const [teacherUid, setTeacherUid] = useState<string | null>(null);
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            if (currentUser) {
+                setUser(currentUser);
+                const studentMetaRef = doc(db, 'students', currentUser.uid);
+                const metaSnap = await getDoc(studentMetaRef);
+                if (metaSnap.exists()) {
+                    setTeacherUid(metaSnap.data().teacherUid);
+                } else {
+                    setErrorMessage("Could not find your student data.");
+                    setStep('error');
+                }
+            } else {
+                router.push('/');
+            }
+        });
+        return () => unsubscribe();
+    }, [router]);
+
+    useEffect(() => {
+        const fetchGearingUpText = async () => {
+            try {
+                const text = await generateGearingUpText({ difficulty: locationData[difficulty].name });
+                setFlavorText(text);
+                setStep('gearingUp');
+            } catch (err: any) {
+                setErrorMessage(err.message || "Failed to prepare the patrol.");
+                setStep('error');
+            }
+        };
+
+        fetchGearingUpText();
+    }, [difficulty]);
+
+    const handleProceed = async () => {
+        if (!teacherUid) return;
+        setStep('loading');
+        try {
+            const data = await getPatrolEncounter({ difficulty: locationData[difficulty].name as any, teacherUid });
+            setEncounterData(data);
+            setFlavorText(data.encounterText);
+            setStep('encounter');
+        } catch (err: any) {
+            setErrorMessage(err.message || "Failed to find an encounter.");
+            setStep('error');
+        }
+    };
+    
+    const handleBeginCombat = async () => {
+        if (!teacherUid || !user || !encounterData) return;
+        setStep('loading');
+        try {
+            const patrolDocRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
+            await setDoc(patrolDocRef, {
+                ...encounterData,
+                monsterCurrentHp: encounterData.monster.maxHp,
+                startedAt: new Date(),
+            });
+            router.push('/dashboard/patrols/combat');
+        } catch (err: any) {
+            setErrorMessage(err.message || "Could not start combat session.");
+            setStep('error');
+        }
+    };
+
+    const locationInfo = locationData[difficulty];
+
+    const renderContent = () => {
+        switch (step) {
+            case 'loading':
+                return <Loader2 className="h-16 w-16 animate-spin text-primary" />;
+            case 'error':
+                return (
+                    <>
+                        <CardTitle className="text-destructive">An Error Occurred</CardTitle>
+                        <p className="text-muted-foreground">{errorMessage}</p>
+                        <Button onClick={() => router.push('/dashboard/patrols')}>Back to Patrol Selection</Button>
+                    </>
+                );
+            case 'gearingUp':
+                return (
+                    <>
+                        <CardTitle className="text-3xl font-headline">Gearing Up</CardTitle>
+                        <p className="text-lg text-muted-foreground">{flavorText}</p>
+                        <Button onClick={handleProceed} size="lg">
+                            Proceed <ArrowRight className="ml-2 h-5 w-5" />
+                        </Button>
+                    </>
+                );
+            case 'encounter':
+                return (
+                    <>
+                         <CardTitle className="text-3xl font-headline">Encounter!</CardTitle>
+                        <p className="text-lg text-muted-foreground">{flavorText}</p>
+                        <Button onClick={handleBeginCombat} size="lg">
+                            Begin Combat! <BookOpen className="ml-2 h-5 w-5" />
+                        </Button>
+                    </>
+                );
+        }
+    };
+
+    return (
+        <div 
+            className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
+        >
+            <Image
+                src={locationInfo.bg}
+                alt={`${locationInfo.name} background`}
+                fill
+                className="object-cover -z-10"
+                priority
+            />
+             <div className="absolute inset-0 bg-black/60 -z-10" />
+            <div className="absolute top-4 left-4">
+                <Button variant="outline" onClick={() => router.push('/dashboard/patrols')}>
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Cancel Patrol
+                </Button>
+            </div>
+            <Card className="max-w-2xl text-center bg-card/80 backdrop-blur-sm p-8 space-y-6">
+                {renderContent()}
+            </Card>
+        </div>
+    );
+}
+
+export default function Page() {
+    return (
+        <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>}>
+            <PatrolStartContent />
+        </Suspense>
+    )
+}
