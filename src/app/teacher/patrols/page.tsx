@@ -170,7 +170,7 @@ export default function ManagePatrolsPage() {
 
         if (field === 'rewards' || field === 'loot') {
             const [parent, child] = value.key.split('.');
-            deepClone[parent][child] = value.value;
+            deepClone[field][parent][child] = value.value;
         } else if (field === 'music') {
              if (!deepClone.music) deepClone.music = {};
             deepClone.music[value.key] = value.value;
@@ -428,19 +428,40 @@ export default function ManagePatrolsPage() {
                                 </div>
                                 
                                 <Card>
-                                    <CardHeader><CardTitle>XP Rewards by Difficulty</CardTitle></CardHeader>
+                                    <CardHeader><CardTitle>XP & Gold Rewards by Difficulty</CardTitle></CardHeader>
                                     <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="xp-meadows">Meadows XP</Label>
-                                            <Input id="xp-meadows" type="number" value={settings.rewards.meadows.xp} onChange={e => handleSettingsChange('rewards', { key: 'meadows.xp', value: Number(e.target.value)})} />
+                                        <div className="p-2 border rounded-md space-y-2">
+                                            <h4 className="font-semibold text-center">Meadows</h4>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="xp-meadows">XP Reward</Label>
+                                                <Input id="xp-meadows" type="number" value={settings.rewards.meadows.xp} onChange={e => handleSettingsChange('rewards', { key: 'meadows.xp', value: Number(e.target.value)})} />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="gold-meadows">Gold Reward</Label>
+                                                <Input id="gold-meadows" type="number" value={settings.rewards.meadows.gold} onChange={e => handleSettingsChange('rewards', { key: 'meadows.gold', value: Number(e.target.value)})} />
+                                            </div>
                                         </div>
-                                         <div className="space-y-2">
-                                            <Label htmlFor="xp-badlands">Badlands XP</Label>
-                                            <Input id="xp-badlands" type="number" value={settings.rewards.badlands.xp} onChange={e => handleSettingsChange('rewards', { key: 'badlands.xp', value: Number(e.target.value)})} />
+                                         <div className="p-2 border rounded-md space-y-2">
+                                            <h4 className="font-semibold text-center">Badlands</h4>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="xp-badlands">XP Reward</Label>
+                                                <Input id="xp-badlands" type="number" value={settings.rewards.badlands.xp} onChange={e => handleSettingsChange('rewards', { key: 'badlands.xp', value: Number(e.target.value)})} />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="gold-badlands">Gold Reward</Label>
+                                                <Input id="gold-badlands" type="number" value={settings.rewards.badlands.gold} onChange={e => handleSettingsChange('rewards', { key: 'badlands.gold', value: Number(e.target.value)})} />
+                                            </div>
                                         </div>
-                                         <div className="space-y-2">
-                                            <Label htmlFor="xp-mountains">Mountains XP</Label>
-                                            <Input id="xp-mountains" type="number" value={settings.rewards.mountains.xp} onChange={e => handleSettingsChange('rewards', { key: 'mountains.xp', value: Number(e.target.value)})} />
+                                         <div className="p-2 border rounded-md space-y-2">
+                                            <h4 className="font-semibold text-center">Mountains</h4>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="xp-mountains">XP Reward</Label>
+                                                <Input id="xp-mountains" type="number" value={settings.rewards.mountains.xp} onChange={e => handleSettingsChange('rewards', { key: 'mountains.xp', value: Number(e.target.value)})} />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="gold-mountains">Gold Reward</Label>
+                                                <Input id="gold-mountains" type="number" value={settings.rewards.mountains.gold} onChange={e => handleSettingsChange('rewards', { key: 'mountains.gold', value: Number(e.target.value)})} />
+                                            </div>
                                         </div>
                                     </CardContent>
                                 </Card>

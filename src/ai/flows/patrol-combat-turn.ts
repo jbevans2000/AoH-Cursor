@@ -133,16 +133,17 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             }
             
             if (monsterDefeated) {
-                const xpReward = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards]?.xp || 0;
-                xpGained = xpReward;
+                const rewardsForDifficulty = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
+                xpGained = rewardsForDifficulty?.xp || 0;
+                goldGained = rewardsForDifficulty?.gold || 0;
 
                 const lootRoll = Math.random() * 100;
                 if (lootRoll <= (settings.loot.dropChance || 10)) {
                     const goldBonusPercent = Math.random() * (settings.loot.goldBonusMax - settings.loot.goldBonusMin) + settings.loot.goldBonusMin;
                     const xpBonusPercent = Math.random() * (settings.loot.xpBonusMax - settings.loot.xpBonusMin) + settings.loot.xpBonusMin;
                     
-                    goldGained = Math.ceil(xpReward * (goldBonusPercent / 100));
-                    xpGained += Math.ceil(xpReward * (xpBonusPercent / 100));
+                    goldGained += Math.ceil(goldGained * (goldBonusPercent / 100));
+                    xpGained += Math.ceil(xpGained * (xpBonusPercent / 100));
                 }
 
                 transaction.update(studentRef, { 

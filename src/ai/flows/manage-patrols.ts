@@ -22,9 +22,9 @@ export async function getPatrolSettings(teacherUid: string): Promise<PatrolSetti
             isPatrolsEnabled: settings.isPatrolsEnabled ?? true,
             dailyPatrolLimit: settings.dailyPatrolLimit ?? 5,
             rewards: {
-                meadows: { xp: settings.rewards?.meadows?.xp ?? 10 },
-                badlands: { xp: settings.rewards?.badlands?.xp ?? 25 },
-                mountains: { xp: settings.rewards?.mountains?.xp ?? 50 },
+                meadows: { xp: settings.rewards?.meadows?.xp ?? 10, gold: settings.rewards?.meadows?.gold ?? 5 },
+                badlands: { xp: settings.rewards?.badlands?.xp ?? 25, gold: settings.rewards?.badlands?.gold ?? 15 },
+                mountains: { xp: settings.rewards?.mountains?.xp ?? 50, gold: settings.rewards?.mountains?.gold ?? 25 },
             },
             music: {
                 meadows: settings.music?.meadows || '',
@@ -45,7 +45,7 @@ export async function getPatrolSettings(teacherUid: string): Promise<PatrolSetti
     return { 
         isPatrolsEnabled: true,
         dailyPatrolLimit: 5,
-        rewards: { meadows: { xp: 10 }, badlands: { xp: 25 }, mountains: { xp: 50 } },
+        rewards: { meadows: { xp: 10, gold: 5 }, badlands: { xp: 25, gold: 15 }, mountains: { xp: 50, gold: 25 } },
         music: {
             meadows: '',
             badlands: '',

@@ -11,9 +11,9 @@ export interface PatrolSettings {
     isPatrolsEnabled?: boolean;
     dailyPatrolLimit?: number;
     rewards: {
-        meadows: { xp: number };
-        badlands: { xp: number };
-        mountains: { xp: number };
+        meadows: { xp: number; gold: number; };
+        badlands: { xp: number; gold: number; };
+        mountains: { xp: number; gold: number; };
     };
     music: {
         meadows?: string;
