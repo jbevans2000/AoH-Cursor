@@ -166,8 +166,18 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             
             const damageFromAnswer = Math.ceil((1 - score) * patrol.monster.baseDamage);
             const totalRawDamage = damageFromAnswer + totalDamageTakenFromPowers;
-            const defenseBuff = patrol.defenseBuff || 0;
-            const finalDamageTaken = Math.max(0, totalRawDamage - defenseBuff);
+            
+            let finalDamageTaken = Math.max(0, totalRawDamage - (patrol.defenseBuff || 0));
+            
+            if (patrol.shieldAmount && patrol.shieldAmount > 0) {
+                if (finalDamageTaken <= patrol.shieldAmount) {
+                    patrol.shieldAmount -= finalDamageTaken;
+                    finalDamageTaken = 0;
+                } else {
+                    finalDamageTaken -= patrol.shieldAmount;
+                    patrol.shieldAmount = 0;
+                }
+            }
 
             let studentCurrentHp = student.hp - finalDamageTaken;
 
@@ -248,6 +258,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 patrolUpdates['monsterCurrentHp'] = monsterCurrentHp;
                 patrolUpdates['question'] = newQuestion; 
                 patrolUpdates['history'] = newHistory;
+                patrolUpdates['shieldAmount'] = patrol.shieldAmount || 0;
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
 
@@ -366,5 +377,3 @@ export async function handlePatrolDefeat(teacherUid: string, studentUid: string)
         return { success: false, error: error.message || 'Failed to clean up after defeat.' };
     }
 }
-
-    
