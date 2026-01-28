@@ -2,26 +2,27 @@
 'use client';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { Monster, PatrolQuestion } from '@/lib/patrols';
 
-import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer } from 'lucide-react';
+import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, CheckCircle, XCircle, Star, Coins } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
-import { handlePatrolTurn } from '@/ai/flows/patrol-combat-turn';
+import { handlePatrolTurn, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
+import { cn } from '@/lib/utils';
 
-interface ActivePatrol {
+
+export interface ActivePatrol {
     monster: Monster;
     question: PatrolQuestion;
     monsterCurrentHp: number;
@@ -50,6 +51,7 @@ function PatrolCombatContent() {
     const router = useRouter();
     const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
+    const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
     const [patrol, setPatrol] = useState<ActivePatrol | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -58,53 +60,19 @@ function PatrolCombatContent() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [timeLeft, setTimeLeft] = useState(180);
 
-    const handleSubmitAnswer = useCallback(async (isTimeout = false) => {
-        if (isSubmitting) return;
-
-        setIsSubmitting(true);
-        if (isTimeout) {
-            toast({ title: "Time's Up!", description: "Submitting your current answer for grading." });
-        }
-        
-        try {
-            await handlePatrolTurn(answer);
-            // This is where Phase 4 logic will go.
-            // For now, we'll just log and maybe show a placeholder success.
-             toast({ title: "Answer Submitted", description: "Awaiting grading from the Oracle..." });
-        } catch (error: any) {
-             toast({ variant: 'destructive', title: 'Submission Error', description: error.message });
-             setIsSubmitting(false); // Allow retry on error
-        }
-
-    }, [answer, isSubmitting, toast]);
-
+    // New state for turn results
+    const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
+    const [isPlayerDefeated, setIsPlayerDefeated] = useState(false);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
                 setUser(currentUser);
                 const studentMetaRef = doc(db, 'students', currentUser.uid);
-                const metaSnap = await onSnapshot(studentMetaRef, (docSnap) => {
-                    if (docSnap.exists()) {
-                        const teacherUid = docSnap.data().teacherUid;
-                        
-                        const studentRef = doc(db, 'teachers', teacherUid, 'students', currentUser.uid);
-                        const unsubStudent = onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
-
-                        const patrolRef = doc(db, 'teachers', teacherUid, 'students', currentUser.uid, 'patrols', 'active_patrol');
-                        const unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
-                            if (docSnap.exists()) {
-                                setPatrol(docSnap.data() as ActivePatrol);
-                            } else {
-                                setError('Your patrol session has ended or could not be found.');
-                            }
-                            setIsLoading(false);
-                        });
-
-                        return () => { unsubStudent(); unsubPatrol(); };
-                    }
-                });
-                return () => metaSnap();
+                const metaSnap = await getDoc(studentMetaRef);
+                if (metaSnap.exists()) {
+                    setTeacherUid(metaSnap.data().teacherUid);
+                }
             } else {
                 router.push('/');
             }
@@ -113,13 +81,62 @@ function PatrolCombatContent() {
     }, [router]);
     
     useEffect(() => {
-        if (patrol && !isSubmitting) {
-            setTimeLeft(180);
+        if (!teacherUid || !user) return;
+        
+        let unsubStudent: () => void;
+        let unsubPatrol: () => void;
+
+        const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
+        unsubStudent = onSnapshot(studentRef, (doc) => {
+            const studentData = doc.data() as Student;
+            setStudent(studentData);
+            if (studentData.hp <= 0) {
+                setIsPlayerDefeated(true);
+            }
+        });
+
+        const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
+        unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
+            if (docSnap.exists()) {
+                setPatrol(docSnap.data() as ActivePatrol);
+            } else {
+                // If patrol doc is gone, it might be because we won. Check turnResult.
+                if (!turnResult?.monsterDefeated) {
+                    setError('Your patrol session has ended.');
+                }
+            }
+            setIsLoading(false);
+        });
+
+        return () => {
+            unsubStudent();
+            unsubPatrol();
+        };
+    }, [teacherUid, user, turnResult]);
+    
+    const handleSubmitAnswer = useCallback(async (isTimeout = false) => {
+        if (isSubmitting || !teacherUid || !user) return;
+
+        setIsSubmitting(true);
+        if (isTimeout) {
+            toast({ title: "Time's Up!", description: "Submitting your current answer for grading." });
         }
-    }, [patrol, isSubmitting]);
+        
+        try {
+            const result = await handlePatrolTurn({ teacherUid, studentUid: user.uid, answer });
+            if (result.success) {
+                setTurnResult(result);
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+             toast({ variant: 'destructive', title: 'Submission Error', description: error.message });
+             setIsSubmitting(false); // Allow retry on error
+        }
+    }, [answer, isSubmitting, toast, teacherUid, user]);
 
     useEffect(() => {
-        if (isSubmitting || !patrol || timeLeft <= 0) return;
+        if (isSubmitting || !patrol || timeLeft <= 0 || turnResult) return;
 
         const timer = setInterval(() => {
             setTimeLeft(prev => {
@@ -133,8 +150,12 @@ function PatrolCombatContent() {
         }, 1000);
 
         return () => clearInterval(timer);
-    }, [isSubmitting, patrol, timeLeft, handleSubmitAnswer]);
+    }, [isSubmitting, patrol, timeLeft, handleSubmitAnswer, turnResult]);
 
+    const handleNextEncounter = () => {
+        // This will effectively reset the component to fetch a new encounter
+        router.push(`/dashboard/patrols/${patrol!.monster.difficulty.toLowerCase()}/start`);
+    }
 
     if (isLoading) {
         return (
@@ -160,14 +181,32 @@ function PatrolCombatContent() {
         );
     }
 
+    if (isPlayerDefeated) {
+        return (
+            <DefeatScreen onReturn={() => router.push('/dashboard/patrols')} />
+        )
+    }
+
+    if (turnResult?.monsterDefeated) {
+        return (
+            <VictoryScreen 
+                monsterName={patrol!.monster.name}
+                xpGained={turnResult.xpGained || 0}
+                goldGained={turnResult.goldGained || 0}
+                onContinue={handleNextEncounter}
+                onEnd={() => router.push('/dashboard/patrols')}
+            />
+        )
+    }
+
     if (!patrol || !student) {
         return <div className="flex items-center justify-center min-h-screen"><p>Loading patrol data...</p></div>;
     }
     
-    const difficulty = patrol.monster.difficulty.toLowerCase() as keyof typeof locationData;
+    const difficulty = patrol!.monster.difficulty.toLowerCase() as keyof typeof locationData;
     const locationInfo = locationData[difficulty];
 
-    const monsterHpPercentage = (patrol.monsterCurrentHp / patrol.monster.maxHp) * 100;
+    const monsterHpPercentage = (patrol!.monsterCurrentHp / patrol!.monster.maxHp) * 100;
     const studentHpPercentage = (student.hp / student.maxHp) * 100;
     const studentMpPercentage = (student.mp / student.maxMp) * 100;
 
@@ -177,7 +216,7 @@ function PatrolCombatContent() {
         >
             <Image
                 src={locationInfo.bg}
-                alt={`${patrol.monster.difficulty} background`}
+                alt={`${patrol!.monster.difficulty} background`}
                 fill
                 className="object-cover -z-10"
                 priority
@@ -187,14 +226,14 @@ function PatrolCombatContent() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                     <Card className="md:col-span-1 bg-card/80 backdrop-blur-sm text-center">
                         <CardHeader>
-                            <CardTitle>{patrol.monster.name}</CardTitle>
+                            <CardTitle>{patrol!.monster.name}</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
+                            <Image src={patrol!.monster.imageUrl} alt={patrol!.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
                             <div className="mt-4 space-y-2">
                                 <Label>Monster HP</Label>
                                 <Progress value={monsterHpPercentage} className="h-4" />
-                                <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
+                                <p className="font-mono text-sm">{patrol!.monsterCurrentHp} / {patrol!.monster.maxHp}</p>
                             </div>
                         </CardContent>
                     </Card>
@@ -202,33 +241,41 @@ function PatrolCombatContent() {
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <CardTitle>Question</CardTitle>
-                                <div className="flex items-center gap-2 text-2xl font-bold font-mono text-yellow-400">
-                                    <Timer className="h-6 w-6" />
-                                    <span>{formatTime(timeLeft)}</span>
-                                </div>
+                                {turnResult === null && (
+                                    <div className="flex items-center gap-2 text-2xl font-bold font-mono text-yellow-400">
+                                        <Timer className="h-6 w-6" />
+                                        <span>{formatTime(timeLeft)}</span>
+                                    </div>
+                                )}
                             </div>
-                             <CardDescription>{patrol.question.text}</CardDescription>
+                             <CardDescription>{patrol!.question.text}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <Textarea
-                                value={answer}
-                                onChange={(e) => setAnswer(e.target.value)}
-                                onPaste={(e) => {
-                                    e.preventDefault();
-                                    toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
-                                }}
-                                placeholder="Type your answer here..."
-                                rows={6}
-                                className="text-base"
-                                disabled={isSubmitting}
-                            />
+                             {turnResult ? (
+                                <TurnResultDisplay result={turnResult} onNext={handleNextEncounter} />
+                            ) : (
+                                <Textarea
+                                    value={answer}
+                                    onChange={(e) => setAnswer(e.target.value)}
+                                    onPaste={(e) => {
+                                        e.preventDefault();
+                                        toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
+                                    }}
+                                    placeholder="Type your answer here..."
+                                    rows={6}
+                                    className="text-base"
+                                    disabled={isSubmitting}
+                                />
+                            )}
                         </CardContent>
-                         <CardFooter className="flex justify-end">
-                            <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer(false)}>
-                                {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
-                                Submit Answer
-                            </Button>
-                        </CardFooter>
+                        {!turnResult && (
+                             <CardFooter className="flex justify-end">
+                                <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer(false)}>
+                                    {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
+                                    Submit Answer
+                                </Button>
+                            </CardFooter>
+                        )}
                     </Card>
                 </div>
                 <Card className="bg-card/80 backdrop-blur-sm">
@@ -261,6 +308,63 @@ function PatrolCombatContent() {
     );
 }
 
+const TurnResultDisplay = ({ result, onNext }: { result: PatrolTurnResult, onNext: () => void }) => (
+    <div className="text-center space-y-4 animate-in fade-in-50">
+        {result.isCorrect ? (
+            <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
+        ) : (
+            <XCircle className="mx-auto h-16 w-16 text-red-500" />
+        )}
+        <h3 className="text-2xl font-bold">{result.isCorrect ? "Correct!" : "Incorrect!"}</h3>
+        <p className="text-muted-foreground">{result.feedback}</p>
+        <div className="font-semibold text-lg">
+            {result.damageDealt ? <p className="text-green-600">You dealt {result.damageDealt} damage!</p> : null}
+            {result.damageTaken ? <p className="text-red-600">You took {result.damageTaken} damage!</p> : null}
+        </div>
+        <Button size="lg" onClick={onNext}>Next Encounter</Button>
+    </div>
+);
+
+const VictoryScreen = ({ monsterName, xpGained, goldGained, onContinue, onEnd }: { monsterName: string, xpGained: number, goldGained: number, onContinue: () => void, onEnd: () => void }) => (
+    <div className="flex items-center justify-center min-h-screen">
+        <Card className="text-center p-8 max-w-lg bg-card/90">
+            <CardHeader>
+                <CardTitle className="text-4xl font-headline text-primary">Victory!</CardTitle>
+                <CardDescription>You have defeated the {monsterName}!</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <p className="text-xl">Your rewards:</p>
+                <div className="flex justify-center gap-6 text-2xl font-bold">
+                    <span className="flex items-center gap-2 text-yellow-400"><Star className="h-6 w-6"/> +{xpGained} XP</span>
+                    <span className="flex items-center gap-2 text-amber-500"><Coins className="h-6 w-6"/> +{goldGained} Gold</span>
+                </div>
+            </CardContent>
+            <CardFooter className="flex-col sm:flex-row gap-4">
+                <Button size="lg" className="flex-1" onClick={onContinue}>Continue Patrol</Button>
+                <Button size="lg" variant="outline" className="flex-1" onClick={onEnd}>End Patrol</Button>
+            </CardFooter>
+        </Card>
+    </div>
+);
+
+const DefeatScreen = ({ onReturn }: { onReturn: () => void }) => (
+    <div className="flex items-center justify-center min-h-screen">
+        <Card className="text-center p-8 max-w-lg bg-card/90">
+            <CardHeader>
+                <CardTitle className="text-4xl font-headline text-destructive">Defeated!</CardTitle>
+                <CardDescription>Your hero has fallen in battle.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p>You have been returned to the patrols area to recover.</p>
+            </CardContent>
+            <CardFooter>
+                <Button size="lg" onClick={onReturn}>Return to Patrols</Button>
+            </CardFooter>
+        </Card>
+    </div>
+);
+
+
 export default function Page() {
     return (
         <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>}>
@@ -268,5 +372,3 @@ export default function Page() {
         </Suspense>
     )
 }
-
-    
