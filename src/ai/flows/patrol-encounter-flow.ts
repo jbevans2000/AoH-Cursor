@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview AI flows for generating narrative content for patrols.
@@ -61,6 +62,15 @@ const generateEncounterTextPrompt = ai.definePrompt({
 export async function getPatrolEncounter(input: z.infer<typeof EncounterInputSchema>): Promise<z.infer<typeof EncounterOutputSchema>> {
     const { difficulty, teacherUid } = input;
     const adminDb = getAdminDb();
+    
+    // --- TEMPORARY DEBUGGING ---
+    const allMonstersRef = adminDb.collection('monsters');
+    const allMonstersSnapshot = await allMonstersRef.get();
+    console.log(`[DEBUG] Found ${allMonstersSnapshot.size} total monsters in the global collection.`);
+    allMonstersSnapshot.forEach(doc => {
+        console.log(`[DEBUG] Monster Doc: ${doc.id}`, doc.data());
+    });
+    // --- END TEMPORARY DEBUGGING ---
 
     // 1. Fetch monsters and questions using the Admin SDK
     const monstersQuery = adminDb.collection('monsters').where('difficulty', '==', difficulty);
