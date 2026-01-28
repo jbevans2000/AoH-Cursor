@@ -461,7 +461,7 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
             <div className="space-y-2">
                 {getResultContent()}
             </div>
-             {result.monsterPowerUsed && (
+            {result.monsterPowerUsed && (
                 <div className="p-3 rounded-md bg-purple-900/20 border border-purple-700 text-purple-300">
                     <h4 className="font-bold">{result.monsterPowerUsed.name}</h4>
                     <p>{result.monsterPowerUsed.description}</p>

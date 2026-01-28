@@ -79,20 +79,64 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             const score = gradingResult.score;
             let damageDealt = 0;
-            
             const maxDamage = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5));
 
             if (score > 0) {
                 damageDealt = Math.ceil(maxDamage * score);
             }
             
-            let damageTaken = Math.ceil((1 - score) * patrol.monster.baseDamage);
-            if (damageTaken < 0) damageTaken = 0; // Ensure no negative damage
-
-            let monsterCurrentHp = patrol.monsterCurrentHp - damageDealt;
-            let studentCurrentHp = student.hp - damageTaken;
+            let damageTakenFromAnswer = Math.ceil((1 - score) * patrol.monster.baseDamage);
+            if (damageTakenFromAnswer < 0) damageTakenFromAnswer = 0;
+            
+            let totalDamageTaken = damageTakenFromAnswer;
 
             let monsterPowerResult: { name: string; description: string } | null = null;
+            const monsterPowers = patrol.monster.powers;
+
+            if (monsterPowers) {
+                const powerRoll = Math.floor(Math.random() * 4) + 1; // 1-4
+                let powerToCheck: keyof typeof monsterPowers | null = null;
+
+                if (powerRoll === 1 && monsterPowers.healSelf?.isEnabled) powerToCheck = 'healSelf';
+                else if (powerRoll === 2 && monsterPowers.damageHero?.isEnabled) powerToCheck = 'damageHero';
+                else if (powerRoll === 3 && monsterPowers.increaseDamage?.isEnabled) powerToCheck = 'increaseDamage';
+                else if (powerRoll === 4 && monsterPowers.decreaseVulnerability?.isEnabled) powerToCheck = 'decreaseVulnerability';
+                
+                if (powerToCheck) {
+                    const powerData = monsterPowers[powerToCheck];
+                    const procRoll = Math.random() * 100;
+                    if (powerData && procRoll <= (powerData.chance || 0)) {
+                        const d3 = () => Math.floor(Math.random() * 3) + 1;
+                        const powerValue = Array.from({ length: powerData.value || 1 }, d3).reduce((a, b) => a + b, 0);
+
+                        switch (powerToCheck) {
+                            case 'healSelf':
+                                patrol.monsterCurrentHp = Math.min(patrol.monster.maxHp, patrol.monsterCurrentHp + powerValue);
+                                monsterPowerResult = { name: 'Heal Self', description: `The ${patrol.monster.name} focused its energy and healed for ${powerValue} HP!` };
+                                break;
+                            case 'damageHero':
+                                totalDamageTaken += powerValue;
+                                monsterPowerResult = { name: 'Damage Hero', description: `The ${patrol.monster.name} unleashed a special attack, dealing an extra ${powerValue} damage!` };
+                                break;
+                            case 'increaseDamage':
+                                totalDamageTaken += powerValue;
+                                monsterPowerResult = { name: 'Increased Attack', description: `The ${patrol.monster.name}'s rage empowered its attack, dealing an extra ${powerValue} damage!` };
+                                break;
+                            case 'decreaseVulnerability':
+                                const newVulnerability = Math.max(0, patrol.monster.vulnerability - powerValue);
+                                const newMaxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5));
+                                if (score > 0) damageDealt = Math.ceil(newMaxDamage * score);
+                                monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, reducing the damage it took!` };
+                                break;
+                        }
+                    }
+                }
+            }
+
+
+            let monsterCurrentHp = patrol.monsterCurrentHp - damageDealt;
+            let studentCurrentHp = student.hp - totalDamageTaken;
+
             const patrolUpdates: { [key: string]: any } = {};
             
             const historyEntry = {
@@ -101,7 +145,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 score: gradingResult.score,
                 feedback: gradingResult.feedback,
                 damageDealt,
-                damageTaken,
+                damageTaken: totalDamageTaken,
                 monsterPowerUsed: monsterPowerResult,
             };
 
@@ -174,7 +218,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                     score,
                     maxDamage,
                     damageDealt,
-                    damageTaken,
+                    damageTaken: totalDamageTaken,
                     monsterDefeated: false,
                     feedback: gradingResult.feedback,
                     monsterPowerUsed: monsterPowerResult,
