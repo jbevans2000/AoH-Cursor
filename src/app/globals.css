@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=MedievalSharp&family=Uncial+Antiqua&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -107,10 +109,10 @@
     font-family: var(--font-cinzel), serif !important;
   }
   .formatted-content [style*="font-family: 'Uncial Antiqua'"] {
-    font-family: var(--font-uncial-antiqua), cursive !important;
+    font-family: 'Uncial Antiqua', cursive !important;
   }
   .formatted-content [style*="font-family: MedievalSharp"] {
-    font-family: var(--font-medieval-sharp), cursive !important;
+    font-family: 'MedievalSharp', cursive !important;
   }
   
   .prose p.indent-8 {

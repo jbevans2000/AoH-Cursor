@@ -14,8 +14,8 @@ export default {
         headline: ['var(--font-cinzel)', 'serif'],
         sans: ['Arial', 'Verdana', 'sans-serif'],
         serif: ['var(--font-lora)', 'Georgia', 'Times New Roman', 'serif'],
-        medieval: ['var(--font-medieval-sharp)', 'cursive'],
-        uncial: ['var(--font-uncial-antiqua)', 'cursive'],
+        medieval: ['MedievalSharp', 'cursive'],
+        uncial: ['Uncial Antiqua', 'cursive'],
       },
       colors: {
         background: 'hsl(var(--background))',
