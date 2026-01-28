@@ -24,6 +24,10 @@ export interface PatrolTurnResult {
     feedback?: string;
     xpGained?: number;
     goldGained?: number;
+    monsterPowerUsed?: {
+        name: string;
+        description: string;
+    } | null;
     error?: string;
 }
 
@@ -53,7 +57,6 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             const patrol = patrolSnap.data() as ActivePatrol;
             const settings = await getPatrolSettings(teacherUid);
             
-            // 1. Grade the answer
             const gradingResult = await gradePatrolAnswerFlow({
                 studentAnswer: answer,
                 idealAnswer: patrol.question.idealAnswer,
@@ -65,25 +68,64 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             let damageTaken = 0;
             let monsterCurrentHp = patrol.monsterCurrentHp;
             let studentCurrentHp = student.hp;
+            let monsterPowerResult: { name: string; description: string } | null = null;
+            const patrolUpdates: { [key: string]: any } = {};
 
             if (gradingResult.isCorrect) {
-                damageDealt = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5)); // Damage scales with level
+                damageDealt = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5));
                 monsterCurrentHp = Math.max(0, monsterCurrentHp - damageDealt);
             } else {
                 damageTaken = patrol.monster.baseDamage;
                 studentCurrentHp = Math.max(0, studentCurrentHp - damageTaken);
-                transaction.update(studentRef, { hp: studentCurrentHp });
             }
             
             const monsterDefeated = monsterCurrentHp <= 0;
             let xpGained = 0;
             let goldGained = 0;
+
+            if (!monsterDefeated && patrol.monster.powers) {
+                const powers = patrol.monster.powers;
+                const rollXd3 = (x: number) => {
+                    let total = 0;
+                    for (let i = 0; i < x; i++) {
+                        total += Math.floor(Math.random() * 3) + 1;
+                    }
+                    return total;
+                };
+
+                const powerKeys: (keyof typeof powers)[] = ['healSelf', 'damageHero', 'increaseDamage', 'decreaseVulnerability'];
+
+                for (const key of powerKeys) {
+                    const power = powers[key];
+                    if (power && power.isEnabled && Math.random() * 100 <= power.chance) {
+                        const effectValue = rollXd3(power.value);
+                        switch(key) {
+                            case 'healSelf':
+                                monsterCurrentHp = Math.min(patrol.monster.maxHp, monsterCurrentHp + effectValue);
+                                monsterPowerResult = { name: `${patrol.monster.name} used Heal Self!`, description: `It recovered ${effectValue} HP.` };
+                                break;
+                            case 'damageHero':
+                                studentCurrentHp = Math.max(0, studentCurrentHp - effectValue);
+                                monsterPowerResult = { name: `${patrol.monster.name} used a Special Attack!`, description: `You took an extra ${effectValue} damage.` };
+                                break;
+                            case 'increaseDamage':
+                                patrolUpdates['monster.baseDamage'] = increment(effectValue);
+                                monsterPowerResult = { name: `${patrol.monster.name} is enraged!`, description: `Its damage increased by ${effectValue}!` };
+                                break;
+                            case 'decreaseVulnerability':
+                                patrolUpdates['monster.vulnerability'] = Math.max(0, (patrol.monster.vulnerability || 0) - effectValue);
+                                monsterPowerResult = { name: `${patrol.monster.name} hardened its defenses!`, description: `Its vulnerability decreased by ${effectValue}!` };
+                                break;
+                        }
+                        break; 
+                    }
+                }
+            }
             
             if (monsterDefeated) {
                 const xpReward = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards]?.xp || 0;
                 xpGained = xpReward;
 
-                // Loot drop logic
                 const lootRoll = Math.random() * 100;
                 if (lootRoll <= (settings.loot.dropChance || 10)) {
                     const goldBonusPercent = Math.random() * (settings.loot.goldBonusMax - settings.loot.goldBonusMin) + settings.loot.goldBonusMin;
@@ -108,7 +150,9 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
                 transaction.delete(patrolRef);
             } else {
-                transaction.update(patrolRef, { monsterCurrentHp });
+                patrolUpdates['monsterCurrentHp'] = monsterCurrentHp;
+                transaction.update(patrolRef, patrolUpdates);
+                transaction.update(studentRef, { hp: studentCurrentHp });
             }
 
             finalResult = {
@@ -120,6 +164,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 feedback: gradingResult.feedback,
                 xpGained,
                 goldGained,
+                monsterPowerUsed: monsterPowerResult,
             };
         });
 

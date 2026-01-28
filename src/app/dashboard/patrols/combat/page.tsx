@@ -310,18 +310,26 @@ function PatrolCombatContent() {
 
 const TurnResultDisplay = ({ result, onNext }: { result: PatrolTurnResult, onNext: () => void }) => (
     <div className="text-center space-y-4 animate-in fade-in-50">
-        {result.isCorrect ? (
-            <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
-        ) : (
-            <XCircle className="mx-auto h-16 w-16 text-red-500" />
-        )}
-        <h3 className="text-2xl font-bold">{result.isCorrect ? "Correct!" : "Incorrect!"}</h3>
-        <p className="text-muted-foreground">{result.feedback}</p>
-        <div className="font-semibold text-lg">
-            {result.damageDealt ? <p className="text-green-600">You dealt {result.damageDealt} damage!</p> : null}
-            {result.damageTaken ? <p className="text-red-600">You took {result.damageTaken} damage!</p> : null}
+        <div className="space-y-2">
+            {result.isCorrect ? (
+                <CheckCircle className="mx-auto h-12 w-12 text-green-500" />
+            ) : (
+                <XCircle className="mx-auto h-12 w-12 text-red-500" />
+            )}
+            <h3 className="text-2xl font-bold">{result.isCorrect ? "Correct!" : "Incorrect!"}</h3>
+            <p className="text-muted-foreground">{result.feedback}</p>
+            <div className="font-semibold text-lg">
+                {result.damageDealt ? <p className="text-green-600">You dealt {result.damageDealt} damage!</p> : null}
+                {result.damageTaken ? <p className="text-red-600">You took {result.damageTaken} damage!</p> : null}
+            </div>
         </div>
-        <Button size="lg" onClick={onNext}>Next Encounter</Button>
+        {result.monsterPowerUsed && (
+            <div className="p-3 rounded-md bg-purple-900/20 border border-purple-700 text-purple-300">
+                <h4 className="font-bold">{result.monsterPowerUsed.name}</h4>
+                <p>{result.monsterPowerUsed.description}</p>
+            </div>
+        )}
+        <Button size="lg" onClick={onNext} className="mt-4">Next Encounter</Button>
     </div>
 );
 
