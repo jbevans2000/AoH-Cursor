@@ -8,10 +8,10 @@ import { doc, onSnapshot, getDoc, updateDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
-import type { PatrolPower, ClassPatrolPowers } from '@/lib/patrol-powers';
+import type { PatrolPower, ClassPatrolPowers, PatrolPowerType } from '@/lib/patrol-powers';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, Loader2, Sparkles, Wand2, Shield, Heart, HelpCircle, Check, Dna, Zap } from 'lucide-react';
@@ -27,7 +27,7 @@ const tierRequirementMessages = [
     'Unlock all Tier III powers to access Tier IV.',
 ];
 
-const powerTypeIcons: { [key: string]: React.ReactNode } = {
+const powerTypeIcons: { [key in PatrolPowerType]: React.ReactNode } = {
     heal: <Heart className="h-6 w-6 text-green-400" />,
     attack_buff: <Wand2 className="h-6 w-6 text-red-400" />,
     defense_buff: <Shield className="h-6 w-6 text-blue-400" />,
@@ -138,8 +138,8 @@ export default function PatrolPowersPage() {
         }).finally(() => setIsLoading(false));
     }, []);
 
-    const classPowers = student ? powerSettings?.[student.class] : undefined;
-
+    const classPowers = student && powerSettings ? powerSettings[student.class] : undefined;
+    
     const unlockedTierCount = useMemo(() => {
         const counts: { [tier: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0 };
         if (!classPowers || !student?.unlockedPatrolPowers) return counts;
