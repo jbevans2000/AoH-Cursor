@@ -454,7 +454,7 @@ function PatrolCombatContent() {
             toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
             setIsSubmitting(false); // Allow user to try again
         }
-    }, [answer, toast, teacherUid, user, onFirstInteraction]);
+    }, [answer, toast, teacherUid, user, onFirstInteraction, router]);
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -468,7 +468,7 @@ function PatrolCombatContent() {
             const result = await usePatrolItem({
                 teacherUid,
                 studentUid: user.uid,
-                itemId: itemId,
+                boonId: itemId,
             });
              if (result.success) {
                 toast({ title: "Item Used!", description: result.message });
@@ -650,28 +650,38 @@ function PatrolCombatContent() {
                     <CardHeader>
                         <CardTitle className="text-center">{student.characterName}</CardTitle>
                     </CardHeader>
-                    <CardContent className="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
-                         <div className="space-y-2">
-                            <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
-                            <Progress value={studentHpPercentage} className="h-4" />
-                            <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
-                         </div>
-                         <div className="space-y-2">
-                            <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
-                            <Progress value={studentMpPercentage} className="h-4" />
-                            <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
-                         </div>
-                          <div className="space-y-2 text-center">
-                            <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
-                             <p className="text-2xl font-bold">{student.level * 5}</p>
-                         </div>
-                         <div className="space-y-2 text-center">
-                            <Label className="flex items-center justify-center gap-2"><Shield className="text-yellow-500"/> Damage Buff</Label>
-                             <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
-                         </div>
-                         <div className="space-y-2 text-center">
-                            <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
-                             <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
+                    <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-4 items-center">
+                        <div className="col-span-2 md:col-span-1 grid grid-cols-2 gap-4">
+                             <div className="space-y-2">
+                                <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
+                                <Progress value={studentHpPercentage} className="h-4" />
+                                <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
+                                <Progress value={studentMpPercentage} className="h-4" />
+                                <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
+                            </div>
+                        </div>
+                         <div className="col-span-2 md:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                             <div className="space-y-2">
+                                <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
+                                 <p className="text-2xl font-bold">{student.level * 5}</p>
+                             </div>
+                             <div className="space-y-2">
+                                <Label className="flex items-center justify-center gap-2"><Shield className="text-yellow-500"/> Damage Buff</Label>
+                                 <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
+                             </div>
+                             <div className="space-y-2">
+                                <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
+                                 <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
+                             </div>
+                             {(patrol.shieldAmount || 0) > 0 && (
+                                <div className="space-y-2 animate-in fade-in-50">
+                                    <Label className="flex items-center justify-center gap-2"><Shield className="text-sky-400 animate-pulse"/> Shield</Label>
+                                    <p className="text-2xl font-bold">{patrol.shieldAmount || 0}</p>
+                                </div>
+                            )}
                          </div>
                     </CardContent>
                      <CardFooter className="flex justify-center gap-4 pt-4">
@@ -697,5 +707,6 @@ export default function Page() {
         </Suspense>
     )
 }
+    
 
     
