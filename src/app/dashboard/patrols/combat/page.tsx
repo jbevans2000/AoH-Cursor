@@ -319,7 +319,6 @@ function PatrolCombatContent() {
     
     const [powerUseMessage, setPowerUseMessage] = useState<string | null>(null);
 
-    // Other state variables remain the same...
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
     const isSubmittingRef = useRef(isSubmitting);
     const [isDefeated, setIsDefeated] = useState(false);
@@ -493,7 +492,6 @@ function PatrolCombatContent() {
                 powerName: power.name,
             });
             if (result.success) {
-                toast({ title: "Power Used!", description: result.message });
                 setPowerUseMessage(result.message || `Used ${power.name}!`);
                 setTimeout(() => setPowerUseMessage(null), 4000);
             } else {
@@ -650,7 +648,7 @@ function PatrolCombatContent() {
                     <CardHeader>
                         <CardTitle className="text-center">{student.characterName}</CardTitle>
                     </CardHeader>
-                    <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-4 items-center">
+                    <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-center">
                         <div className="col-span-2 md:col-span-1 grid grid-cols-2 gap-4">
                              <div className="space-y-2">
                                 <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
@@ -663,7 +661,7 @@ function PatrolCombatContent() {
                                 <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
                             </div>
                         </div>
-                         <div className="col-span-2 md:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                        <div className="col-span-2 md:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
                              <div className="space-y-2">
                                 <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
                                  <p className="text-2xl font-bold">{student.level * 5}</p>
@@ -676,12 +674,10 @@ function PatrolCombatContent() {
                                 <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
                                  <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
                              </div>
-                             {(patrol.shieldAmount || 0) > 0 && (
-                                <div className="space-y-2 animate-in fade-in-50">
-                                    <Label className="flex items-center justify-center gap-2"><Shield className="text-sky-400 animate-pulse"/> Shield</Label>
-                                    <p className="text-2xl font-bold">{patrol.shieldAmount || 0}</p>
-                                </div>
-                            )}
+                            <div className="space-y-2">
+                                <Label className={cn("flex items-center justify-center gap-2", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}><Shield/> Shield</Label>
+                                <p className={cn("text-2xl font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
+                            </div>
                          </div>
                     </CardContent>
                      <CardFooter className="flex justify-center gap-4 pt-4">
