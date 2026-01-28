@@ -15,9 +15,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles } from 'lucide-react';
+import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
+import { Label } from '@/components/ui/label';
 
 interface ActivePatrol {
     monster: Monster;
@@ -38,6 +39,12 @@ const locationData = {
     }
 };
 
+const formatTime = (totalSeconds: number) => {
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+};
+
 function PatrolCombatContent() {
     const router = useRouter();
     const { toast } = useToast();
@@ -47,37 +54,77 @@ function PatrolCombatContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [answer, setAnswer] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [timeLeft, setTimeLeft] = useState(180);
+
+    const handleSubmitAnswer = useCallback(async (isTimeout = false) => {
+        if (isSubmitting) return;
+
+        setIsSubmitting(true);
+        if (isTimeout) {
+            toast({ title: "Time's Up!", description: "Submitting your current answer for grading." });
+        }
+        // In Phase 4, this will call the AI grading flow.
+        console.log("Submitting answer:", isTimeout ? "TIMEOUT" : answer);
+        // For now, we'll just log and wait for the next phase.
+    }, [answer, isSubmitting, toast]);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
                 setUser(currentUser);
                 const studentMetaRef = doc(db, 'students', currentUser.uid);
-                const metaSnap = await getDoc(studentMetaRef);
-                if (metaSnap.exists()) {
-                    const teacherUid = metaSnap.data().teacherUid;
-                    
-                    const studentRef = doc(db, 'teachers', teacherUid, 'students', currentUser.uid);
-                    const unsubStudent = onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
+                const metaSnap = await onSnapshot(studentMetaRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const teacherUid = docSnap.data().teacherUid;
+                        
+                        const studentRef = doc(db, 'teachers', teacherUid, 'students', currentUser.uid);
+                        const unsubStudent = onSnapshot(studentRef, (doc) => setStudent(doc.data() as Student));
 
-                    const patrolRef = doc(db, 'teachers', teacherUid, 'students', currentUser.uid, 'patrols', 'active_patrol');
-                    const unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
-                        if (docSnap.exists()) {
-                            setPatrol(docSnap.data() as ActivePatrol);
-                        } else {
-                            setError('Your patrol session has ended or could not be found.');
-                        }
-                        setIsLoading(false);
-                    });
+                        const patrolRef = doc(db, 'teachers', teacherUid, 'students', currentUser.uid, 'patrols', 'active_patrol');
+                        const unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
+                            if (docSnap.exists()) {
+                                setPatrol(docSnap.data() as ActivePatrol);
+                            } else {
+                                setError('Your patrol session has ended or could not be found.');
+                            }
+                            setIsLoading(false);
+                        });
 
-                    return () => { unsubStudent(); unsubPatrol(); };
-                }
+                        return () => { unsubStudent(); unsubPatrol(); };
+                    }
+                });
+                return () => metaSnap();
             } else {
                 router.push('/');
             }
         });
         return () => unsubscribe();
     }, [router]);
+    
+    useEffect(() => {
+        if (patrol && !isSubmitting) {
+            setTimeLeft(180);
+        }
+    }, [patrol, isSubmitting]);
+
+    useEffect(() => {
+        if (isSubmitting || !patrol || timeLeft <= 0) return;
+
+        const timer = setInterval(() => {
+            setTimeLeft(prev => {
+                if (prev <= 1) {
+                    clearInterval(timer);
+                    handleSubmitAnswer(true); // Auto-submit when time is up
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [isSubmitting, patrol, timeLeft, handleSubmitAnswer]);
+
 
     if (isLoading) {
         return (
@@ -143,21 +190,32 @@ function PatrolCombatContent() {
                     </Card>
                     <Card className="md:col-span-2 bg-card/80 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle>Question</CardTitle>
+                            <div className="flex justify-between items-center">
+                                <CardTitle>Question</CardTitle>
+                                <div className="flex items-center gap-2 text-2xl font-bold font-mono text-yellow-400">
+                                    <Timer className="h-6 w-6" />
+                                    <span>{formatTime(timeLeft)}</span>
+                                </div>
+                            </div>
                              <CardDescription>{patrol.question.text}</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <Textarea
                                 value={answer}
                                 onChange={(e) => setAnswer(e.target.value)}
+                                onPaste={(e) => {
+                                    e.preventDefault();
+                                    toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
+                                }}
                                 placeholder="Type your answer here..."
                                 rows={6}
                                 className="text-base"
+                                disabled={isSubmitting}
                             />
                         </CardContent>
                          <CardFooter className="flex justify-end">
-                            <Button size="lg" disabled>
-                                <Send className="mr-2 h-5 w-5"/>
+                            <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer(false)}>
+                                {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
                                 Submit Answer
                             </Button>
                         </CardFooter>
