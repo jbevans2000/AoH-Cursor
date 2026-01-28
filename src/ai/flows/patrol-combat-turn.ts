@@ -1,3 +1,4 @@
+
 'use server';
 
 import { doc, getDoc, runTransaction, increment, deleteDoc } from 'firebase/firestore';
@@ -246,16 +247,7 @@ export async function handlePatrolDefeat(teacherUid: string, studentUid: string)
 
     try {
         await runTransaction(db, async (transaction) => {
-            const studentSnap = await transaction.get(studentRef);
-            if (!studentSnap.exists()) {
-                throw new Error('Student not found.');
-            }
-            const studentData = studentSnap.data();
-
-            // Restore HP to full
-            transaction.update(studentRef, { hp: studentData.maxHp });
-
-            // Delete the active patrol document
+            // Delete the active patrol document, leaving the student's HP at 0
             transaction.delete(patrolRef);
         });
 
@@ -265,5 +257,3 @@ export async function handlePatrolDefeat(teacherUid: string, studentUid: string)
         return { success: false, error: error.message || 'Failed to clean up after defeat.' };
     }
 }
-
-    
