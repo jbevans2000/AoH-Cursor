@@ -253,6 +253,16 @@ export default function EditBoonPage() {
                                                     <Input id="gold-max" type="number" placeholder="e.g., 300" value={boon.effect?.goldBonusMaxPercent || ''} onChange={e => handleEffectChange('goldBonusMaxPercent', e.target.value === '' ? undefined : Number(e.target.value))} />
                                                 </div>
                                             </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="patrol-damage-bonus">Patrol Damage Bonus</Label>
+                                                    <Input id="patrol-damage-bonus" type="number" placeholder="e.g., 5" value={boon.effect?.patrolDamageBonus || ''} onChange={e => handleEffectChange('patrolDamageBonus', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="patrol-defense-bonus">Patrol Defense Bonus</Label>
+                                                    <Input id="patrol-defense-bonus" type="number" placeholder="e.g., 3" value={boon.effect?.patrolDefenseBonus || ''} onChange={e => handleEffectChange('patrolDefenseBonus', e.target.value === '' ? undefined : Number(e.target.value))} />
+                                                </div>
+                                            </div>
                                             <div className="flex items-center space-x-2 pt-2">
                                                 <Switch id="remove-shadow-mark" checked={boon.effect?.removesShadowMark} onCheckedChange={checked => handleEffectChange('removesShadowMark', checked)} />
                                                 <Label htmlFor="remove-shadow-mark">Removes one Shadow Mark</Label>

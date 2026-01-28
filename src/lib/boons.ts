@@ -11,6 +11,8 @@ export type BoonEffect = {
   resetsWheelSpins?: boolean;
   goldBonusMinPercent?: number;
   goldBonusMaxPercent?: number;
+  patrolDamageBonus?: number;
+  patrolDefenseBonus?: number;
   // For Real World Perks
   value?: string; 
 };
