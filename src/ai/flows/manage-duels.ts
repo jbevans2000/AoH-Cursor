@@ -3,7 +3,7 @@
 /**
  * @fileOverview Server-side functions for managing duel question sections.
  */
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, writeBatch, getDocs, getDoc, deleteField } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, writeBatch, getDocs, getDoc, deleteField, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { DuelSettings } from '@/lib/duels';
 import { logDailyResetEvent } from './manage-daily-reset';
@@ -176,16 +176,26 @@ export async function updateDuelSettings(input: UpdateDuelSettingsInput): Promis
 
 // === STATUS MANAGEMENT ===
 
-export async function resetAllDuelStatuses(teacherUid: string): Promise<ActionResponse> {
+export async function resetAllDuelStatuses(teacherUid: string, initiatedBy: 'teacher' | 'cron' = 'teacher'): Promise<ActionResponse> {
     if (!teacherUid) {
         return { success: false, error: 'Teacher UID is required.' };
     }
+    
+    let teacherName = teacherUid;
     try {
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        const teacherSnap = await getDoc(teacherRef);
+        if (teacherSnap.exists()) {
+            teacherName = teacherSnap.data().name || teacherUid;
+        }
+
         const studentsRef = collection(db, 'teachers', teacherUid, 'students');
         const studentsSnapshot = await getDocs(studentsRef);
         
         if (studentsSnapshot.empty) {
-            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Duels) by teacher ${teacherUid}: No students found to reset.` });
+            if (initiatedBy !== 'cron') { // Avoid logging for cron job on empty classes
+                await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Duels) by ${teacherName}: No students found to reset.` });
+            }
             return { success: true, message: 'No students found to reset.' };
         }
 
@@ -199,25 +209,39 @@ export async function resetAllDuelStatuses(teacherUid: string): Promise<ActionRe
         
         await batch.commit();
 
-        await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Duels) by teacher ${teacherUid}: Successfully reset for ${studentsSnapshot.size} students.` });
+        if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Duels) by ${teacherName}: Successfully reset for ${studentsSnapshot.size} students.` });
+        }
         return { success: true, message: 'All student duel statuses and counts have been reset.' };
     } catch (error: any) {
         console.error("Error resetting duel statuses:", error);
-        await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Duels) by teacher ${teacherUid} failed: ${error.message}` });
+         if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Duels) by ${teacherName} failed: ${error.message}` });
+        }
         return { success: false, error: error.message || 'Failed to reset duel statuses.' };
     }
 }
 
-export async function resetAllDailyTrainings(teacherUid: string): Promise<ActionResponse> {
+export async function resetAllDailyTrainings(teacherUid: string, initiatedBy: 'teacher' | 'cron' = 'teacher'): Promise<ActionResponse> {
     if (!teacherUid) {
         return { success: false, error: 'Teacher UID is required.' };
     }
+
+    let teacherName = teacherUid;
     try {
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        const teacherSnap = await getDoc(teacherRef);
+        if (teacherSnap.exists()) {
+            teacherName = teacherSnap.data().name || teacherUid;
+        }
+
         const studentsRef = collection(db, 'teachers', teacherUid, 'students');
         const studentsSnapshot = await getDocs(studentsRef);
 
         if (studentsSnapshot.empty) {
-            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Training) by teacher ${teacherUid}: No students found to reset.` });
+             if (initiatedBy !== 'cron') {
+                await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Training) by ${teacherName}: No students found to reset.` });
+            }
             return { success: true, message: 'No students found to reset.' };
         }
 
@@ -230,25 +254,39 @@ export async function resetAllDailyTrainings(teacherUid: string): Promise<Action
 
         await batch.commit();
 
-        await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Training) by teacher ${teacherUid}: Successfully reset for ${studentsSnapshot.size} students.` });
+        if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Training) by ${teacherName}: Successfully reset for ${studentsSnapshot.size} students.` });
+        }
         return { success: true, message: 'All student Daily Training sessions have been reset.' };
     } catch (error: any) {
         console.error("Error resetting daily trainings:", error);
-        await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Training) by teacher ${teacherUid} failed: ${error.message}` });
+        if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Training) by ${teacherName} failed: ${error.message}` });
+        }
         return { success: false, error: error.message || 'Failed to reset daily trainings.' };
     }
 }
 
-export async function resetAllWheelSpins(teacherUid: string): Promise<ActionResponse> {
+export async function resetAllWheelSpins(teacherUid: string, initiatedBy: 'teacher' | 'cron' = 'teacher'): Promise<ActionResponse> {
     if (!teacherUid) {
         return { success: false, error: 'Teacher UID is required.' };
     }
+    
+    let teacherName = teacherUid;
     try {
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        const teacherSnap = await getDoc(teacherRef);
+        if (teacherSnap.exists()) {
+            teacherName = teacherSnap.data().name || teacherUid;
+        }
+
         const studentsRef = collection(db, 'teachers', teacherUid, 'students');
         const studentsSnapshot = await getDocs(studentsRef);
 
         if (studentsSnapshot.empty) {
-            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Wheel) by teacher ${teacherUid}: No students found to reset.` });
+            if (initiatedBy !== 'cron') {
+                await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Wheel) by ${teacherName}: No students found to reset.` });
+            }
             return { success: true, message: 'No students found to reset.' };
         }
 
@@ -260,27 +298,41 @@ export async function resetAllWheelSpins(teacherUid: string): Promise<ActionResp
         });
 
         await batch.commit();
-
-        await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Wheel) by teacher ${teacherUid}: Successfully reset for ${studentsSnapshot.size} students.` });
+        
+        if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Wheel) by ${teacherName}: Successfully reset for ${studentsSnapshot.size} students.` });
+        }
         return { success: true, message: 'All student Fortune\'s Wheel spins have been reset.' };
     } catch (error: any) {
         console.error("Error resetting wheel spins:", error);
-        await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Wheel) by teacher ${teacherUid} failed: ${error.message}` });
+         if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Wheel) by ${teacherName} failed: ${error.message}` });
+        }
         return { success: false, error: error.message || 'Failed to reset wheel spins.' };
     }
 }
 
 
-export async function resetAllPatrolCounts(teacherUid: string): Promise<ActionResponse> {
+export async function resetAllPatrolCounts(teacherUid: string, initiatedBy: 'teacher' | 'cron' = 'teacher'): Promise<ActionResponse> {
     if (!teacherUid) {
         return { success: false, error: 'Teacher UID is required.' };
     }
+    
+    let teacherName = teacherUid;
     try {
+         const teacherRef = doc(db, 'teachers', teacherUid);
+        const teacherSnap = await getDoc(teacherRef);
+        if (teacherSnap.exists()) {
+            teacherName = teacherSnap.data().name || teacherUid;
+        }
+
         const studentsRef = collection(db, 'teachers', teacherUid, 'students');
         const studentsSnapshot = await getDocs(studentsRef);
 
         if (studentsSnapshot.empty) {
-            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Patrols) by teacher ${teacherUid}: No students found to reset.` });
+            if (initiatedBy !== 'cron') {
+                await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Patrols) by ${teacherName}: No students found to reset.` });
+            }
             return { success: true, message: 'No students found to reset.' };
         }
 
@@ -293,11 +345,15 @@ export async function resetAllPatrolCounts(teacherUid: string): Promise<ActionRe
         
         await batch.commit();
 
-        await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Patrols) by teacher ${teacherUid}: Successfully reset for ${studentsSnapshot.size} students.` });
+        if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Patrols) by ${teacherName}: Successfully reset for ${studentsSnapshot.size} students.` });
+        }
         return { success: true, message: 'All student Daily Patrol counts have been reset.' };
     } catch (error: any) {
         console.error("Error resetting patrol counts:", error);
-        await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Patrols) by teacher ${teacherUid} failed: ${error.message}` });
+        if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Patrols) by ${teacherName} failed: ${error.message}` });
+        }
         return { success: false, error: error.message || 'Failed to reset patrol counts.' };
     }
 }
@@ -308,15 +364,26 @@ export async function resetAllDailies(teacherUid: string): Promise<ActionRespons
         return { success: false, error: 'Teacher UID is required.' };
     }
 
+    let teacherName = teacherUid;
+    try {
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        const teacherSnap = await getDoc(teacherRef);
+        if (teacherSnap.exists()) {
+            teacherName = teacherSnap.data().name || teacherUid;
+        }
+    } catch(e) {
+        // Ignore, just use UID if name fetch fails
+    }
+
     // Log the manual initiation
-    await logDailyResetEvent({ status: 'Success', message: `Manual "Reset All Dailies" initiated by teacher ${teacherUid}.` });
+    await logDailyResetEvent({ status: 'Success', message: `Manual "Reset All Dailies" initiated by ${teacherName}.` });
 
     try {
         const results = await Promise.all([
-            resetAllDuelStatuses(teacherUid),
-            resetAllDailyTrainings(teacherUid),
-            resetAllWheelSpins(teacherUid),
-            resetAllPatrolCounts(teacherUid),
+            resetAllDuelStatuses(teacherUid, 'teacher'),
+            resetAllDailyTrainings(teacherUid, 'teacher'),
+            resetAllWheelSpins(teacherUid, 'teacher'),
+            resetAllPatrolCounts(teacherUid, 'teacher'),
         ]);
 
         const failedResult = results.find(r => !r.success);
@@ -328,7 +395,7 @@ export async function resetAllDailies(teacherUid: string): Promise<ActionRespons
 
     } catch (error: any) {
         console.error("Error resetting all dailies:", error);
-        await logDailyResetEvent({ status: 'Failure', message: `Manual "Reset All Dailies" for teacher ${teacherUid} failed: ${error.message}` });
+        await logDailyResetEvent({ status: 'Failure', message: `Manual "Reset All Dailies" for ${teacherName} failed: ${error.message}` });
         return { success: false, error: error.message || 'An unexpected error occurred while resetting activities.' };
     }
 }

@@ -20,7 +20,7 @@ export async function GET(request: Request) {
 
   let totalStudentsReset = 0;
   let totalTeachersProcessed = 0;
-  let failedTeacherIds: string[] = [];
+  let failedTeacherInfo: string[] = [];
 
   try {
     const adminDb = getAdminDb();
@@ -35,6 +35,7 @@ export async function GET(request: Request) {
 
     for (const teacherDoc of teachersSnapshot.docs) {
       const teacherUid = teacherDoc.id;
+      const teacherName = teacherDoc.data().name || teacherUid;
       try {
         const studentsRef = collection(adminDb, `teachers/${teacherUid}/students`);
         const studentsSnapshot = await getDocs(studentsRef);
@@ -67,14 +68,14 @@ export async function GET(request: Request) {
         totalStudentsReset += studentsSnapshot.size;
         totalTeachersProcessed++;
       } catch (teacherError: any) {
-          console.error(`Daily Reset: Failed to process teacher ${teacherUid}. Error: ${teacherError.message}`);
-          failedTeacherIds.push(teacherUid);
+          console.error(`Daily Reset: Failed to process teacher ${teacherName} (${teacherUid}). Error: ${teacherError.message}`);
+          failedTeacherInfo.push(`${teacherName} (${teacherUid})`);
       }
     }
 
     let message;
-    if (failedTeacherIds.length > 0) {
-        message = `Daily reset completed with errors. Processed ${totalTeachersProcessed} teachers. Reset ${totalStudentsReset} students. Failed on ${failedTeacherIds.length} teachers: ${failedTeacherIds.join(', ')}.`;
+    if (failedTeacherInfo.length > 0) {
+        message = `Daily reset completed with errors. Processed ${totalTeachersProcessed} teachers. Reset ${totalStudentsReset} students. Failed on ${failedTeacherInfo.length} teachers: ${failedTeacherInfo.join(', ')}.`;
         await logDailyResetEvent({ status: 'Failure', message });
     } else {
         message = `Daily reset completed successfully. Processed ${totalTeachersProcessed} teachers and reset ${totalStudentsReset} students.`;
