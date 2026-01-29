@@ -232,7 +232,8 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                     dailyPatrols: increment(1)
                 });
                 
-                transaction.delete(patrolRef);
+                // Do NOT delete the patrolRef here to prevent a race condition on the client.
+                // It will be overwritten on the next patrol.
 
                 return {
                     success: true,
