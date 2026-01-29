@@ -247,19 +247,30 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 };
 
             } else {
-                 const adminDb = getAdminDb();
+                const adminDb = getAdminDb();
                 const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`).where('difficulty', '==', patrol.monster.difficulty);
                 const questionsSnapshot = await questionsQuery.get();
                 if (questionsSnapshot.empty) {
-                    throw new Error(`No more patrol questions available for ${patrol.monster.difficulty}. The patrol must end.`);
+                    throw new Error(`No patrol questions available for ${patrol.monster.difficulty}. The patrol must end.`);
                 }
-                const questions = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
+                const allQuestions = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
                 
-                const newQuestion = shuffleArray(questions)[0];
+                const usedIds = patrol.usedQuestionIds || [];
+                let availableQuestions = allQuestions.filter(q => !usedIds.includes(q.id));
+                let newQuestion;
+
+                if (availableQuestions.length === 0) {
+                    // All questions of this difficulty have been used. Reset the list.
+                    availableQuestions = allQuestions; 
+                    patrolUpdates['usedQuestionIds'] = []; // Reset the list
+                }
+
+                newQuestion = shuffleArray(availableQuestions)[0];
                 
                 patrolUpdates['monster'] = patrol.monster; 
                 patrolUpdates['monsterCurrentHp'] = monsterCurrentHp;
                 patrolUpdates['question'] = newQuestion; 
+                patrolUpdates['usedQuestionIds'] = arrayUnion(newQuestion.id);
                 patrolUpdates['history'] = newHistory;
                 patrolUpdates['shieldAmount'] = patrol.shieldAmount || 0;
                 patrolUpdates['powerUsersThisRound'] = [];

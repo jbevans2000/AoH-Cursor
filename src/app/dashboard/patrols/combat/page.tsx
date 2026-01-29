@@ -42,6 +42,7 @@ export interface ActivePatrol {
     shieldAmount?: number;
     powerUsersThisRound?: string[];
     queuedDamage?: number;
+    usedQuestionIds?: string[];
     history?: {
         question: PatrolQuestion;
         answer: string;
@@ -458,7 +459,7 @@ function PatrolCombatContent() {
             toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
             setIsSubmitting(false);
         }
-    }, [answer, toast, teacherUid, user, onFirstInteraction, router]);
+    }, [answer, toast, teacherUid, user, onFirstInteraction]);
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -678,7 +679,7 @@ function PatrolCombatContent() {
                         <CardTitle className="text-center">{student.characterName}</CardTitle>
                     </CardHeader>
                     <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-center">
-                        <div className="col-span-2 md:col-span-1 grid grid-cols-2 gap-4">
+                        <div className="col-span-2 grid grid-cols-2 gap-4">
                              <div className="space-y-2">
                                 <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
                                 <Progress value={studentHpPercentage} className="h-4" />
@@ -690,13 +691,13 @@ function PatrolCombatContent() {
                                 <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
                             </div>
                         </div>
-                        <div className="col-span-2 md:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                        <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
                              <div className="space-y-2">
                                 <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
                                  <p className="text-2xl font-bold">{student.level * 5}</p>
                              </div>
                              <div className="space-y-2">
-                                <Label className="flex items-center justify-center gap-2"><Shield className="text-yellow-500"/> Damage Buff</Label>
+                                <Label className="flex items-center justify-center gap-2 text-yellow-500"><Shield/> Damage Buff</Label>
                                  <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
                              </div>
                              <div className="space-y-2">
@@ -735,3 +736,4 @@ export default function Page() {
     
 
     
+

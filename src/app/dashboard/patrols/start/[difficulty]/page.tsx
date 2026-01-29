@@ -111,6 +111,7 @@ function PatrolStartContent() {
                 ...encounterData,
                 monsterCurrentHp: encounterData.monster.maxHp,
                 startedAt: new Date(),
+                usedQuestionIds: [encounterData.question.id],
             });
             router.push('/dashboard/patrols/combat');
         } catch (err: any) {
