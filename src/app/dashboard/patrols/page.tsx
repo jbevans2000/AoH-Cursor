@@ -18,6 +18,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { DashboardHeader } from '@/components/dashboard/header';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 const locationData = {
     Meadows: {
@@ -114,12 +120,27 @@ export default function PatrolsPage() {
     }
 
     if (!settings.isPatrolsEnabled) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-screen text-center p-4">
-                <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
-                <h1 className="text-3xl font-bold">Patrols are currently disabled.</h1>
-                <p className="text-muted-foreground mt-2">The Guild Leader has temporarily closed the patrol routes. Check back later!</p>
-                <Button onClick={() => router.push('/dashboard')} className="mt-6">Return to Dashboard</Button>
+         return (
+            <div className="relative flex min-h-screen w-full flex-col items-center justify-center p-4">
+                <div 
+                    className="absolute inset-0 -z-10"
+                    style={{
+                        backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2FImage_fx%20(35).png?alt=media&token=57b727cb-c4e3-493d-93d2-5089753df71b')`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        backgroundAttachment: 'fixed',
+                    }}
+                />
+                <div className="absolute inset-0 -z-10 bg-black/50" />
+                <Card className="text-center bg-card/80 backdrop-blur-sm max-w-lg">
+                    <CardHeader>
+                        <CardTitle>Patrols are Currently Paused</CardTitle>
+                        <CardDescription>The Guild Leader has currently closed the patrol routes. Check back later!</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button onClick={() => router.push('/dashboard')}>Return to Dashboard</Button>
+                    </CardContent>
+                </Card>
             </div>
         )
     }
@@ -127,52 +148,67 @@ export default function PatrolsPage() {
     const patrolsLeft = (settings.dailyPatrolLimit || 5) - (student.dailyPatrols || 0);
 
     return (
-        <div className="flex min-h-screen w-full flex-col">
-            <div className="absolute inset-0 -z-10 bg-black/50" />
-            <DashboardHeader />
-            <main className="flex-1 p-4 md:p-6 lg:p-8">
-                 <div className="max-w-6xl mx-auto space-y-6">
-                    <Button variant="outline" onClick={() => router.push('/dashboard')}>
-                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
-                    </Button>
-                    <Card className="text-center">
-                        <CardHeader>
-                            <CardTitle className="text-3xl font-headline">Patrol the Realm</CardTitle>
-                            <CardDescription>Venture into the wilds to test your knowledge against fierce beasts.</CardDescription>
-                            <p className="pt-2 font-bold text-lg">Daily Patrols Remaining: {patrolsLeft > 0 ? patrolsLeft : 0} / {settings.dailyPatrolLimit || 5}</p>
-                        </CardHeader>
-                    </Card>
+        <TooltipProvider>
+            <div className="flex min-h-screen w-full flex-col">
+                <div className="absolute inset-0 -z-10 bg-black/50" />
+                <DashboardHeader />
+                <main className="flex-1 p-4 md:p-6 lg:p-8">
+                    <div className="max-w-6xl mx-auto space-y-6">
+                        <Button variant="outline" onClick={() => router.push('/dashboard')}>
+                            <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
+                        </Button>
+                        <Card className="text-center">
+                            <CardHeader>
+                                <CardTitle className="text-3xl font-headline">Patrol the Realm</CardTitle>
+                                <CardDescription>Venture into the wilds to test your knowledge against fierce beasts.</CardDescription>
+                                <p className="pt-2 font-bold text-lg">Daily Patrols Remaining: {patrolsLeft > 0 ? patrolsLeft : 0} / {settings.dailyPatrolLimit || 5}</p>
+                            </CardHeader>
+                        </Card>
 
-                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {(Object.keys(locationData) as Difficulty[]).map(difficulty => {
-                             const data = locationData[difficulty];
-                             const xp = settings.rewards[difficulty.toLowerCase() as keyof typeof settings.rewards]?.xp || 0;
-                             const isDisabled = patrolsLeft <= 0;
-                            return (
-                                <Link key={difficulty} href={isDisabled ? '#' : `/dashboard/patrols/${difficulty.toLowerCase()}/start`} passHref>
-                                    <Card className={cn(
-                                        "overflow-hidden relative h-80 flex flex-col justify-end text-white group",
-                                        isDisabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:scale-105 transition-transform"
-                                    )}>
-                                        <Image src={data.image} alt={difficulty} fill className="object-cover z-0 transition-transform group-hover:scale-110"/>
-                                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent z-10" />
-                                        <CardHeader className="z-20">
-                                            <CardTitle className="text-3xl font-headline text-shadow-lg">{difficulty}</CardTitle>
-                                            <CardDescription className="text-white/80">{data.description}</CardDescription>
-                                        </CardHeader>
-                                        <CardContent className="z-20">
-                                            <div className="flex items-center justify-center gap-2 text-xl font-bold">
-                                                <Star className="h-6 w-6 text-yellow-400" />
-                                                <span>{xp} XP per Monster</span>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </Link>
-                            )
-                        })}
-                     </div>
-                </div>
-            </main>
-        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            {(Object.keys(locationData) as Difficulty[]).map(difficulty => {
+                                const data = locationData[difficulty];
+                                const xp = settings.rewards[difficulty.toLowerCase() as keyof typeof settings.rewards]?.xp || 0;
+                                const isDisabled = patrolsLeft <= 0 || student.hp <= 0;
+                                return (
+                                     <Tooltip key={difficulty}>
+                                        <TooltipTrigger asChild>
+                                            <Link href={isDisabled ? '#' : `/dashboard/patrols/${difficulty.toLowerCase()}/start`} passHref>
+                                                <Card className={cn(
+                                                    "overflow-hidden relative h-80 flex flex-col justify-end text-white group",
+                                                    isDisabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:scale-105 transition-transform"
+                                                )}>
+                                                    <Image src={data.image} alt={difficulty} fill className="object-cover z-0 transition-transform group-hover:scale-110"/>
+                                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent z-10" />
+                                                    <CardHeader className="z-20">
+                                                        <CardTitle className="text-3xl font-headline text-shadow-lg">{difficulty}</CardTitle>
+                                                        <CardDescription className="text-white/80">{data.description}</CardDescription>
+                                                    </CardHeader>
+                                                    <CardContent className="z-20">
+                                                        <div className="flex items-center justify-center gap-2 text-xl font-bold">
+                                                            <Star className="h-6 w-6 text-yellow-400" />
+                                                            <span>{xp} XP per Monster</span>
+                                                        </div>
+                                                    </CardContent>
+                                                </Card>
+                                            </Link>
+                                        </TooltipTrigger>
+                                        {isDisabled && (
+                                            <TooltipContent>
+                                                <p>
+                                                    {student.hp <= 0
+                                                        ? "You are too injured to patrol. You must be healed first!"
+                                                        : "You have reached your daily patrol limit."}
+                                                </p>
+                                            </TooltipContent>
+                                        )}
+                                    </Tooltip>
+                                )
+                            })}
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </TooltipProvider>
     )
 }
