@@ -8,16 +8,29 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Loader2, Save, Power, Settings, RefreshCcw, CheckCircle, XCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { getDailyResetSettings, updateDailyResetSettings, type DailyResetSettings, type DailyResetLogEntry } from '@/ai/flows/manage-daily-reset';
+import { getDailyResetSettings, updateDailyResetSettings, type DailyResetSettings, type DailyResetLogEntry, superAdminResetAllDailies } from '@/ai/flows/manage-daily-reset';
 import { onSnapshot, collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { format } from 'date-fns';
+import { Separator } from '@/components/ui/separator';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export function DailyResetManager() {
     const [settings, setSettings] = useState<DailyResetSettings | null>(null);
     const [logEntries, setLogEntries] = useState<DailyResetLogEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
+    const [isSuperResetting, setIsSuperResetting] = useState(false);
     const { toast } = useToast();
 
     useEffect(() => {
@@ -54,6 +67,31 @@ export function DailyResetManager() {
             setIsSaving(false);
         }
     };
+    
+    const handleSuperReset = async () => {
+        setIsSuperResetting(true);
+        try {
+            const result = await superAdminResetAllDailies();
+            if (result.success) {
+                toast({
+                    title: 'Universal Reset Complete',
+                    description: result.message,
+                });
+            } else {
+                throw new Error(result.error || 'The universal reset failed.');
+            }
+        } catch (error: any) {
+             toast({
+                variant: 'destructive',
+                title: 'Universal Reset Failed',
+                description: error.message,
+                duration: 10000,
+            });
+        } finally {
+            setIsSuperResetting(false);
+        }
+    };
+
     
     if (isLoading || !settings) {
         return <Card><CardContent className="p-6"><Loader2 className="mx-auto h-8 w-8 animate-spin" /></CardContent></Card>
@@ -110,6 +148,37 @@ export function DailyResetManager() {
                         </Button>
                     </div>
                 </div>
+
+                <Separator />
+                
+                <div className="space-y-4">
+                    <h3 className="font-semibold text-lg text-destructive">Universal Reset</h3>
+                    <p className="text-sm text-muted-foreground">This action will immediately reset all daily activities for ALL students across ALL guilds. Use with caution.</p>
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="destructive" disabled={isSuperResetting}>
+                                {isSuperResetting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                                Initiate Universal Reset
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will reset daily activities (Duels, Patrols, Training, Wheel Spins) for every student in the system. This cannot be undone.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleSuperReset} disabled={isSuperResetting} className="bg-destructive hover:bg-destructive/90">
+                                    {isSuperResetting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'Yes, Reset Everything'}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </div>
+                
+                <Separator />
 
                  <div className="space-y-2">
                     <h4 className="font-semibold">Recent Activity Log</h4>
