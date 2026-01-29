@@ -447,6 +447,10 @@ function PatrolCombatContent() {
             setAnswer('');
 
             if (result.success) {
+                if (result.isDefeated) {
+                    setIsDefeated(true);
+                    return;
+                }
                 if (result.monsterDefeated) {
                     setVictorySummary(result);
                 } else {
@@ -460,6 +464,7 @@ function PatrolCombatContent() {
             setIsSubmitting(false);
         }
     }, [answer, toast, teacherUid, user, onFirstInteraction]);
+
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -736,4 +741,5 @@ export default function Page() {
     
 
     
+
 

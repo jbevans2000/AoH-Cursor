@@ -24,6 +24,7 @@ export interface PatrolTurnResult {
     damageDealt?: number;
     damageTaken?: number;
     monsterDefeated?: boolean;
+    isDefeated?: boolean; // Added for explicit defeat signaling
     feedback?: string;
     xpGained?: number;
     goldGained?: number;
@@ -104,7 +105,6 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 damageDealt = Math.ceil(maxDamage * score);
             }
             
-            // Add damage from powers queued this round
             damageDealt += patrol.queuedDamage || 0;
             
             const isPotentiallyDefeated = (patrol.monsterCurrentHp - damageDealt) <= 0;
@@ -114,7 +114,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             if (!isPotentiallyDefeated) {
                 const monsterPowers = patrol.monster.powers;
                 if (monsterPowers) {
-                    const powerRoll = Math.floor(Math.random() * 4) + 1; // 1-4
+                    const powerRoll = Math.floor(Math.random() * 4) + 1;
                     let powerToCheck: keyof typeof monsterPowers | null = null;
 
                     if (powerRoll === 1 && monsterPowers.healSelf?.isEnabled) powerToCheck = 'healSelf';
@@ -184,8 +184,6 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             let studentCurrentHp = student.hp - finalDamageTaken;
 
-            const patrolUpdates: { [key: string]: any } = {};
-            
             const historyEntry = {
                 question: patrol.question,
                 answer: answer,
@@ -198,13 +196,11 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             const newHistory = [...(patrol.history || []), historyEntry];
             const monsterDefeated = monsterCurrentHp <= 0;
-            let xpGained = 0;
-            let goldGained = 0;
             
             if (monsterDefeated) {
                 const rewardsForDifficulty = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
-                xpGained = rewardsForDifficulty?.xp || 0;
-                goldGained = rewardsForDifficulty?.gold || 0;
+                let xpGained = rewardsForDifficulty?.xp || 0;
+                let goldGained = rewardsForDifficulty?.gold || 0;
 
                 const lootRoll = Math.random() * 100;
                 if (lootRoll <= (settings.loot.dropChance || 10)) {
@@ -227,14 +223,12 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 });
                 
                 transaction.update(studentRef, { 
+                    hp: Math.max(0, studentCurrentHp),
                     xp: increment(xpGained), 
                     gold: increment(goldGained),
                     dailyPatrols: increment(1)
                 });
                 
-                // Do NOT delete the patrolRef here to prevent a race condition on the client.
-                // It will be overwritten on the next patrol.
-
                 return {
                     success: true,
                     summaryId: summaryRef.id,
@@ -246,8 +240,22 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                     feedback: gradingResult.feedback,
                     damageDealt
                 };
-
+            } else if (studentCurrentHp <= 0) {
+                // Student is defeated
+                transaction.update(studentRef, { hp: 0 }); // Set HP to 0, not negative
+                // Signal defeat to the client, which will then call handlePatrolDefeat
+                return {
+                    success: true,
+                    isDefeated: true,
+                    score,
+                    maxDamage,
+                    damageDealt,
+                    damageTaken: finalDamageTaken,
+                    feedback: gradingResult.feedback,
+                    monsterPowerUsed: monsterPowerResult,
+                };
             } else {
+                // Continue patrol
                 const adminDb = getAdminDb();
                 const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`).where('difficulty', '==', patrol.monster.difficulty);
                 const questionsSnapshot = await questionsQuery.get();
@@ -258,15 +266,15 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 
                 const usedIds = patrol.usedQuestionIds || [];
                 let availableQuestions = allQuestions.filter(q => !usedIds.includes(q.id));
-                let newQuestion;
+                
+                const patrolUpdates: { [key: string]: any } = {};
 
                 if (availableQuestions.length === 0) {
-                    // All questions of this difficulty have been used. Reset the list.
                     availableQuestions = allQuestions; 
-                    patrolUpdates['usedQuestionIds'] = []; // Reset the list
+                    patrolUpdates['usedQuestionIds'] = [];
                 }
 
-                newQuestion = shuffleArray(availableQuestions)[0];
+                const newQuestion = shuffleArray(availableQuestions)[0];
                 
                 patrolUpdates['monster'] = patrol.monster; 
                 patrolUpdates['monsterCurrentHp'] = monsterCurrentHp;
@@ -275,7 +283,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 patrolUpdates['history'] = newHistory;
                 patrolUpdates['shieldAmount'] = patrol.shieldAmount || 0;
                 patrolUpdates['powerUsersThisRound'] = [];
-                patrolUpdates['queuedDamage'] = 0; // Reset for next round
+                patrolUpdates['queuedDamage'] = 0;
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
 
