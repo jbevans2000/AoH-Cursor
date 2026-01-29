@@ -9,6 +9,10 @@ export async function GET(request: Request) {
     return new NextResponse('Unauthorized', { status: 401 });
   }
 
+  let totalStudentsReset = 0;
+  let totalTeachersProcessed = 0;
+  let failedTeacherIds: string[] = [];
+
   try {
     const adminDb = getAdminDb();
     const teachersSnapshot = await getDocs(collection(adminDb, 'teachers'));
@@ -18,41 +22,51 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: true, message: 'No teachers found to process.' });
     }
 
-    let totalStudentsReset = 0;
-
     for (const teacherDoc of teachersSnapshot.docs) {
       const teacherUid = teacherDoc.id;
-      const studentsRef = collection(adminDb, `teachers/${teacherUid}/students`);
-      const studentsSnapshot = await getDocs(studentsRef);
-      
-      if (studentsSnapshot.empty) {
-        continue; // Skip teachers with no students
-      }
+      try {
+        const studentsRef = collection(adminDb, `teachers/${teacherUid}/students`);
+        const studentsSnapshot = await getDocs(studentsRef);
+        
+        if (studentsSnapshot.empty) {
+          totalTeachersProcessed++;
+          continue; // Skip teachers with no students
+        }
 
-      const batch = writeBatch(adminDb);
+        const batch = writeBatch(adminDb);
 
-      studentsSnapshot.forEach(studentDoc => {
-        const studentRef = studentDoc.ref;
-        batch.update(studentRef, {
-            dailyDuelCount: 0,
-            dailyWheelSpins: 0,
-            dailyPatrols: 0,
-            inDuel: false, // Also reset any lingering inDuel statuses
-            lastDailyTraining: FieldValue.delete()
+        studentsSnapshot.forEach(studentDoc => {
+          const studentRef = studentDoc.ref;
+          batch.update(studentRef, {
+              dailyDuelCount: 0,
+              dailyWheelSpins: 0,
+              dailyPatrols: 0,
+              inDuel: false, // Also reset any lingering inDuel statuses
+              lastDailyTraining: FieldValue.delete()
+          });
+          totalStudentsReset++;
         });
-        totalStudentsReset++;
-      });
 
-      await batch.commit();
-      console.log(`Daily Reset: Processed ${studentsSnapshot.size} students for teacher ${teacherUid}.`);
+        await batch.commit();
+        totalTeachersProcessed++;
+        console.log(`Daily Reset: Processed ${studentsSnapshot.size} students for teacher ${teacherUid}.`);
+      } catch (teacherError: any) {
+          console.error(`Daily Reset: Failed to process teacher ${teacherUid}. Error: ${teacherError.message}`);
+          failedTeacherIds.push(teacherUid);
+          // Continue to the next teacher
+      }
     }
 
-    const message = `Daily reset completed for ${totalStudentsReset} students across ${teachersSnapshot.size} teachers.`;
+    const message = `Daily reset completed. Processed ${totalTeachersProcessed} teachers. Reset ${totalStudentsReset} students. Failed to process ${failedTeacherIds.length} teachers.`;
     console.log(message);
+    if(failedTeacherIds.length > 0) {
+        console.error("Failed teacher IDs:", failedTeacherIds);
+    }
+
     return NextResponse.json({ success: true, message });
 
   } catch (error: any) {
-    console.error("Error during daily reset:", error);
+    console.error("Critical Error during daily reset initialization:", error);
     return new NextResponse('Internal Server Error: ' + error.message, { status: 500 });
   }
 }
