@@ -363,7 +363,7 @@ export async function fleePatrol(teacherUid: string, studentUid: string): Promis
     }
 }
 
-export async function handlePatrolDefeat(teacherUid: string, studentUid: string): Promise<{ success: boolean; error?: string; summaryId?: string }> {
+export async function handlePatrolDefeat(teacherUid: string, studentUid: string): Promise<{ success: boolean; error?: string; summaryId?: string; defeatText?: string }> {
     if (!teacherUid || !studentUid) {
         return { success: false, error: 'Invalid input.' };
     }
@@ -396,9 +396,11 @@ export async function handlePatrolDefeat(teacherUid: string, studentUid: string)
             await updateDoc(summaryRef, { defeatText });
         }
 
-        return { success: true, summaryId };
+        return { success: true, summaryId, defeatText };
     } catch (error: any) {
         console.error("Error handling patrol defeat:", error);
         return { success: false, error: error.message || 'Failed to clean up after defeat.' };
     }
 }
+
+    

@@ -304,6 +304,21 @@ const VictoryDisplay = ({ result, router }: { result: PatrolTurnResult, router: 
     </div>
 );
 
+const DefeatDisplay = ({ result, monsterName, router }: { result: { summaryId?: string; defeatText?: string }, monsterName: string, router: any }) => (
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
+        <Skull className="h-16 w-16 text-destructive mx-auto"/>
+        <h3 className="text-4xl font-headline">Defeated!</h3>
+        <p>You were overcome by the {monsterName}.</p>
+        {result.defeatText && (
+            <blockquote className="p-4 bg-secondary border-l-4 border-muted-foreground italic">
+                "{result.defeatText}"
+            </blockquote>
+        )}
+        <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>
+            View Summary
+        </Button>
+    </div>
+);
 
 function PatrolCombatContent() {
     const router = useRouter();
@@ -327,8 +342,8 @@ function PatrolCombatContent() {
     const [powerUseMessage, setPowerUseMessage] = useState<string | null>(null);
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
-    const isSubmittingRef = useRef(isSubmitting);
     const [isDefeated, setIsDefeated] = useState(false);
+    const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string, defeatText: string } | null>(null);
     const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
     const audioRef = useRef<HTMLAudioElement>(null);
     const [hasInteracted, setHasInteracted] = useState(false);
@@ -376,9 +391,6 @@ function PatrolCombatContent() {
                     if (docSnap.exists()) {
                         const studentData = { uid: docSnap.id, ...docSnap.data() } as Student;
                         setStudent(studentData);
-                        if (studentData.hp <= 0 && !isSubmittingRef.current) {
-                            setIsDefeated(true);
-                        }
                     }
                 });
 
@@ -387,7 +399,7 @@ function PatrolCombatContent() {
                     if (docSnap.exists()) {
                         setPatrol(docSnap.data() as ActivePatrol);
                     } else {
-                        if (victorySummary === null) {
+                        if (victorySummary === null && defeatInfo === null) {
                             setError("Your patrol session could not be found. It may have ended.");
                         }
                     }
@@ -404,24 +416,22 @@ function PatrolCombatContent() {
             if (unsubStudent) unsubStudent();
             if (unsubPatrol) unsubPatrol();
         };
-    }, [teacherUid, user, victorySummary]);
+    }, [teacherUid, user, victorySummary, defeatInfo]);
     
-    useEffect(() => {
-        isSubmittingRef.current = isSubmitting;
-    }, [isSubmitting]);
-
-    useEffect(() => {
-        if (isDefeated) {
+     useEffect(() => {
+        if (isDefeated && !defeatInfo) {
             const processDefeat = async () => {
                 if (!teacherUid || !user) return;
                 const result = await handlePatrolDefeat(teacherUid, user.uid);
-                if (result.success && result.summaryId) {
-                    router.push(`/dashboard/patrols/summary/${result.summaryId}`);
+                if (result.success && result.summaryId && result.defeatText) {
+                    setDefeatInfo({ summaryId: result.summaryId, defeatText: result.defeatText });
+                } else {
+                    setError('Failed to process defeat. Please return to the dashboard.');
                 }
             };
             processDefeat();
         }
-    }, [isDefeated, teacherUid, user, router]);
+    }, [isDefeated, defeatInfo, teacherUid, user]);
 
     const handleSubmitAnswer = useCallback(async () => {
         if (!answer.trim() || !teacherUid || !user) {
@@ -647,6 +657,8 @@ function PatrolCombatContent() {
                         <CardContent>
                             {victorySummary ? (
                                 <VictoryDisplay result={victorySummary} router={router} />
+                            ) : defeatInfo ? (
+                                <DefeatDisplay result={defeatInfo} monsterName={patrol.monster.name} router={router} />
                             ) : turnResult ? (
                                 <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={() => setIsFleeConfirmOpen(true)} />
                             ) : isSubmitting ? (
@@ -668,7 +680,7 @@ function PatrolCombatContent() {
                                 />
                             )}
                         </CardContent>
-                        {!victorySummary && !turnResult && !isSubmitting && (
+                        {!victorySummary && !defeatInfo && !turnResult && !isSubmitting && (
                              <CardFooter className="flex justify-between items-center">
                                 <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
                                 <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer()}>
@@ -743,3 +755,6 @@ export default function Page() {
     
 
 
+
+
+    
