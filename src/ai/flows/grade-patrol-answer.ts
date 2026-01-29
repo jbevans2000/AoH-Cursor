@@ -7,7 +7,7 @@ const GradeAnswerInputSchema = z.object({
   studentAnswer: z.string().describe("The student's submitted answer."),
   idealAnswer: z.string().describe("The ideal correct answer for comparison."),
   keywords: z.string().optional().describe("A comma-separated list of keywords to look for."),
-  sensitivity: z.enum(['Lenient', 'Standard', 'Strict']).describe('The grading sensitivity.'),
+  sensitivity: z.enum(['Lenient', 'Standard', 'Strict', 'Expert']).describe('The grading sensitivity.'),
 });
 
 const GradeAnswerOutputSchema = z.object({
@@ -25,14 +25,15 @@ const gradeAnswerPrompt = ai.definePrompt({
     Grading Sensitivity: {{{sensitivity}}}
     - Lenient: Be forgiving of typos, minor grammatical errors, and incomplete sentences as long as the core concept is present.
     - Standard: Expect a reasonably well-formed answer that includes key concepts. Some minor errors are acceptable.
-    - Strict: Expect a precise and well-articulated answer. Penalize for significant errors or vagueness.
+    - Strict: Expect a precise and well-articulated answer based *only* on the ideal answer and keywords. Penalize for significant errors or vagueness.
+    - Expert: Use your own expert knowledge to judge the correctness of the student's answer. The "Ideal Answer" is a guideline, but if the student provides a different but also factually correct answer, you should mark it as correct.
 
     Ideal Answer: "{{{idealAnswer}}}"
     Keywords: {{{keywords}}}
     Student's Answer: "{{{studentAnswer}}}"
 
     Instructions:
-    1.  Compare the "Student's Answer" to the "Ideal Answer" and "Keywords".
+    1.  Compare the "Student's Answer" to the "Ideal Answer" and "Keywords" based on the sensitivity setting.
     2.  Determine a score between 0.0 (completely incorrect) and 1.0 (perfectly correct). Assign partial credit for answers that are partially correct. A blank answer is always 0.0.
     3.  Provide brief, 1-2 sentence constructive feedback for the student. If the answer is partially correct, the feedback MUST explain what was right and what was missing. For example: "You correctly identified X, but failed to mention Y."
 

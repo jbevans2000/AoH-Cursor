@@ -21,7 +21,7 @@ export interface PatrolSettings {
         badlands?: string;
         mountains?: string;
     };
-    aiGradingSensitivity?: 'Lenient' | 'Standard' | 'Strict';
+    aiGradingSensitivity?: 'Lenient' | 'Standard' | 'Strict' | 'Expert';
     loot: {
         dropChance: number; // 0-100
         goldBonusMin: number; // percentage

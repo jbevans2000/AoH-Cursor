@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -601,6 +602,7 @@ export default function ManagePatrolsPage() {
                                                     <SelectItem value="Lenient">Lenient (Forgiving of typos/grammar)</SelectItem>
                                                     <SelectItem value="Standard">Standard (Balanced)</SelectItem>
                                                     <SelectItem value="Strict">Strict (Requires precise answers)</SelectItem>
+                                                    <SelectItem value="Expert">Expert (AI Judgment)</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
@@ -736,3 +738,4 @@ export default function ManagePatrolsPage() {
         </>
     );
 }
+
