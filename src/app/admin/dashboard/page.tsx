@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -67,6 +66,7 @@ import { deleteTeacher as deleteTeacherData, deleteStudentData as deleteStudentA
 import { impersonateTeacher } from '@/ai/flows/impersonate-teacher';
 import type { PendingLibraryHubSubmission } from '@/lib/quests';
 import { manuallyVerifyTeacherEmail } from '@/ai/flows/manage-teacher-verification';
+import { DailyResetManager } from '@/components/admin/daily-reset-manager';
 
 
 type SortDirection = 'asc' | 'desc';
@@ -871,6 +871,7 @@ export default function AdminDashboardPage() {
             <main className="flex-1 p-4 md:p-6 lg:p-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                  
                  <div className="lg:col-span-2 space-y-6">
+                    <DailyResetManager />
                     {/* Maintenance Mode Card */}
                     <Card>
                         <CardHeader>
@@ -1578,4 +1579,3 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
-

@@ -2,11 +2,20 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { collection, writeBatch, getDocs, FieldValue } from 'firebase-admin/firestore';
+import { getDailyResetSettings, logDailyResetEvent } from '@/ai/flows/manage-daily-reset';
 
 export async function GET(request: Request) {
   // Security check: Only allow requests from the App Hosting scheduler
   if (request.headers.get('X-App-Hosting-Cron') !== 'true') {
     return new NextResponse('Unauthorized', { status: 401 });
+  }
+
+  const settings = await getDailyResetSettings();
+  if (!settings.masterEnabled) {
+    const message = "Daily reset was skipped because it is disabled in the admin panel.";
+    console.log(message);
+    await logDailyResetEvent({ status: 'Skipped', message });
+    return NextResponse.json({ success: true, message });
   }
 
   let totalStudentsReset = 0;
@@ -18,8 +27,10 @@ export async function GET(request: Request) {
     const teachersSnapshot = await getDocs(collection(adminDb, 'teachers'));
 
     if (teachersSnapshot.empty) {
-      console.log("Daily Reset: No teachers found.");
-      return NextResponse.json({ success: true, message: 'No teachers found to process.' });
+      const message = "Daily Reset: No teachers found.";
+      console.log(message);
+      await logDailyResetEvent({ status: 'Success', message });
+      return NextResponse.json({ success: true, message });
     }
 
     for (const teacherDoc of teachersSnapshot.docs) {
@@ -30,43 +41,53 @@ export async function GET(request: Request) {
         
         if (studentsSnapshot.empty) {
           totalTeachersProcessed++;
-          continue; // Skip teachers with no students
+          continue;
         }
 
         const batch = writeBatch(adminDb);
 
         studentsSnapshot.forEach(studentDoc => {
           const studentRef = studentDoc.ref;
-          batch.update(studentRef, {
-              dailyDuelCount: 0,
-              dailyWheelSpins: 0,
-              dailyPatrols: 0,
-              inDuel: false, // Also reset any lingering inDuel statuses
-              lastDailyTraining: FieldValue.delete()
-          });
-          totalStudentsReset++;
+          const updates: { [key: string]: any } = {};
+
+          if (settings.resetDuels) {
+            updates.dailyDuelCount = 0;
+            updates.inDuel = false;
+          }
+          if (settings.resetWheel) updates.dailyWheelSpins = 0;
+          if (settings.resetPatrols) updates.dailyPatrols = 0;
+          if (settings.resetTraining) updates.lastDailyTraining = FieldValue.delete();
+          
+          if (Object.keys(updates).length > 0) {
+            batch.update(studentRef, updates);
+          }
         });
 
         await batch.commit();
+        totalStudentsReset += studentsSnapshot.size;
         totalTeachersProcessed++;
-        console.log(`Daily Reset: Processed ${studentsSnapshot.size} students for teacher ${teacherUid}.`);
       } catch (teacherError: any) {
           console.error(`Daily Reset: Failed to process teacher ${teacherUid}. Error: ${teacherError.message}`);
           failedTeacherIds.push(teacherUid);
-          // Continue to the next teacher
       }
     }
 
-    const message = `Daily reset completed. Processed ${totalTeachersProcessed} teachers. Reset ${totalStudentsReset} students. Failed to process ${failedTeacherIds.length} teachers.`;
-    console.log(message);
-    if(failedTeacherIds.length > 0) {
-        console.error("Failed teacher IDs:", failedTeacherIds);
+    let message;
+    if (failedTeacherIds.length > 0) {
+        message = `Daily reset completed with errors. Processed ${totalTeachersProcessed} teachers. Reset ${totalStudentsReset} students. Failed on ${failedTeacherIds.length} teachers: ${failedTeacherIds.join(', ')}.`;
+        await logDailyResetEvent({ status: 'Failure', message });
+    } else {
+        message = `Daily reset completed successfully. Processed ${totalTeachersProcessed} teachers and reset ${totalStudentsReset} students.`;
+        await logDailyResetEvent({ status: 'Success', message });
     }
-
+    
+    console.log(message);
     return NextResponse.json({ success: true, message });
 
   } catch (error: any) {
-    console.error("Critical Error during daily reset initialization:", error);
-    return new NextResponse('Internal Server Error: ' + error.message, { status: 500 });
+    const errorMessage = `Critical Error during daily reset: ${error.message}`;
+    console.error(errorMessage, error);
+    await logDailyResetEvent({ status: 'Failure', message: errorMessage });
+    return new NextResponse('Internal Server Error', { status: 500 });
   }
 }
