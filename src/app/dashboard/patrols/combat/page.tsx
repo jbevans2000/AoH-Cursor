@@ -18,7 +18,7 @@ import { Loader2, ArrowLeft, Heart, Zap, Send, Shield, Book, Sparkles, Timer, Ch
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
-import { handlePatrolTurn, fleePatrol, handlePatrolDefeat, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
+import { handlePatrolTurn, fleePatrol, type PatrolTurnResult } from '@/ai/flows/patrol-combat-turn';
 import { usePatrolItem } from '@/ai/flows/use-patrol-item';
 import { getPatrolSettings } from '@/ai/flows/manage-patrols';
 import { cn } from '@/lib/utils';
@@ -342,7 +342,6 @@ function PatrolCombatContent() {
     const [powerUseMessage, setPowerUseMessage] = useState<string | null>(null);
 
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
-    const [isDefeated, setIsDefeated] = useState(false);
     const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string, defeatText: string } | null>(null);
     const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
     const audioRef = useRef<HTMLAudioElement>(null);
@@ -399,6 +398,7 @@ function PatrolCombatContent() {
                     if (docSnap.exists()) {
                         setPatrol(docSnap.data() as ActivePatrol);
                     } else {
+                        // Only set error if not already in a victory/defeat flow
                         if (victorySummary === null && defeatInfo === null) {
                             setError("Your patrol session could not be found. It may have ended.");
                         }
@@ -417,21 +417,7 @@ function PatrolCombatContent() {
             if (unsubPatrol) unsubPatrol();
         };
     }, [teacherUid, user, victorySummary, defeatInfo]);
-    
-     useEffect(() => {
-        if (isDefeated && !defeatInfo) {
-            const processDefeat = async () => {
-                if (!teacherUid || !user) return;
-                const result = await handlePatrolDefeat(teacherUid, user.uid);
-                if (result.success && result.summaryId && result.defeatText) {
-                    setDefeatInfo({ summaryId: result.summaryId, defeatText: result.defeatText });
-                } else {
-                    setError('Failed to process defeat. Please return to the dashboard.');
-                }
-            };
-            processDefeat();
-        }
-    }, [isDefeated, defeatInfo, teacherUid, user]);
+
 
     const handleSubmitAnswer = useCallback(async () => {
         if (!answer.trim() || !teacherUid || !user) {
@@ -457,11 +443,9 @@ function PatrolCombatContent() {
             setAnswer('');
 
             if (result.success) {
-                if (result.isDefeated) {
-                    setIsDefeated(true);
-                    return;
-                }
-                if (result.monsterDefeated) {
+                if (result.isDefeated && result.summaryId && result.defeatText) {
+                    setDefeatInfo({ summaryId: result.summaryId, defeatText: result.defeatText });
+                } else if (result.monsterDefeated) {
                     setVictorySummary(result);
                 } else {
                     setTurnResult(result);
