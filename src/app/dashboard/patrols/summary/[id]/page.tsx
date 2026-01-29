@@ -11,10 +11,12 @@ import type { ActivePatrol } from '../combat/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, CheckCircle, Coins, Loader2, Skull, Star, Trophy, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Coins, Loader2, Skull, Star, Trophy, XCircle, Download } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { ClientOnlyTime } from '@/components/client-only-time';
+import jsPDF from 'jspdf';
 
 
 interface PatrolSummary extends ActivePatrol {
@@ -78,6 +80,78 @@ export default function PatrolSummaryPage() {
 
     }, [user, teacherUid, summaryId]);
 
+    const handleDownloadPdf = () => {
+        if (!summary) return;
+
+        const doc = new jsPDF();
+        const margin = 15;
+        let yPos = margin;
+
+        const addText = (text: string, x: number, y: number, options?: any) => {
+            const splitText = doc.splitTextToSize(text, 180);
+            if (y + (splitText.length * 5) > 280) { // Check if text will overflow page
+                doc.addPage();
+                yPos = margin;
+                y = yPos;
+            }
+            doc.text(splitText, x, y, options);
+            yPos += (splitText.length * 5);
+        };
+
+        doc.setFontSize(18);
+        addText(`Patrol Summary: ${summary.monster.name}`, margin, yPos);
+        yPos += 10;
+        
+        doc.setFontSize(12);
+        const date = summary.endedAt ? new Date(summary.endedAt.seconds * 1000).toLocaleString() : 'Date unknown';
+        addText(`Completed on: ${date}`, margin, yPos);
+        yPos += 10;
+
+        if (summary.result === 'victory') {
+            addText(`Result: VICTORY!`, margin, yPos);
+            yPos += 5;
+            addText(`XP Gained: ${summary.xpGained || 0}`, margin, yPos);
+            yPos += 5;
+            addText(`Gold Gained: ${summary.goldGained || 0}`, margin, yPos);
+        } else {
+            addText(`Result: DEFEAT`, margin, yPos);
+        }
+        yPos += 15;
+        
+        doc.setFontSize(14);
+        addText('Battle Log:', margin, yPos);
+        yPos += 8;
+        doc.setFontSize(10);
+        
+        summary.history?.forEach((round, index) => {
+            if (yPos > 260) {
+                doc.addPage();
+                yPos = margin;
+            }
+            
+            doc.setFont(undefined, 'bold');
+            addText(`Round ${index + 1}: ${round.question.text}`, margin, yPos);
+            yPos += 2;
+            doc.setFont(undefined, 'normal');
+
+            addText(`Your Answer: ${round.answer}`, margin, yPos);
+            yPos += 2;
+            addText(`Feedback: ${round.feedback}`, margin, yPos);
+            yPos += 2;
+            addText(`Result: ${round.score ? (round.score * 100).toFixed(0) : '0'}% correct. Dealt ${round.damageDealt || 0} damage, took ${round.damageTaken || 0} damage.`, margin, yPos);
+
+            if (round.monsterPowerUsed) {
+                yPos += 2;
+                 doc.setFont(undefined, 'italic');
+                 addText(`${round.monsterPowerUsed.name}: ${round.monsterPowerUsed.description}`, margin + 5, yPos);
+                 doc.setFont(undefined, 'normal');
+            }
+            yPos += 10;
+        });
+
+        doc.save(`Patrol_Summary_${summary.monster.name.replace(/ /g, '_')}.pdf`);
+    };
+
     if (isLoading || !summary || !student) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -131,7 +205,7 @@ export default function PatrolSummaryPage() {
                                         <p className="font-bold">Round {index + 1}: {round.question.text}</p>
                                         <div className={cn("mt-2 p-2 rounded text-sm", round.score > 0 ? "bg-green-500/10" : "bg-red-500/10")}>
                                             <p><span className="font-semibold">Your Answer:</span> {round.answer}</p>
-                                            <p><span className="font-semibold">Result:</span> {round.feedback}</p>
+                                            <p><span className="font-semibold">Feedback:</span> {round.feedback}</p>
                                         </div>
                                     </div>
                                 ))}
@@ -148,6 +222,9 @@ export default function PatrolSummaryPage() {
                     ) : (
                         <p className="text-destructive font-bold text-center">You must be healed before you can patrol again.</p>
                     )}
+                    <Button variant="secondary" onClick={handleDownloadPdf}>
+                        <Download className="mr-2 h-4 w-4" /> Download Summary
+                    </Button>
                     <Button variant="outline" onClick={() => router.push('/dashboard')}>
                          <ArrowLeft className="mr-2 h-4 w-4" /> Return to Dashboard
                     </Button>
