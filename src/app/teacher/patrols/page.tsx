@@ -175,9 +175,15 @@ export default function ManagePatrolsPage() {
         
         const deepClone = JSON.parse(JSON.stringify(settings));
 
-        if (field === 'rewards' || field === 'loot') {
+        if (field === 'rewards') {
             const [parent, child] = value.key.split('.');
-            deepClone[field][parent][child] = value.value;
+            if (deepClone.rewards && deepClone.rewards[parent]) {
+                deepClone.rewards[parent][child] = value.value;
+            }
+        } else if (field === 'loot') {
+            if (deepClone.loot) {
+                deepClone.loot[value.key as keyof PatrolSettings['loot']] = value.value;
+            }
         } else if (field === 'music') {
              if (!deepClone.music) deepClone.music = {};
             deepClone.music[value.key] = value.value;
@@ -678,7 +684,7 @@ export default function ManagePatrolsPage() {
                                             <Upload className="mr-2 h-4 w-4" />
                                             Upload CSV File
                                         </Label>
-                                        <Input id="csv-upload" type="file" accept=".csv" className="hidden" onChange={handleFileUpload} disabled={isUploadingCsv}/>
+                                        <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileUpload} className="hidden" disabled={isUploadingCsv}/>
                                         <a href="/patrol-questions-template.csv" className={cn(buttonVariants({ variant: 'link' }))} download>
                                             Download Template
                                         </a>
@@ -738,4 +744,3 @@ export default function ManagePatrolsPage() {
         </>
     );
 }
-
