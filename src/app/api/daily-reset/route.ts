@@ -36,6 +36,7 @@ export async function GET(request: Request) {
         batch.update(studentRef, {
             dailyDuelCount: 0,
             dailyWheelSpins: 0,
+            dailyPatrols: 0,
             inDuel: false, // Also reset any lingering inDuel statuses
             lastDailyTraining: FieldValue.delete()
         });
