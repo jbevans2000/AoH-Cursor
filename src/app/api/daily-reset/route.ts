@@ -1,8 +1,10 @@
 
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
-import { collection, writeBatch, getDocs, FieldValue } from 'firebase-admin/firestore';
+import { collection, writeBatch, getDocs } from 'firebase-admin/firestore';
 import { getDailyResetSettings, logDailyResetEvent } from '@/ai/flows/manage-daily-reset';
+import { FieldValue } from 'firebase-admin/firestore';
+
 
 export async function GET(request: Request) {
   // Security check: Only allow requests from the App Hosting scheduler

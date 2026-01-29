@@ -1,7 +1,7 @@
 
 'use server';
 
-import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { resetAllDuelStatuses, resetAllDailyTrainings, resetAllWheelSpins, resetAllPatrolCounts } from './manage-duels';
@@ -73,20 +73,45 @@ export async function superAdminResetAllDailies(): Promise<{ success: boolean; m
     let totalTeachers = 0;
     
     try {
-        const adminDb = getAdminDb();
-        const teachersSnapshot = await getDocs(collection(adminDb, 'teachers'));
+        // Correctly use the client 'db' instance for Firestore operations, consistent with other server actions in this project.
+        const teachersSnapshot = await getDocs(collection(db, 'teachers'));
         totalTeachers = teachersSnapshot.size;
 
         for (const teacherDoc of teachersSnapshot.docs) {
             const teacherUid = teacherDoc.id;
             const teacherName = teacherDoc.data().name || teacherUid;
             try {
-                // Run all resets for this teacher, suppressing individual logs by passing 'cron'
-                await resetAllDuelStatuses(teacherUid, 'cron');
-                await resetAllDailyTrainings(teacherUid, 'cron');
-                await resetAllWheelSpins(teacherUid, 'cron');
-                await resetAllPatrolCounts(teacherUid, 'cron');
+                const studentsRef = collection(db, 'teachers', teacherUid, 'students');
+                const studentsSnapshot = await getDocs(studentsRef);
+
+                if (studentsSnapshot.empty) {
+                    continue;
+                }
+
+                // Batching in chunks of 500 to avoid Firestore limits
+                const studentDocs = studentsSnapshot.docs;
+                const chunks = [];
+                for (let i = 0; i < studentDocs.length; i += 500) {
+                    chunks.push(studentDocs.slice(i, i + 500));
+                }
+
+                for (const chunk of chunks) {
+                    const batch = writeBatch(db);
+                    chunk.forEach(studentDoc => {
+                        const studentRef = studentDoc.ref;
+                        batch.update(studentRef, { 
+                            dailyDuelCount: 0,
+                            inDuel: false,
+                            dailyWheelSpins: 0,
+                            dailyPatrols: 0,
+                            lastDailyTraining: deleteField()
+                        });
+                    });
+                    await batch.commit();
+                }
+
             } catch (error: any) {
+                console.error(`Failed to reset dailies for teacher ${teacherName} (${teacherUid}):`, error);
                 failedTeachers.push({ name: teacherName, error: error.message });
             }
         }
