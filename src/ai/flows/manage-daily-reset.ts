@@ -1,3 +1,4 @@
+
 'use server';
 
 import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -7,8 +8,8 @@ export interface DailyResetSettings {
     masterEnabled: boolean;
     resetDuels: boolean;
     resetPatrols: boolean;
-    resetTraining: boolean;
     resetWheel: boolean;
+    resetTraining: boolean;
 }
 
 export interface DailyResetLogEntry {
@@ -18,7 +19,7 @@ export interface DailyResetLogEntry {
 }
 
 const settingsRef = doc(db, 'settings', 'dailyReset');
-const logCollectionRef = collection(db, 'settings', 'dailyResetLog');
+const logCollectionRef = collection(db, 'settings', 'dailyReset', 'log');
 
 export async function getDailyResetSettings(): Promise<DailyResetSettings> {
     try {

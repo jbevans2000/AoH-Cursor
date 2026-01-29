@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -8,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Loader2, Save, Power, Settings, RefreshCcw, CheckCircle, XCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { getDailyResetSettings, updateDailyResetSettings, type DailyResetSettings, type DailyResetLogEntry } from '@/ai/flows/manage-daily-reset';
-import { onSnapshot, collection, query, orderBy, limit } from 'firebase/firestore';
+import { onSnapshot, collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { format } from 'date-fns';
 
@@ -28,7 +29,7 @@ export function DailyResetManager() {
         };
         fetchSettings();
         
-        const logQuery = query(collection(db, 'settings', 'dailyResetLog'), orderBy('timestamp', 'desc'), limit(20));
+        const logQuery = query(collection(db, 'settings', 'dailyReset', 'log'), orderBy('timestamp', 'desc'), limit(20));
         const unsubscribe = onSnapshot(logQuery, (snapshot) => {
             setLogEntries(snapshot.docs.map(doc => doc.data() as DailyResetLogEntry));
         });
