@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -52,6 +51,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+import Papa from 'papaparse';
+import { buttonVariants } from '@/components/ui/button';
+
 
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
 
@@ -126,6 +129,7 @@ export default function ManagePatrolsPage() {
     const [questionToDelete, setQuestionToDelete] = useState<PatrolQuestion | null>(null);
     const [difficultyToDelete, setDifficultyToDelete] = useState<'Meadows' | 'Badlands' | 'Mountains' | null>(null);
     const [isClearingAll, setIsClearingAll] = useState(false);
+    const [isUploadingCsv, setIsUploadingCsv] = useState(false);
 
     const [isSaving, setIsSaving] = useState(false);
     
@@ -326,6 +330,81 @@ export default function ManagePatrolsPage() {
             setIsResettingPatrols(false);
         }
     };
+    
+    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file || !teacher) return;
+
+        setIsUploadingCsv(true);
+
+        Papa.parse<any>(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: async (results) => {
+                const requiredHeaders = ['Question', 'Answer', 'Keywords', 'Difficulty'];
+                const fileHeaders = results.meta.fields || [];
+
+                if (!requiredHeaders.every(h => fileHeaders.includes(h))) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Invalid CSV Headers',
+                        description: `CSV must contain the following headers: ${requiredHeaders.join(', ')}`,
+                        duration: 8000,
+                    });
+                    setIsUploadingCsv(false);
+                    return;
+                }
+                
+                let questionsAdded = 0;
+                let questionsFailed = 0;
+
+                for (const row of results.data) {
+                    const questionText = row.Question?.trim();
+                    const idealAnswer = row.Answer?.trim();
+                    const difficulty = row.Difficulty?.trim();
+                    
+                    if (!questionText || !idealAnswer || !difficulty) {
+                        questionsFailed++;
+                        continue;
+                    }
+                    
+                    if (!['Meadows', 'Badlands', 'Mountains'].includes(difficulty)) {
+                        questionsFailed++;
+                        toast({variant: 'warning', title: 'Invalid Difficulty', description: `Skipped question "${questionText}" due to invalid difficulty "${difficulty}".`})
+                        continue;
+                    }
+                    
+                    try {
+                        const result = await addPatrolQuestion(teacher.uid, {
+                            text: questionText,
+                            idealAnswer: idealAnswer,
+                            keywords: row.Keywords?.trim() || '',
+                            difficulty: difficulty as 'Meadows' | 'Badlands' | 'Mountains',
+                        });
+                        if (result.success) {
+                            questionsAdded++;
+                        } else {
+                            questionsFailed++;
+                        }
+                    } catch (e) {
+                        questionsFailed++;
+                    }
+                }
+
+                toast({
+                    title: 'CSV Import Complete',
+                    description: `${questionsAdded} questions were added. ${questionsFailed} rows failed to import.`
+                });
+                setIsUploadingCsv(false);
+            },
+            error: (error: any) => {
+                toast({ variant: 'destructive', title: 'CSV Parsing Error', description: error.message });
+                setIsUploadingCsv(false);
+            }
+        });
+        event.target.value = ''; // Reset file input
+    };
+
 
     const renderQuestionTable = (difficulty: PatrolQuestion['difficulty']) => {
         const filtered = questions.filter(q => q.difficulty === difficulty);
@@ -590,6 +669,20 @@ export default function ManagePatrolsPage() {
                                 <CardDescription>Manage the questions students will encounter on patrol.</CardDescription>
                             </CardHeader>
                             <CardContent>
+                                <Card className="p-6 bg-background/30 mb-6">
+                                    <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Upload className="text-primary" /> Upload Questions via CSV</h3>
+                                    <div className="flex items-center gap-2">
+                                        <Label htmlFor="csv-upload" className={cn(buttonVariants({ variant: 'default' }), "cursor-pointer")}>
+                                            <Upload className="mr-2 h-4 w-4" />
+                                            Upload CSV File
+                                        </Label>
+                                        <Input id="csv-upload" type="file" accept=".csv" className="hidden" onChange={handleFileUpload} disabled={isUploadingCsv}/>
+                                        <a href="/patrol-questions-template.csv" className={cn(buttonVariants({ variant: 'link' }))} download>
+                                            Download Template
+                                        </a>
+                                        {isUploadingCsv && <Loader2 className="h-5 w-5 animate-spin" />}
+                                    </div>
+                                </Card>
                                 <Card className="p-6 bg-background/30">
                                     <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Sparkles className="text-primary" /> Generate Questions with the Oracle</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
