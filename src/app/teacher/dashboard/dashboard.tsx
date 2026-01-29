@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -50,7 +49,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Star, Coins, UserX, Swords, BookOpen, Wrench, ChevronDown, Copy, Check, X, Bell, SortAsc, Trash2, DatabaseZap, BookHeart, Users, ShieldAlert, Gift, Gamepad2, School, Archive, Briefcase, Eye, EyeOff, MessageSquare, Heart, Zap as ZapIcon, Trophy, HeartPulse, Filter, Moon, UserCheck, LogOut, Save, BarChart, Search, Rows, LayoutGrid, MessagesSquare, Send, Dna } from 'lucide-react';
+import { Loader2, Star, Coins, UserX, Swords, BookOpen, Wrench, ChevronDown, Copy, Check, X, Bell, SortAsc, Trash2, DatabaseZap, BookHeart, Users, ShieldAlert, Gift, Gamepad2, School, Archive, Briefcase, Eye, EyeOff, MessageSquare, Heart, Zap as ZapIcon, Trophy, HeartPulse, Filter, Moon, UserCheck, LogOut, Save, BarChart, Search, Rows, LayoutGrid, MessagesSquare, Send, Dna, RefreshCcw } from 'lucide-react';
 import { logGameEvent } from '@/lib/gamelog';
 import { onAuthStateChanged, type User, signOut } from 'firebase/auth';
 import { setMeditationStatus, toggleStudentVisibility, setBulkMeditationStatus, releaseAllFromMeditation } from '@/ai/flows/manage-student';
@@ -69,6 +68,7 @@ import { ImpersonationBanner } from '@/components/dashboard/impersonation-banner
 import type { Permissions } from '@/app/teacher/profile/page';
 import { useGuild } from '@/context/GuildContext';
 import { InstantBroadcastDialog } from '@/components/teacher/instant-broadcast-dialog';
+import { resetAllDailies } from '@/ai/flows/manage-duels';
 
 interface TeacherData extends Teacher {
     classCode: string;
@@ -170,6 +170,8 @@ export default function Dashboard() {
   const [studentsToUpdate, setStudentsToUpdate] = useState<Student[]>([]);
 
     const [isConfirmingZero, setIsConfirmingZero] = useState<'gold' | 'xp' | null>(null);
+    const [isResetAllDailiesConfirmOpen, setIsResetAllDailiesConfirmOpen] = useState(false);
+    const [isResettingAllDailies, setIsResettingAllDailies] = useState(false);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -749,6 +751,24 @@ export default function Dashboard() {
             setIsReleasingAll(false);
         }
     };
+    
+    const handleResetAllDailies = async () => {
+        if (!teacherUidToUse) return;
+        setIsResettingAllDailies(true);
+        try {
+            const result = await resetAllDailies(teacherUidToUse);
+            if (result.success) {
+                toast({ title: "All Dailies Reset!", description: result.message });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Reset Failed', description: error.message });
+        } finally {
+            setIsResettingAllDailies(false);
+            setIsResetAllDailiesConfirmOpen(false);
+        }
+    };
 
     const handleAssignGuild = async () => {
         if (!teacherUidToUse || !studentToAssign || !destinationGuildId) return;
@@ -1083,6 +1103,10 @@ export default function Dashboard() {
                                 <DropdownMenuItem onSelect={handleReleaseAll} className="text-green-600 focus:text-green-700">
                                     <UserCheck className="mr-2 h-4 w-4" />
                                     Release All from Meditation
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setIsResetAllDailiesConfirmOpen(true)}>
+                                    <RefreshCcw className="mr-2 h-4 w-4"/>
+                                    Reset All Dailies
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => handleClearAllBattleStatus(false)} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
@@ -1457,10 +1481,24 @@ export default function Dashboard() {
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
+                 <AlertDialog open={isResetAllDailiesConfirmOpen} onOpenChange={setIsResetAllDailiesConfirmOpen}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Reset All Daily Activities?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This will reset the daily limits for Duels, Patrols, Fortune's Wheel, and Daily Training for ALL students in this guild. This allows them to do these activities again today. Are you sure?
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleResetAllDailies} disabled={isResettingAllDailies}>
+                                {isResettingAllDailies ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                                Yes, Reset All
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </div>
       );
 }
-
-    
-

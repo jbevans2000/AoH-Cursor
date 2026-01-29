@@ -288,3 +288,29 @@ export async function resetAllPatrolCounts(teacherUid: string): Promise<ActionRe
         return { success: false, error: error.message || 'Failed to reset patrol counts.' };
     }
 }
+
+
+export async function resetAllDailies(teacherUid: string): Promise<ActionResponse> {
+    if (!teacherUid) {
+        return { success: false, error: 'Teacher UID is required.' };
+    }
+    try {
+        const results = await Promise.all([
+            resetAllDuelStatuses(teacherUid),
+            resetAllDailyTrainings(teacherUid),
+            resetAllWheelSpins(teacherUid),
+            resetAllPatrolCounts(teacherUid),
+        ]);
+
+        const failedResult = results.find(r => !r.success);
+        if (failedResult) {
+            throw new Error(failedResult.error || 'One or more reset operations failed.');
+        }
+        
+        return { success: true, message: 'All daily activities have been successfully reset for all students.' };
+
+    } catch (error: any) {
+        console.error("Error resetting all dailies:", error);
+        return { success: false, error: error.message || 'An unexpected error occurred while resetting activities.' };
+    }
+}
