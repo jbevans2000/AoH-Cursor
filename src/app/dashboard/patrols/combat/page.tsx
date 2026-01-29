@@ -398,9 +398,8 @@ function PatrolCombatContent() {
                     if (docSnap.exists()) {
                         setPatrol(docSnap.data() as ActivePatrol);
                     } else {
-                        // Only set error if not already in a victory/defeat flow
-                        if (victorySummary === null && defeatInfo === null) {
-                            setError("Your patrol session could not be found. It may have ended.");
+                        if (!isSubmitting && !victorySummary && !defeatInfo) {
+                           setError("Your patrol session could not be found. It may have ended.");
                         }
                     }
                 });
@@ -416,7 +415,7 @@ function PatrolCombatContent() {
             if (unsubStudent) unsubStudent();
             if (unsubPatrol) unsubPatrol();
         };
-    }, [teacherUid, user, victorySummary, defeatInfo]);
+    }, [teacherUid, user, isSubmitting, victorySummary, defeatInfo]);
 
 
     const handleSubmitAnswer = useCallback(async () => {
@@ -455,6 +454,7 @@ function PatrolCombatContent() {
             }
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
+        } finally {
             setIsSubmitting(false);
         }
     }, [answer, toast, teacherUid, user, onFirstInteraction]);
