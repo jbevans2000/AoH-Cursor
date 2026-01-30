@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, CheckCircle, Star, Shield, Wand2, User, BookOpen, MessageSquare, Hammer } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Star, Shield, Wand2, User, BookOpen, MessageSquare, Hammer, CreditCard } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
@@ -93,7 +93,7 @@ export default function BillingPage() {
 
             <div className="relative w-full h-64 md:h-96 rounded-xl overflow-hidden shadow-2xl">
                  <Image 
-                    src="https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FChatGPT%20Image%20Jan%2030%2C%202026%2C%2003_18_51%20PM.png?alt=media&token=01e05082-3034-4464-92a6-301e0c9080e0" 
+                    src="https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FChatGPT%20Image%20Jan%2030%2C%202026%2C%2003_31_00%20PM.png?alt=media&token=34b505a5-6b1d-4047-855c-0e94a48c1634" 
                     alt="A treasure chest full of gold"
                     layout="fill"
                     objectFit="cover"
