@@ -20,7 +20,7 @@ export default function StudentAccountDeactivatedPage() {
         <div 
             className="flex items-center justify-center min-h-screen bg-background p-4 sm:p-6 lg:p-8"
             style={{
-                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FChatGPT%20Image%20Sep%2012%2C%202025%2C%2005_51_46%20PM.png?alt=media&token=0d3a14f7-9769-4696-95a5-09e6b578c949')`,
+                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FImage_fx%20(3).png?alt=media&token=9b16bf3c-a4ec-4d15-932a-06c97407d35b')`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'no-repeat',
@@ -32,7 +32,7 @@ export default function StudentAccountDeactivatedPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <p className="text-lg text-black font-semibold">
-                        The Academy of Heroes thanks you for Participating in Our BETA TEST! Do not fear, your Guild still exists....it is just dormant! If you are interested in continuing your adventures at the Academy, please let your Guild Leader know!
+                        The Academy of Heroes thanks you for Participating in Our BETA TEST! Do not fear, your Guild still exsits....it is just dormant! If you are interested in continuing your adventures at the Academy, please let your Guild Leader know!
                     </p>
                      <Button variant="secondary" onClick={handleLogout} className="mt-6 bg-black text-white hover:bg-black/80">
                         <LogOut className="mr-2 h-4 w-4" />

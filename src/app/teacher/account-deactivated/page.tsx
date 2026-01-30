@@ -20,7 +20,7 @@ export default function TeacherAccountDeactivatedPage() {
         <div 
             className="flex items-center justify-center min-h-screen bg-background p-4 sm:p-6 lg:p-8"
             style={{
-                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FChatGPT%20Image%20Sep%2012%2C%202025%2C%2005_51_46%20PM.png?alt=media&token=0d3a14f7-9769-4696-95a5-09e6b578c949')`,
+                backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FImage_fx%20(3).png?alt=media&token=9b16bf3c-a4ec-4d15-932a-06c97407d35b')`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
                 backgroundRepeat: 'no-repeat',
