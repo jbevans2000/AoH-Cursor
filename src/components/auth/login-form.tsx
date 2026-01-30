@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -124,6 +125,12 @@ export function LoginForm() {
   const attemptLogin = async (email: string, pass: string) => {
       const userCredential = await signInWithEmailAndPassword(auth, email, pass);
       const user = userCredential.user;
+
+      if (user.disabled) {
+        await signOut(auth);
+        router.push('/student/account-deactivated');
+        return; 
+      }
 
       const deletionFlagRef = doc(db, 'deleted-users', user.uid);
       const deletionFlagSnap = await getDoc(deletionFlagRef);
@@ -264,5 +271,3 @@ export function LoginForm() {
     </div>
   );
 }
-
-    

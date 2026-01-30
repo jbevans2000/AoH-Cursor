@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -20,7 +21,7 @@ import { getAdminNotepadContent, updateAdminNotepadContent } from '@/ai/flows/ma
 import { getKnownBugsContent, updateKnownBugsContent } from '@/ai/flows/manage-known-bugs';
 import { getUpcomingFeaturesContent, updateUpcomingFeaturesContent } from '@/ai/flows/manage-upcoming-features';
 import { markAllAdminMessagesAsRead } from '@/ai/flows/manage-admin-messages';
-import { Loader2, ToggleLeft, ToggleRight, RefreshCw, Star, Bug, Lightbulb, Trash2, Diamond, Wrench, ChevronDown, Upload, TestTube2, CheckCircle, XCircle, Box, ArrowUpDown, Send, MessageCircle, HelpCircle, Edit, Reply, FileText, Save, CreditCard, View, Power, Users, Archive, DatabaseZap, CornerDownRight, UserCheck, ShieldQuestion, FilePlus, Dna, ShieldAlert } from 'lucide-react';
+import { Loader2, ToggleLeft, ToggleRight, RefreshCw, Star, Bug, Lightbulb, Trash2, Diamond, Wrench, ChevronDown, Upload, TestTube2, CheckCircle, XCircle, Box, ArrowUpDown, Send, MessageCircle, HelpCircle, Edit, Reply, FileText, Save, CreditCard, View, Power, Users, Archive, DatabaseZap, CornerDownRight, UserCheck, ShieldQuestion, FilePlus, Dna, ShieldAlert, UserX } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -62,7 +63,7 @@ import { AdminMessageCenter } from '@/components/admin/admin-message-center';
 import PayPalTestButton from '@/components/admin/paypal-test-button';
 import { Switch } from '@/components/ui/switch';
 import { AdminSdkTester } from '@/components/admin/admin-sdk-tester';
-import { deleteTeacher as deleteTeacherData, deleteStudentData as deleteStudentAuthAndData } from '@/ai/flows/admin-actions';
+import { deleteTeacher as deleteTeacherData, deleteStudentData as deleteStudentAuthAndData, toggleTeacherAccountStatus } from '@/ai/flows/admin-actions';
 import { impersonateTeacher } from '@/ai/flows/impersonate-teacher';
 import type { PendingLibraryHubSubmission } from '@/lib/quests';
 import { manuallyVerifyTeacherEmail } from '@/ai/flows/manage-teacher-verification';
@@ -87,6 +88,7 @@ interface Teacher {
     hasUnreadAdminMessages?: boolean;
     accountType?: 'main' | 'co-teacher';
     mainTeacherUid?: string;
+    isDisabled?: boolean;
 }
 
 interface HierarchicalTeacher extends Teacher {
@@ -211,6 +213,29 @@ export default function AdminDashboardPage() {
     const [teacherToVerify, setTeacherToVerify] = useState<Teacher | null>(null);
     const [isVerifying, setIsVerifying] = useState(false);
 
+    const [teacherToToggle, setTeacherToToggle] = useState<Teacher | null>(null);
+    const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+
+    const handleToggleStatus = async () => {
+        if (!teacherToToggle) return;
+        setIsTogglingStatus(true);
+        try {
+            const result = await toggleTeacherAccountStatus({ teacherUid: teacherToToggle.id, disable: !teacherToToggle.isDisabled });
+            if (result.success) {
+                toast({ title: 'Success!', description: result.message });
+                setTeachers(prev => prev.map(t => t.id === teacherToToggle.id ? { ...t, isDisabled: !t.isDisabled } : t));
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Action Failed', description: error.message });
+        } finally {
+            setIsTogglingStatus(false);
+            setTeacherToToggle(null);
+        }
+    }
+
+
     const handleVerifyTeacher = async () => {
         if (!teacherToVerify) return;
         setIsVerifying(true);
@@ -259,6 +284,7 @@ export default function AdminDashboardPage() {
                 accountType: teacherInfo.accountType,
                 mainTeacherUid: teacherInfo.mainTeacherUid,
                 emailVerified: teacherInfo.emailVerified ?? false, // Default to false if not set
+                isDisabled: teacherInfo.isDisabled ?? false,
             });
         }
         setTeachers(teachersData);
@@ -1199,13 +1225,14 @@ export default function AdminDashboardPage() {
                                                     {columnVisibility.school && <TableHead><Button variant="ghost" onClick={() => requestSort('schoolName', 'teacher')}>School <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>}
                                                     {columnVisibility.studentCount && <TableHead><Button variant="ghost" onClick={() => requestSort('studentCount', 'teacher')}>Students <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>}
                                                     {columnVisibility.createdAt && <TableHead><Button variant="ghost" onClick={() => requestSort('createdAt', 'teacher')}>Date Created <ArrowUpDown className="ml-2 h-4 w-4" /></Button></TableHead>}
+                                                    <TableHead>Account Status</TableHead>
                                                     <TableHead>Actions</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
                                                 {sortedTeachers.map((teacher) => (
                                                     <React.Fragment key={teacher.id}>
-                                                        <TableRow>
+                                                        <TableRow className={cn(teacher.isDisabled && 'bg-destructive/10')}>
                                                             <TableCell>
                                                                 <Link href={`/teacher/dashboard?teacherId=${teacher.id}`} className="font-semibold underline hover:text-primary">
                                                                     {teacher.className}
@@ -1225,7 +1252,21 @@ export default function AdminDashboardPage() {
                                                             {columnVisibility.school && <TableCell>{teacher.schoolName}</TableCell>}
                                                             {columnVisibility.studentCount && <TableCell>{teacher.studentCount}</TableCell>}
                                                             {columnVisibility.createdAt && <TableCell>{teacher.createdAt ? format(teacher.createdAt, 'PP') : 'N/A'}</TableCell>}
+                                                            <TableCell>
+                                                                {teacher.isDisabled ? (
+                                                                    <span className="font-bold text-destructive">Deactivated</span>
+                                                                ) : (
+                                                                    <span className="font-bold text-green-600">Active</span>
+                                                                )}
+                                                            </TableCell>
                                                             <TableCell className="flex gap-1">
+                                                                <Button 
+                                                                    variant={teacher.isDisabled ? "secondary" : "destructive"} 
+                                                                    size="sm"
+                                                                    onClick={() => setTeacherToToggle(teacher)}
+                                                                >
+                                                                    {teacher.isDisabled ? 'Reactivate' : 'Deactivate'}
+                                                                </Button>
                                                                 {!teacher.emailVerified && (
                                                                     <Button variant="outline" size="sm" onClick={() => setTeacherToVerify(teacher)}>
                                                                         <UserCheck className="mr-2 h-4 w-4" /> Verify
@@ -1260,6 +1301,7 @@ export default function AdminDashboardPage() {
                                                                 {columnVisibility.school && <TableCell></TableCell>}
                                                                 {columnVisibility.studentCount && <TableCell></TableCell>}
                                                                 {columnVisibility.createdAt && <TableCell>{coTeacher.createdAt ? format(coTeacher.createdAt, 'PP') : 'N/A'}</TableCell>}
+                                                                <TableCell></TableCell>
                                                                 <TableCell>
                                                                      {!coTeacher.emailVerified && (
                                                                         <Button variant="outline" size="sm" onClick={() => setTeacherToVerify(coTeacher)}>
@@ -1575,6 +1617,26 @@ export default function AdminDashboardPage() {
                                 <AlertDialogCancel disabled={isVerifying}>Cancel</AlertDialogCancel>
                                 <AlertDialogAction onClick={handleVerifyTeacher} disabled={isVerifying}>
                                     {isVerifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Yes, Manually Verify'}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                     <AlertDialog open={!!teacherToToggle} onOpenChange={() => setTeacherToToggle(null)}>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>{teacherToToggle?.isDisabled ? 'Reactivate' : 'Deactivate'} Account: {teacherToToggle?.name}?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will {teacherToToggle?.isDisabled ? 'allow' : 'prevent'} this teacher and all of their students from logging in. This is a reversible action.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel disabled={isTogglingStatus}>Cancel</AlertDialogCancel>
+                                <AlertDialogAction 
+                                    onClick={handleToggleStatus} 
+                                    disabled={isTogglingStatus} 
+                                    className={cn(teacherToToggle?.isDisabled ? '' : 'bg-destructive hover:bg-destructive/90')}
+                                >
+                                    {isTogglingStatus ? <Loader2 className="h-4 w-4 animate-spin"/> : (teacherToToggle?.isDisabled ? 'Yes, Reactivate' : 'Yes, Deactivate')}
                                 </AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>

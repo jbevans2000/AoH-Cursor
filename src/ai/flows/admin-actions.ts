@@ -1,3 +1,4 @@
+
 /**
  * SACROSANCT: DO NOT TOUCH
  * This file uses the Firebase Admin SDK and its logic has been confirmed to be correct.
@@ -139,5 +140,49 @@ export async function archiveStudentForDeletion({ teacherUid, studentUid }: Arch
     } catch (error: any) {
         console.error("Error archiving student data:", error);
         return { success: false, error: error.message || 'An unknown error occurred while archiving the student data.' };
+    }
+}
+
+
+export async function toggleTeacherAccountStatus({ teacherUid, disable }: { teacherUid: string, disable: boolean }): Promise<ActionResponse> {
+    if (!teacherUid) {
+        return { success: false, error: "Teacher UID is required." };
+    }
+
+    try {
+        const adminAuth = getAdminAuth();
+        const batch = writeBatch(db);
+
+        // 1. Disable/Enable the teacher's auth account
+        await adminAuth.updateUser(teacherUid, { disabled: disable });
+        
+        // 2. Update the teacher's firestore document
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        batch.update(teacherRef, { isDisabled: disable });
+
+        // 3. Find all students under this teacher
+        const studentsQuery = query(collection(db, 'teachers', teacherUid, 'students'));
+        const studentsSnapshot = await getDocs(studentsQuery);
+
+        // 4. Update all student accounts
+        if (!studentsSnapshot.empty) {
+            const studentUpdatePromises = studentsSnapshot.docs.map(async (studentDoc) => {
+                const studentUid = studentDoc.id;
+                // Update student's auth account
+                await adminAuth.updateUser(studentUid, { disabled: disable });
+                // Add firestore update to the batch
+                batch.update(studentDoc.ref, { isDisabled: disable });
+            });
+            await Promise.all(studentUpdatePromises);
+        }
+
+        // 5. Commit all Firestore writes
+        await batch.commit();
+
+        return { success: true, message: `Account and all associated students have been ${disable ? 'deactivated' : 'reactivated'}.` };
+
+    } catch (error: any) {
+        console.error("Error toggling account status:", error);
+        return { success: false, error: error.message || 'An unknown error occurred.' };
     }
 }

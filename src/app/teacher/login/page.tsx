@@ -44,6 +44,12 @@ export default function TeacherLoginPage() {
     try {
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         const user = userCredential.user;
+
+        if (user.disabled) {
+            await signOut(auth);
+            router.push('/teacher/account-deactivated');
+            return;
+        }
         
         // POST-LOGIN MAINTENANCE CHECK
         const settings = await getGlobalSettings();
