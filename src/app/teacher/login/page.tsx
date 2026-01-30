@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -99,6 +99,8 @@ export default function TeacherLoginPage() {
     } catch (error: any) {
         if (error.message === 'MAINTENANCE_MODE') {
             router.push('/maintenance');
+        } else if (error.code === 'auth/user-disabled') {
+            router.push('/teacher/account-deactivated');
         } else {
             console.error("Authentication Error Code:", error.code);
             let description = 'An unexpected error occurred. Please try again.';

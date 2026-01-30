@@ -71,8 +71,7 @@ export function LoginForm() {
       try {
         await attemptLogin(loginId, password);
       } catch (emailError: any) {
-        // If the email login fails (likely with user-not-found or invalid-credential),
-        // try again assuming the loginId is a Username.
+        // If the email login fails, try again assuming the loginId is a Username.
         if (emailError.code === 'auth/invalid-credential' || emailError.code === 'auth/user-not-found' || emailError.code === 'auth/invalid-email') {
             try {
                  const dummyEmail = `${loginId.toLowerCase().replace(/\s/g, '_')}@academy-heroes-mziuf.firebaseapp.com`;
@@ -82,14 +81,15 @@ export function LoginForm() {
                 throw aliasError;
             }
         } else {
-            // If the error was something else (e.g., our custom maintenance error), throw it.
+            // If the error was something else, throw it.
             throw emailError;
         }
       }
     } catch (error: any) {
-      // This is the final catch block.
       if (error.message === 'MAINTENANCE_MODE') {
         router.push('/maintenance');
+      } else if (error.code === 'auth/user-disabled') {
+        router.push('/student/account-deactivated');
       } else {
         console.error(error);
         let description = 'An unexpected error occurred. Please try again.';
@@ -125,12 +125,6 @@ export function LoginForm() {
   const attemptLogin = async (email: string, pass: string) => {
       const userCredential = await signInWithEmailAndPassword(auth, email, pass);
       const user = userCredential.user;
-
-      if (user.disabled) {
-        await signOut(auth);
-        router.push('/student/account-deactivated');
-        return; 
-      }
 
       const deletionFlagRef = doc(db, 'deleted-users', user.uid);
       const deletionFlagSnap = await getDoc(deletionFlagRef);

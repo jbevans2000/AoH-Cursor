@@ -149,10 +149,10 @@ export function DashboardHeader({ characterName = 'Account' }: DashboardHeaderPr
             Contact Guild Leader
             {hasUnreadMessages && <span className="ml-2 flex h-3 w-3 translate-y-[-5px] translate-x-[-5px] rounded-full bg-red-600" />}
         </Button>
-        <Link href="/dashboard/guild-hall" passHref>
+        <Link href="/dashboard/forum" passHref>
           <Button variant="outline">
             <Briefcase className="mr-2 h-5 w-5" />
-            The Guild Hall
+            The Hall of Whispers
           </Button>
         </Link>
           <Link href="/dashboard/help" passHref>
