@@ -8,6 +8,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { Monster, PatrolQuestion } from '@/lib/patrols';
+import { getPatrolSettings } from '@/ai/flows/manage-patrols';
 import { generateGearingUpText, getPatrolEncounter } from '@/ai/flows/patrol-encounter-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -69,9 +70,27 @@ function PatrolStartContent() {
     }, [router]);
 
     useEffect(() => {
-        if (!difficulty) return;
+        if (!difficulty || !teacherUid || !user) return;
+        
         const fetchGearingUpText = async () => {
             try {
+                // Authoritative check before starting patrol
+                const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
+                const studentSnap = await getDoc(studentRef);
+                if (!studentSnap.exists()) throw new Error("Your hero's data could not be found.");
+                
+                const student = studentSnap.data() as Student;
+                const settings = await getPatrolSettings(teacherUid);
+                
+                if ((student.dailyPatrols || 0) >= (settings.dailyPatrolLimit || 5)) {
+                    throw new Error(`You have already completed your daily limit of ${settings.dailyPatrolLimit || 5} patrols.`);
+                }
+                
+                if (student.hp <= 0) {
+                    throw new Error("You are too injured to go on patrol. You must be healed first.");
+                }
+
+                // If checks pass, proceed
                 const locationName = locationData[difficulty]?.name || 'the wilderness';
                 const text = await generateGearingUpText({ difficulty: locationName });
                 setFlavorText(text);
@@ -83,7 +102,7 @@ function PatrolStartContent() {
         };
 
         fetchGearingUpText();
-    }, [difficulty]);
+    }, [difficulty, teacherUid, user]);
 
     const handleProceed = async () => {
         if (!teacherUid) return;
