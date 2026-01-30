@@ -27,7 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter
+  DialogFooter,
 } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -46,6 +46,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useGuild } from '@/context/GuildContext';
 import type { Guild } from '@/lib/data';
+import Link from 'next/link';
 
 
 interface TeacherProfile {
@@ -374,7 +375,6 @@ export default function TeacherProfilePage() {
     const [initialProfile, setInitialProfile] = useState<TeacherProfile>({ name: '', schoolName: '', className: '', sagas: [] });
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
-    const [isBeta, setIsBeta] = useState(false);
 
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
     const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -407,8 +407,6 @@ export default function TeacherProfilePage() {
                     setInitialProfile(profileData);
                     setAvatarPreview(data.avatarUrl || null);
                 }
-                const settings = await getGlobalSettings();
-                setIsBeta(settings.isFeedbackPanelVisible ?? false);
                 setIsLoading(false);
             } else {
                 router.push('/teacher/login');
@@ -735,23 +733,14 @@ export default function TeacherProfilePage() {
                          <Card className="bg-card/90 backdrop-blur-sm">
                             <CardHeader>
                                 <CardTitle>Billing & Subscription</CardTitle>
-                                <CardDescription>Manage your Academy of Heroes plan.</CardDescription>
+                                <CardDescription>View available plans and manage your subscription.</CardDescription>
                             </CardHeader>
-                            <CardContent className="flex flex-col items-start gap-4">
-                                {isBeta ? (
-                                    <p className="text-destructive font-bold p-4 border-l-4 border-destructive bg-destructive/10 rounded-r-md">
-                                        Subscription and payment features are disabled during the BETA testing period.
-                                    </p>
-                                ) : (
-                                    <>
-                                        <div className="p-4 border rounded-md w-full">
-                                            <p className="font-semibold">Current Plan: <span className="text-primary">Premium</span></p>
-                                            <p className="text-sm text-muted-foreground">Your plan renews on September 1, 2025.</p>
-                                        </div>
-                                        <Button disabled><CreditCard className="mr-2 h-4 w-4" /> Manage Subscription</Button>
-                                        <p className="text-xs text-muted-foreground">Subscription management is handled by our secure third-party provider.</p>
-                                    </>
-                                )}
+                            <CardContent>
+                                <Link href="/teacher/billing" passHref>
+                                    <Button>
+                                        <CreditCard className="mr-2 h-4 w-4" /> Manage Subscription
+                                    </Button>
+                                </Link>
                             </CardContent>
                         </Card>
 
