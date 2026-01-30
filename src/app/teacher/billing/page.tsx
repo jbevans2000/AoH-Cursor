@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, CheckCircle, Star, Shield, Wand2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Star, Shield, Wand2, User, BookOpen, MessageSquare, Hammer } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
