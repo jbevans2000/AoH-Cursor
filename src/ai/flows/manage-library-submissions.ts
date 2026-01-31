@@ -47,13 +47,14 @@ export async function approveHubSubmission(input: ApproveSubmissionInput): Promi
       for (const chapterData of chapters) {
         const newChapterRef = doc(collection(db, 'library_chapters'));
 
+        // Destructure to remove irrelevant IDs and capture the original ID
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { id, hubId, ...restOfChapterData } = chapterData;
 
         transaction.set(newChapterRef, {
             ...restOfChapterData,
             libraryHubId: newLibraryHubRef.id,
-            originalChapterId: chapterData.id,
+            originalChapterId: id, // Use the destructured 'id' here
             originalTeacherId: submissionData.originalTeacherId,
             createdAt: serverTimestamp(),
         });
