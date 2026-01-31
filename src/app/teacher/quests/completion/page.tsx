@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,12 +12,13 @@ import type { Student, QuestHub, Chapter } from '@/lib/data';
 import type { QuestCompletionRequest } from '@/lib/quests';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Check, X, Loader2, Bell, BookOpen } from 'lucide-react';
+import { ArrowLeft, Check, X, Loader2, Bell, BookOpen, Save } from 'lucide-react';
 import { getQuestSettings, updateQuestSettings, approveChapterCompletion, denyChapterCompletion, approveAllPending } from '@/ai/flows/manage-quests';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -41,6 +43,7 @@ export default function ManageQuestCompletionPage() {
     // Settings State
     const [globalApproval, setGlobalApproval] = useState(false);
     const [isDailyLimitEnabled, setIsDailyLimitEnabled] = useState(true);
+    const [dailyChapterLimit, setDailyChapterLimit] = useState<number | ''>(1);
     const [studentOverrides, setStudentOverrides] = useState<{ [uid: string]: boolean }>({});
     const [isUpdating, setIsUpdating] = useState(false);
     const [isProcessing, setIsProcessing] = useState<string | null>(null);
@@ -75,6 +78,7 @@ export default function ManageQuestCompletionPage() {
             const settings = await getQuestSettings(teacherUidToUse);
             setGlobalApproval(settings.globalApprovalRequired);
             setIsDailyLimitEnabled(settings.isDailyLimitEnabled);
+            setDailyChapterLimit(settings.dailyChapterLimit || 1);
             setStudentOverrides(settings.studentOverrides || {});
         };
 
@@ -114,60 +118,39 @@ export default function ManageQuestCompletionPage() {
         setIsQuestProgressOpen(true);
     };
 
-    const handleGlobalApprovalToggle = async (checked: boolean) => {
+    const handleSaveSettings = async () => {
         if (!teacherUidToUse) return;
         setIsUpdating(true);
-        setGlobalApproval(checked);
-        setStudentOverrides({});
-        
-        const result = await updateQuestSettings(teacherUidToUse, { 
-            globalApprovalRequired: checked,
-            studentOverrides: {}
-        });
-
+        const newSettings = {
+            globalApprovalRequired: globalApproval,
+            isDailyLimitEnabled: isDailyLimitEnabled,
+            dailyChapterLimit: Number(dailyChapterLimit) || 1,
+            studentOverrides: globalApproval ? studentOverrides : {},
+        };
+        const result = await updateQuestSettings(teacherUidToUse, newSettings);
         if (!result.success) {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
-            setGlobalApproval(!checked);
         } else {
-             toast({ title: 'Global Setting Updated', description: 'All student settings have been aligned to the new global default.' });
+            toast({ title: 'Gameplay Settings Updated' });
         }
         setIsUpdating(false);
     };
-
-    const handleDailyLimitToggle = async (checked: boolean) => {
-        if (!teacherUidToUse) return;
-        setIsUpdating(true);
-        setIsDailyLimitEnabled(checked);
-        const result = await updateQuestSettings(teacherUidToUse, { isDailyLimitEnabled: checked });
-        if (!result.success) {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
-            setIsDailyLimitEnabled(!checked);
-        } else {
-            toast({ title: 'Gameplay Setting Updated', description: `Daily limit is now ${checked ? 'ON' : 'OFF'}.` });
+    
+    const handleGlobalApprovalToggle = (checked: boolean) => {
+        setGlobalApproval(checked);
+        if (!checked) {
+            setStudentOverrides({}); // Clear overrides when global approval is off
         }
-        setIsUpdating(false);
-    }
-
-    const handleStudentToggle = async (studentUid: string, checked: boolean) => {
-        if (!teacherUidToUse) return;
-        
-        const originalOverrides = { ...studentOverrides };
+    };
+    
+    const handleStudentToggle = (studentUid: string, checked: boolean) => {
         const newOverrides = { ...studentOverrides };
-
         if (checked === globalApproval) {
             delete newOverrides[studentUid];
         } else {
             newOverrides[studentUid] = checked;
         }
-
         setStudentOverrides(newOverrides);
-        setIsUpdating(true);
-        const result = await updateQuestSettings(teacherUidToUse, { studentOverrides: newOverrides });
-         if (!result.success) {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
-            setStudentOverrides(originalOverrides);
-        }
-        setIsUpdating(false);
     };
 
     const handleRequest = async (requestId: string, approve: boolean) => {
@@ -179,7 +162,7 @@ export default function ManageQuestCompletionPage() {
                 : await denyChapterCompletion(teacherUidToUse, requestId);
             
             if (result.success) {
-                toast({ title: 'Success', description: result.message });
+                toast({ title: 'Success!', description: result.message });
             } else {
                 throw new Error(result.error);
             }
@@ -272,7 +255,7 @@ export default function ManageQuestCompletionPage() {
                     
                     <Card>
                         <CardHeader>
-                            <CardTitle>Global Gameplay Settings</CardTitle>
+                            <CardTitle>Gameplay Settings</CardTitle>
                             <CardDescription>These rules apply to all students unless individually overridden.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
@@ -281,11 +264,29 @@ export default function ManageQuestCompletionPage() {
                                 <Label htmlFor="global-approval">{globalApproval ? "Approval Required to Advance Chapters" : "Students Can Advance Freely"}</Label>
                             </div>
                              <div className="flex items-center space-x-2">
-                                <Switch id="daily-limit" checked={isDailyLimitEnabled} onCheckedChange={handleDailyLimitToggle} disabled={isUpdating} />
-                                <Label htmlFor="daily-limit">{isDailyLimitEnabled ? "Enforce 1 Chapter Completion Per Day" : "Daily Limit is OFF"}</Label>
+                                <Switch id="daily-limit" checked={isDailyLimitEnabled} onCheckedChange={setIsDailyLimitEnabled} disabled={isUpdating} />
+                                <Label htmlFor="daily-limit">{isDailyLimitEnabled ? "Enforce Daily Chapter Completion Limit" : "Daily Limit is OFF"}</Label>
                             </div>
-                            {isUpdating && <Loader2 className="h-4 w-4 animate-spin" />}
+                            {isDailyLimitEnabled && (
+                                <div className="pl-8 space-y-2 animate-in fade-in-50">
+                                    <Label htmlFor="chapter-limit-input">Max Chapter Completions Per Day</Label>
+                                    <Input
+                                        id="chapter-limit-input"
+                                        type="number"
+                                        className="w-32"
+                                        value={dailyChapterLimit}
+                                        onChange={(e) => setDailyChapterLimit(e.target.value === '' ? '' : Number(e.target.value))}
+                                        disabled={isUpdating}
+                                    />
+                                </div>
+                            )}
                         </CardContent>
+                        <CardFooter>
+                            <Button onClick={handleSaveSettings} disabled={isUpdating}>
+                                {isUpdating ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4" />}
+                                Save Settings
+                            </Button>
+                        </CardFooter>
                     </Card>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

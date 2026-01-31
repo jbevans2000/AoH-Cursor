@@ -23,7 +23,8 @@ interface CountResponse extends ActionResponse {
 
 interface QuestSettings {
     globalApprovalRequired: boolean;
-    isDailyLimitEnabled: boolean; // New setting
+    isDailyLimitEnabled: boolean;
+    dailyChapterLimit?: number;
     studentOverrides?: {
         [studentUid: string]: boolean;
     };
@@ -68,11 +69,12 @@ export async function getQuestSettings(teacherUid: string): Promise<QuestSetting
         return {
             globalApprovalRequired: data.questSettings?.globalApprovalRequired ?? false,
             isDailyLimitEnabled: data.questSettings?.isDailyLimitEnabled ?? true, // Default to true
+            dailyChapterLimit: data.questSettings?.dailyChapterLimit ?? 1,
             studentOverrides: data.questSettings?.studentOverrides || {},
         };
     }
     // Default settings if not found
-    return { globalApprovalRequired: false, isDailyLimitEnabled: true, studentOverrides: {} };
+    return { globalApprovalRequired: false, isDailyLimitEnabled: true, dailyChapterLimit: 1, studentOverrides: {} };
 }
 
 export async function updateQuestSettings(teacherUid: string, newSettings: Partial<QuestSettings>): Promise<ActionResponse> {
@@ -113,10 +115,13 @@ export async function completeChapter(input: CompleteChapterInput): Promise<Acti
         const student = studentSnap.data() as Student;
         const chapter = { id: chapterSnap.id, ...chapterSnap.data() } as Chapter;
         const hub = { id: hubSnap.id, ...hubSnap.data() } as QuestHub;
-
-        // Daily Completion Limit Check (only if enabled)
-        if (questSettings.isDailyLimitEnabled && student.lastChapterCompletion) {
-             return { success: false, error: 'You may only complete one chapter per day. Your next quest awaits tomorrow!' };
+        
+        if (questSettings.isDailyLimitEnabled) {
+            const chaptersCompletedToday = student.dailyChaptersCompleted || 0;
+            const dailyLimit = questSettings.dailyChapterLimit || 1;
+            if (chaptersCompletedToday >= dailyLimit) {
+                 return { success: false, error: `You may only complete ${dailyLimit} chapter(s) per day. Your next quest awaits tomorrow!` };
+            }
         }
         
         if (hub.hubType !== 'sidequest') {
@@ -158,8 +163,10 @@ export async function completeChapter(input: CompleteChapterInput): Promise<Acti
         const newProgress = { ...student.questProgress, [hubId]: Math.max(student.questProgress?.[hubId] || 0, chapter.chapterNumber) };
         let updates: Partial<Student> = {
             questProgress: newProgress,
-            lastChapterCompletion: serverTimestamp()
         };
+        if (questSettings.isDailyLimitEnabled) {
+            updates.dailyChaptersCompleted = increment(1);
+        }
 
         let rewardMessage = '';
         let wasRewardGiven = false;
@@ -221,7 +228,7 @@ export async function completeChapter(input: CompleteChapterInput): Promise<Acti
 }
 
 
-async function approveSingleRequest(batch: any, teacherUid: string, requestId: string, requestData: any, levelingTable: any) {
+async function approveSingleRequest(batch: any, teacherUid: string, requestId: string, requestData: any, levelingTable: any, questSettings: QuestSettings) {
     const { studentUid, hubId, chapterId, chapterNumber, chapterTitle } = requestData;
     const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
     const hubRef = doc(db, 'teachers', teacherUid, 'questHubs', hubId);
@@ -238,6 +245,19 @@ async function approveSingleRequest(batch: any, teacherUid: string, requestId: s
 
     const studentData = studentSnap.data() as Student;
     const hubData = hubSnap.data() as QuestHub;
+
+    // Check daily limit before approving
+    if (questSettings.isDailyLimitEnabled) {
+        const chaptersCompletedToday = studentData.dailyChaptersCompleted || 0;
+        const dailyLimit = questSettings.dailyChapterLimit || 1;
+        if (chaptersCompletedToday >= dailyLimit) {
+             console.warn(`Skipping approval for ${studentData.characterName}: daily chapter limit reached.`);
+             const requestRef = doc(db, 'teachers', teacherUid, 'pendingQuestRequests', requestId);
+             batch.delete(requestRef);
+             return; 
+        }
+    }
+
     const currentProgress = studentData.questProgress?.[hubId] || 0;
 
     if (chapterNumber === currentProgress + 1 || hubData.hubType === 'sidequest') {
@@ -245,8 +265,10 @@ async function approveSingleRequest(batch: any, teacherUid: string, requestId: s
         const newProgress = { ...studentData.questProgress, [hubId]: newProgressNumber };
         let updates: Partial<Student> = {
             questProgress: newProgress,
-            lastChapterCompletion: serverTimestamp()
         };
+        if (questSettings.isDailyLimitEnabled) {
+            updates.dailyChaptersCompleted = increment(1);
+        }
 
         let canReceiveReward = true;
         if (hubData.hubType === 'sidequest') {
@@ -302,9 +324,10 @@ export async function approveChapterCompletion(input: ApproveChapterCompletionIn
         const teacherRef = doc(db, 'teachers', teacherUid);
         const teacherSnap = await getDoc(teacherRef);
         const levelingTable = teacherSnap.exists() ? teacherSnap.data().levelingTable : null;
+        const questSettings = await getQuestSettings(teacherUid);
 
         const batch = writeBatch(db);
-        await approveSingleRequest(batch, teacherUid, requestId, requestSnap.data(), levelingTable);
+        await approveSingleRequest(batch, teacherUid, requestId, requestSnap.data(), levelingTable, questSettings);
         await batch.commit();
         return { success: true, message: 'Quest completion approved!' };
     } catch (error: any) {
@@ -340,10 +363,11 @@ export async function approveAllPending(teacherUid: string): Promise<CountRespon
         const teacherRef = doc(db, 'teachers', teacherUid);
         const teacherSnap = await getDoc(teacherRef);
         const levelingTable = teacherSnap.exists() ? teacherSnap.data().levelingTable : null;
+        const questSettings = await getQuestSettings(teacherUid);
 
         const batch = writeBatch(db);
         for (const requestDoc of requestsSnapshot.docs) {
-            await approveSingleRequest(batch, teacherUid, requestDoc.id, requestDoc.data(), levelingTable);
+            await approveSingleRequest(batch, teacherUid, requestDoc.id, requestDoc.data(), levelingTable, questSettings);
         }
         await batch.commit();
         return { success: true, message: 'All pending requests approved.', count: requestsSnapshot.size };

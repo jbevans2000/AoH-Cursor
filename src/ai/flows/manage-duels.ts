@@ -384,7 +384,7 @@ export async function resetAllChapterCompletions(teacherUid: string, initiatedBy
         const batch = writeBatch(db);
         studentsSnapshot.forEach(studentDoc => {
             batch.update(studentDoc.ref, { 
-                lastChapterCompletion: deleteField()
+                dailyChaptersCompleted: 0
             });
         });
         
@@ -393,7 +393,7 @@ export async function resetAllChapterCompletions(teacherUid: string, initiatedBy
         if (initiatedBy !== 'cron') {
             await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Chapters) by ${teacherName}: Successfully reset for ${studentsSnapshot.size} students.` });
         }
-        return { success: true, message: 'All student chapter completion daily limits have been reset.' };
+        return { success: true, message: 'All student chapter completion daily counts have been reset.' };
     } catch (error: any) {
         console.error("Error resetting chapter completions:", error);
          if (initiatedBy !== 'cron') {

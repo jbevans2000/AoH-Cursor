@@ -77,6 +77,7 @@ export type Student = {
     unseenLevelUp?: boolean; // New flag for level up notification
     unspentPatrolPowerPoints?: number; // New for Patrol Powers
     unlockedPatrolPowers?: string[]; // New for Patrol Powers
+    dailyChaptersCompleted?: number;
     lastChapterCompletion?: any; // Firestore ServerTimestamp
     lastDailyRegen?: any; // Firestore ServerTimestamp
     lastDailyTraining?: any; // Firestore ServerTimestamp

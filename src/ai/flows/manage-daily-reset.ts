@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, deleteField } from 'firebase/firestore';
@@ -107,7 +108,7 @@ export async function superAdminResetAllDailies(): Promise<{ success: boolean; m
                             dailyWheelSpins: 0,
                             dailyPatrols: 0,
                             lastDailyTraining: deleteField(),
-                            lastChapterCompletion: deleteField()
+                            dailyChaptersCompleted: 0
                         });
                     });
                     await batch.commit();
