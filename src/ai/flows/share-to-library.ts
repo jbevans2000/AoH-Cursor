@@ -73,9 +73,11 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
             const chaptersQuery = query(collection(db, 'teachers', teacherUid, 'chapters'), where('hubId', '==', hubId));
             const chaptersSnapshot = await getDocs(chaptersQuery);
 
-            for (const chapterDoc of chaptersSnapshot.docs) {
-                const chapterData = chapterDoc.data() as Chapter;
-                
+            const chapters = chaptersSnapshot.docs.map(doc => doc.data() as Chapter);
+            // Sort chapters by chapterNumber before adding them
+            chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
+
+            for (const chapterData of chapters) {
                 let contentToSave = { ...chapterData };
 
                 if (contentToShare === 'story') {
