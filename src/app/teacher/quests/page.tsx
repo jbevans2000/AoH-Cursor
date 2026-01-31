@@ -7,7 +7,7 @@ import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PlusCircle, LayoutDashboard, Edit, Trash2, Loader2, Eye, Wrench, Image as ImageIcon, Upload, X, Library, Users, BookOpen, Share, EyeOff, Copy } from 'lucide-react';
-import { collection, getDocs, doc, deleteDoc, onSnapshot, updateDoc, getDoc, query, orderBy, where } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, onSnapshot, updateDoc, getDoc, query, orderBy, where, writeBatch } from 'firebase/firestore';
 import { db, auth, app } from '@/lib/firebase';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import type { QuestHub, Chapter, Company, LibraryHub, Guild } from '@/lib/data';
@@ -51,6 +51,10 @@ import {
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu";
 import { useGuild } from '@/context/GuildContext';
+import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, useSortable, rectSwappingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { GripVertical } from 'lucide-react';
 
 
 interface ShareDialogProps {
@@ -332,10 +336,70 @@ function CopyHubDialog({ isOpen, onOpenChange, hub, teacher, onConfirm }: {
     );
 }
 
+const SortableBattleCard = ({ battle, onStart, onPreview, onEdit, onDelete, startingBattleId }: {
+    battle: BossBattle;
+    onStart: (battle: BossBattle) => void;
+    onPreview: (battleId: string) => void;
+    onEdit: (battleId: string) => void;
+    onDelete: (battle: BossBattle) => void;
+    startingBattleId: string | null;
+}) => {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging,
+    } = useSortable({ id: battle.id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 10 : 'auto',
+    };
+
+    return (
+        <div ref={setNodeRef} style={style}>
+            <Card className="bg-card/90 relative">
+                 <button {...listeners} {...attributes} className="absolute top-2 left-2 p-1 cursor-grab touch-none z-10 text-muted-foreground hover:bg-accent rounded-md">
+                    <GripVertical className="h-5 w-5" />
+                </button>
+                <CardHeader>
+                    <CardTitle>{battle.battleName}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex flex-col gap-2">
+                        <Button 
+                            className="w-full" 
+                            onClick={() => onStart(battle)}
+                            disabled={!!startingBattleId}
+                        >
+                            {startingBattleId === battle.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            Start Battle
+                        </Button>
+                        <Button variant="outline" className="w-full" onClick={() => onPreview(battle.id)}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            Preview Battle
+                        </Button>
+                         <Button variant="secondary" className="w-full" onClick={() => onEdit(battle.id)}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Edit Battle
+                        </Button>
+                        <Button variant="destructive" className="w-full" onClick={() => onDelete(battle)}>
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete Battle
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+};
+
+
 export default function QuestsPage() {
-  const router = useRouter();
-  const { toast } = useToast();
-  const [hubs, setHubs] = useState<QuestHub[]>([]);
+  const [allHubs, setAllHubs] = useState<QuestHub[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
@@ -368,6 +432,9 @@ export default function QuestsPage() {
   const { activeGuild, guilds } = useGuild();
   const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
   const [isCoTeacher, setIsCoTeacher] = useState(false);
+
+  const router = useRouter();
+  const { toast } = useToast();
   
   const worldMapUrl = useMemo(() => {
     return activeGuild?.worldMapUrl || teacherData?.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
@@ -442,7 +509,7 @@ export default function QuestsPage() {
         const hubsRef = collection(db, 'teachers', mainTeacherUid, 'questHubs');
         unsubscribers.push(onSnapshot(hubsRef, (querySnapshot) => {
             const hubsData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuestHub));
-            setHubs(hubsData);
+            setAllHubs(hubsData);
         }));
 
         const chaptersRef = collection(db, 'teachers', mainTeacherUid, 'chapters');
@@ -469,7 +536,7 @@ export default function QuestsPage() {
   
   const sortedHubs = useMemo(() => {
       if (!activeGuild) return [];
-      const visibleHubs = hubs.filter(hub => {
+      const visibleHubs = allHubs.filter(hub => {
           if (activeGuild.isPrimary) {
               return !hub.guildId || hub.guildId === 'primary';
           }
@@ -482,9 +549,9 @@ export default function QuestsPage() {
           if (aIsSideQuest && !bIsSideQuest) return -1;
           if (!aIsSideQuest && bIsSideQuest) return 1;
           if (aIsSideQuest && bIsSideQuest) return a.name.localeCompare(b.name);
-          return (a.hubOrder || 0) - (b.hubOrder || 0);
+          return (a.order ?? 0) - (b.order ?? 0);
       });
-  }, [hubs, activeGuild]);
+  }, [allHubs, activeGuild]);
 
   const handleDeleteChapter = async (chapterId: string) => {
     if (!mainTeacherUid) return;
@@ -614,7 +681,7 @@ export default function QuestsPage() {
 
   return (
     <>
-      <ShareDialog isOpen={isShareDialogOpen} onOpenChange={setIsShareDialogOpen} hubs={hubs} allLibraryHubs={allLibraryHubs} teacher={teacher} teacherSagas={teacherData?.sagas || []}/>
+      <ShareDialog isOpen={isShareDialogOpen} onOpenChange={setIsShareDialogOpen} hubs={allHubs} allLibraryHubs={allLibraryHubs} teacher={teacher} teacherSagas={teacherData?.sagas || []}/>
       <CopyHubDialog isOpen={!!hubToCopy} onOpenChange={() => setHubToCopy(null)} hub={hubToCopy} teacher={teacher} onConfirm={handleCopyHub} />
       <Dialog open={isMapDialogOpen} onOpenChange={setIsMapDialogOpen}>
         <DialogContent>
@@ -722,7 +789,7 @@ export default function QuestsPage() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl font-bold">The Quest Archives for {activeGuild?.name}</h1>
           <div className="flex gap-2">
-             <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
+            <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
               <LayoutDashboard className="mr-2 h-5 w-5" />
               Return to Podium
             </Button>
@@ -742,6 +809,10 @@ export default function QuestsPage() {
               <PlusCircle className="mr-2 h-5 w-5" />
               Create New Quest
             </Button>
+             <Button onClick={() => router.push('/teacher/quests/new?hubOnly=true')} variant="secondary">
+                <PlusCircle className="mr-2 h-5 w-5" />
+                Create New Hub
+            </Button>
           </div>
         </div>
         
@@ -757,7 +828,7 @@ export default function QuestsPage() {
                 <Skeleton className="h-24 w-full" />
                 <Skeleton className="h-24 w-full" />
             </div>
-        ) : hubs.length === 0 ? (
+        ) : allHubs.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 py-20 text-center">
                 <h2 className="text-xl font-semibold text-muted-foreground">No Quests Created Yet</h2>
                 <p className="mt-2 text-sm text-muted-foreground">This area will show a list of all the quests and chapters you have created.</p>
@@ -874,5 +945,3 @@ export default function QuestsPage() {
     </>
   );
 }
-
-```
