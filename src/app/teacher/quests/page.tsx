@@ -535,23 +535,39 @@ export default function QuestsPage() {
   }, [mainTeacherUid]);
   
   const sortedHubs = useMemo(() => {
-      if (!activeGuild) return [];
-      const visibleHubs = allHubs.filter(hub => {
-          if (activeGuild.isPrimary) {
-              return !hub.guildId || hub.guildId === 'primary';
-          }
-          return hub.guildId === activeGuild.id;
-      });
+    if (!activeGuild) return [];
+    const visibleHubs = allHubs.filter(hub => {
+        const hubGuildId = hub.guildId || 'primary';
+        return hubGuildId === activeGuild.id;
+    });
 
-      return [...visibleHubs].sort((a, b) => {
-          const aIsSideQuest = a.hubType === 'sidequest';
-          const bIsSideQuest = b.hubType === 'sidequest';
-          if (aIsSideQuest && !bIsSideQuest) return -1;
-          if (!aIsSideQuest && bIsSideQuest) return 1;
-          if (aIsSideQuest && bIsSideQuest) return a.name.localeCompare(b.name);
-          return (a.order ?? 0) - (b.order ?? 0);
-      });
+    return [...visibleHubs].sort((a, b) => {
+        const aIsSideQuest = a.hubType === 'sidequest';
+        const bIsSideQuest = b.hubType === 'sidequest';
+        if (aIsSideQuest && !bIsSideQuest) return -1;
+        if (!aIsSideQuest && bIsSideQuest) return 1;
+        if (aIsSideQuest && bIsSideQuest) return a.name.localeCompare(b.name);
+        return (a.hubOrder ?? 0) - (b.hubOrder ?? 0);
+    });
   }, [allHubs, activeGuild]);
+
+  const teacherHubs = useMemo(() => {
+    if (!activeGuild) return [];
+    const hubsForGuild = allHubs.filter(hub => {
+      const hubGuildId = hub.guildId || 'primary';
+      return hubGuildId === activeGuild.id;
+    });
+
+    return hubsForGuild.sort((a, b) => {
+      const aIsSideQuest = a.hubType === 'sidequest';
+      const bIsSideQuest = b.hubType === 'sidequest';
+      if (aIsSideQuest && !bIsSideQuest) return -1;
+      if (!aIsSideQuest && bIsSideQuest) return 1;
+      if (aIsSideQuest && bIsSideQuest) return a.name.localeCompare(b.name);
+      return (a.hubOrder ?? 0) - (b.hubOrder ?? 0);
+    });
+  }, [allHubs, activeGuild]);
+
 
   const handleDeleteChapter = async (chapterId: string) => {
     if (!mainTeacherUid) return;
@@ -681,7 +697,7 @@ export default function QuestsPage() {
 
   return (
     <>
-      <ShareDialog isOpen={isShareDialogOpen} onOpenChange={setIsShareDialogOpen} hubs={allHubs} allLibraryHubs={allLibraryHubs} teacher={teacher} teacherSagas={teacherData?.sagas || []}/>
+      <ShareDialog isOpen={isShareDialogOpen} onOpenChange={setIsShareDialogOpen} hubs={teacherHubs} allLibraryHubs={allLibraryHubs} teacher={teacher} teacherSagas={teacherData?.sagas || []}/>
       <CopyHubDialog isOpen={!!hubToCopy} onOpenChange={() => setHubToCopy(null)} hub={hubToCopy} teacher={teacher} onConfirm={handleCopyHub} />
       <Dialog open={isMapDialogOpen} onOpenChange={setIsMapDialogOpen}>
         <DialogContent>
