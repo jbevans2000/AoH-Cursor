@@ -358,6 +358,51 @@ export async function resetAllPatrolCounts(teacherUid: string, initiatedBy: 'tea
     }
 }
 
+export async function resetAllChapterCompletions(teacherUid: string, initiatedBy: 'teacher' | 'cron' = 'teacher'): Promise<ActionResponse> {
+    if (!teacherUid) {
+        return { success: false, error: 'Teacher UID is required.' };
+    }
+    
+    let teacherName = teacherUid;
+    try {
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        const teacherSnap = await getDoc(teacherRef);
+        if (teacherSnap.exists()) {
+            teacherName = teacherSnap.data().name || teacherUid;
+        }
+
+        const studentsRef = collection(db, 'teachers', teacherUid, 'students');
+        const studentsSnapshot = await getDocs(studentsRef);
+
+        if (studentsSnapshot.empty) {
+            if (initiatedBy !== 'cron') {
+                await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Chapters) by ${teacherName}: No students found to reset.` });
+            }
+            return { success: true, message: 'No students found to reset.' };
+        }
+
+        const batch = writeBatch(db);
+        studentsSnapshot.forEach(studentDoc => {
+            batch.update(studentDoc.ref, { 
+                lastChapterCompletion: deleteField()
+            });
+        });
+        
+        await batch.commit();
+
+        if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Success', message: `Manual Reset (Chapters) by ${teacherName}: Successfully reset for ${studentsSnapshot.size} students.` });
+        }
+        return { success: true, message: 'All student chapter completion daily limits have been reset.' };
+    } catch (error: any) {
+        console.error("Error resetting chapter completions:", error);
+         if (initiatedBy !== 'cron') {
+            await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Chapters) by ${teacherName} failed: ${error.message}` });
+        }
+        return { success: false, error: error.message || 'Failed to reset chapter completions.' };
+    }
+}
+
 
 export async function resetAllDailies(teacherUid: string): Promise<ActionResponse> {
     if (!teacherUid) {
@@ -384,6 +429,7 @@ export async function resetAllDailies(teacherUid: string): Promise<ActionRespons
             resetAllDailyTrainings(teacherUid, 'teacher'),
             resetAllWheelSpins(teacherUid, 'teacher'),
             resetAllPatrolCounts(teacherUid, 'teacher'),
+            resetAllChapterCompletions(teacherUid, 'teacher'),
         ]);
 
         const failedResult = results.find(r => !r.success);

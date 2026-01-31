@@ -60,6 +60,7 @@ export async function GET(request: Request) {
           if (settings.resetWheel) updates.dailyWheelSpins = 0;
           if (settings.resetPatrols) updates.dailyPatrols = 0;
           if (settings.resetTraining) updates.lastDailyTraining = FieldValue.delete();
+          if (settings.resetChapters) updates.lastChapterCompletion = FieldValue.delete();
           
           if (Object.keys(updates).length > 0) {
             batch.update(studentRef, updates);

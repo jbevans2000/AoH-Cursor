@@ -1154,7 +1154,7 @@ export default function Dashboard() {
                                 >
                                     Freelancers
                                 </DropdownMenuCheckboxItem>
-                                {companies.filter(c => c.guildId === activeGuild?.id).map(company => (
+                                {companies.map(company => (
                                     <DropdownMenuCheckboxItem
                                         key={company.id}
                                         checked={companyFilters.includes(company.id)}
@@ -1486,7 +1486,7 @@ export default function Dashboard() {
                         <AlertDialogHeader>
                             <AlertDialogTitle>Reset All Daily Activities?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                This will reset the daily limits for Duels, Patrols, Fortune's Wheel, and Daily Training for ALL students in this guild. This allows them to do these activities again today. Are you sure?
+                                This will reset the daily limits for Chapter Completions, Duels, Patrols, Fortune's Wheel, and Daily Training for ALL students in this guild. This allows them to do these activities again today. Are you sure?
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

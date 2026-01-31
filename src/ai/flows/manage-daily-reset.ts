@@ -13,6 +13,7 @@ export interface DailyResetSettings {
     resetPatrols: boolean;
     resetWheel: boolean;
     resetTraining: boolean;
+    resetChapters: boolean;
 }
 
 export interface DailyResetLogEntry {
@@ -37,11 +38,12 @@ export async function getDailyResetSettings(): Promise<DailyResetSettings> {
             resetPatrols: true,
             resetTraining: true,
             resetWheel: true,
+            resetChapters: true,
         };
     } catch (error) {
         console.error("Error fetching daily reset settings:", error);
         // Fail-safe defaults
-        return { masterEnabled: true, resetDuels: true, resetPatrols: true, resetTraining: true, resetWheel: true };
+        return { masterEnabled: true, resetDuels: true, resetPatrols: true, resetTraining: true, resetWheel: true, resetChapters: true };
     }
 }
 
@@ -104,7 +106,8 @@ export async function superAdminResetAllDailies(): Promise<{ success: boolean; m
                             inDuel: false,
                             dailyWheelSpins: 0,
                             dailyPatrols: 0,
-                            lastDailyTraining: deleteField()
+                            lastDailyTraining: deleteField(),
+                            lastChapterCompletion: deleteField()
                         });
                     });
                     await batch.commit();

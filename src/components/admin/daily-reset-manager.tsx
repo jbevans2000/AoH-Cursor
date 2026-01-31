@@ -123,6 +123,10 @@ export function DailyResetManager() {
                      <div className="space-y-2">
                         <h4 className="font-semibold">Individual Resets</h4>
                         <div className="grid grid-cols-2 gap-4">
+                             <div className="flex items-center space-x-2">
+                                <Switch id="reset-chapters" checked={settings.resetChapters} onCheckedChange={(c) => handleSettingChange('resetChapters', c)} disabled={!settings.masterEnabled}/>
+                                <Label htmlFor="reset-chapters">Reset Chapters</Label>
+                            </div>
                             <div className="flex items-center space-x-2">
                                 <Switch id="reset-duels" checked={settings.resetDuels} onCheckedChange={(c) => handleSettingChange('resetDuels', c)} disabled={!settings.masterEnabled}/>
                                 <Label htmlFor="reset-duels">Reset Duels</Label>
