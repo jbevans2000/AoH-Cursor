@@ -37,6 +37,14 @@ export async function getPatrolSettings(teacherUid: string): Promise<PatrolSetti
                 xpBonusMin: settings.loot?.xpBonusMin ?? 5,
                 xpBonusMax: settings.loot?.xpBonusMax ?? 20,
             },
+            scoreBonuses: {
+                isEnabled: settings.scoreBonuses?.isEnabled ?? false,
+                bonus60to70: settings.scoreBonuses?.bonus60to70 ?? 0,
+                bonus70to80: settings.scoreBonuses?.bonus70to80 ?? 0,
+                bonus80to90: settings.scoreBonuses?.bonus80to90 ?? 0,
+                bonus90to99: settings.scoreBonuses?.bonus90to99 ?? 0,
+                bonus100: settings.scoreBonuses?.bonus100 ?? 0,
+            }
         };
     }
     // Return a full default object if the teacher doc doesn't exist
@@ -51,6 +59,7 @@ export async function getPatrolSettings(teacherUid: string): Promise<PatrolSetti
         },
         aiGradingSensitivity: 'Standard',
         loot: { dropChance: 10, goldBonusMin: 5, goldBonusMax: 20, xpBonusMin: 5, xpBonusMax: 20 },
+        scoreBonuses: { isEnabled: false, bonus60to70: 0, bonus70to80: 0, bonus80to90: 0, bonus90to99: 0, bonus100: 0 },
     };
 }
 

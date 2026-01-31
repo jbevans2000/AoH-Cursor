@@ -187,24 +187,60 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             const newHistory = [...(patrol.history || []), historyEntry];
             
             if (monsterCurrentHp <= 0) { // VICTORY
-                const rewards = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
-                let xpGained = rewards?.xp || 0;
-                let goldGained = rewards?.gold || 0;
+                const baseRewards = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
+                let xpGained = baseRewards?.xp || 0;
+                let goldGained = baseRewards?.gold || 0;
 
+                // Score-based bonus
+                let scoreBonusXp = 0;
+                let scoreBonusGold = 0;
+                let averageScore = 0;
+                let scoreBonusPercent = 0;
+                if (newHistory.length > 0 && settings.scoreBonuses?.isEnabled) {
+                    averageScore = (newHistory.reduce((sum, entry) => sum + (entry.score || 0), 0) / newHistory.length) * 100;
+                    const bonuses = settings.scoreBonuses;
+                    if (averageScore >= 100) scoreBonusPercent = bonuses.bonus100 || 0;
+                    else if (averageScore >= 90) scoreBonusPercent = bonuses.bonus90to99 || 0;
+                    else if (averageScore >= 80) scoreBonusPercent = bonuses.bonus80to90 || 0;
+                    else if (averageScore >= 70) scoreBonusPercent = bonuses.bonus70to80 || 0;
+                    else if (averageScore >= 60) scoreBonusPercent = bonuses.bonus60to70 || 0;
+                    
+                    if (scoreBonusPercent > 0) {
+                        scoreBonusXp = Math.ceil(xpGained * (scoreBonusPercent / 100));
+                        scoreBonusGold = Math.ceil(goldGained * (scoreBonusPercent / 100));
+                    }
+                }
+                
+                // Loot drop calculation
+                let lootBonusXp = 0;
+                let lootBonusGold = 0;
                 const lootRoll = Math.random() * 100;
                 if (lootRoll <= (settings.loot.dropChance || 10)) {
                     const goldBonusPercent = Math.random() * (settings.loot.goldBonusMax - settings.loot.goldBonusMin) + settings.loot.goldBonusMin;
                     const xpBonusPercent = Math.random() * (settings.loot.xpBonusMax - settings.loot.xpBonusMin) + settings.loot.xpBonusMin;
-                    goldGained += Math.ceil(goldGained * (goldBonusPercent / 100));
-                    xpGained += Math.ceil(xpGained * (xpBonusPercent / 100));
+                    lootBonusGold = Math.ceil(goldGained * (goldBonusPercent / 100));
+                    lootBonusXp = Math.ceil(xpGained * (xpBonusPercent / 100));
                 }
 
+                const totalXpGained = xpGained + scoreBonusXp + lootBonusXp;
+                const totalGoldGained = goldGained + scoreBonusGold + lootBonusGold;
+
                 const summaryRef = doc(collection(db, 'teachers', teacherUid, 'students', studentUid, 'patrolSummaries'));
-                transaction.set(summaryRef, { ...patrol, history: newHistory, monsterCurrentHp: 0, result: 'victory', xpGained, goldGained, endedAt: serverTimestamp() });
-                transaction.update(studentRef, { hp: Math.max(0, studentCurrentHp), xp: increment(xpGained), gold: increment(goldGained), dailyPatrols: increment(1) });
+                transaction.set(summaryRef, { 
+                    ...patrol, 
+                    history: newHistory, 
+                    monsterCurrentHp: 0, 
+                    result: 'victory', 
+                    xpGained: totalXpGained, 
+                    goldGained: totalGoldGained,
+                    averageScore,
+                    scoreBonusPercent,
+                    endedAt: serverTimestamp() 
+                });
+                transaction.update(studentRef, { hp: Math.max(0, studentCurrentHp), xp: increment(totalXpGained), gold: increment(totalGoldGained), dailyPatrols: increment(1) });
                 transaction.delete(patrolRef);
                 
-                turnResult = { outcome: 'victory', summaryId: summaryRef.id, xpGained, goldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty };
+                turnResult = { outcome: 'victory', summaryId: summaryRef.id, xpGained: totalXpGained, goldGained: totalGoldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty };
             
             } else if (studentCurrentHp <= 0) { // DEFEAT
                 transaction.update(studentRef, { hp: 0 });

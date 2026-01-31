@@ -177,17 +177,21 @@ export default function ManagePatrolsPage() {
 
         if (field === 'rewards') {
             const [parent, child] = value.key.split('.');
-            if (deepClone.rewards && deepClone.rewards[parent]) {
-                deepClone.rewards[parent][child] = value.value;
+            if (deepClone.rewards && deepClone.rewards[parent as keyof typeof deepClone.rewards]) {
+                (deepClone.rewards[parent as keyof typeof deepClone.rewards] as any)[child] = value.value;
             }
         } else if (field === 'loot') {
             if (deepClone.loot) {
-                deepClone.loot[value.key as keyof PatrolSettings['loot']] = value.value;
+                (deepClone.loot as any)[value.key as keyof PatrolSettings['loot']] = value.value;
             }
         } else if (field === 'music') {
              if (!deepClone.music) deepClone.music = {};
-            deepClone.music[value.key] = value.value;
-        } else {
+            (deepClone.music as any)[value.key] = value.value;
+        } else if (field === 'scoreBonuses') {
+             if (!deepClone.scoreBonuses) deepClone.scoreBonuses = { isEnabled: false, bonus60to70: 0, bonus70to80: 0, bonus80to90: 0, bonus90to99: 0, bonus100: 0 };
+            (deepClone.scoreBonuses as any)[value.key] = value.value;
+        }
+        else {
             (deepClone as any)[field] = value;
         }
         setSettings(deepClone);
@@ -577,6 +581,51 @@ export default function ManagePatrolsPage() {
                                 </Card>
 
                                 <Card>
+                                    <CardHeader>
+                                        <CardTitle>Score-Based Performance Bonuses</CardTitle>
+                                        <CardDescription>
+                                            Reward students with bonus XP and Gold based on their average score for a completed patrol. The bonus is a percentage of the base reward.
+                                        </CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div className="flex items-center space-x-2">
+                                            <Switch 
+                                                id="score-bonus-enabled"
+                                                checked={settings.scoreBonuses?.isEnabled}
+                                                onCheckedChange={(checked) => handleSettingsChange('scoreBonuses', { key: 'isEnabled', value: checked })}
+                                            />
+                                            <Label htmlFor="score-bonus-enabled" className="text-base font-semibold">Enable Score Bonuses</Label>
+                                        </div>
+                                        {settings.scoreBonuses?.isEnabled && (
+                                            <div className="space-y-4 pt-4 border-t animate-in fade-in-50">
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                                    <div className="space-y-1">
+                                                        <Label htmlFor="bonus-60-70">60-69% Score Bonus (%)</Label>
+                                                        <Input id="bonus-60-70" type="number" value={settings.scoreBonuses.bonus60to70} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus60to70', value: Number(e.target.value)})} />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label htmlFor="bonus-70-80">70-79% Score Bonus (%)</Label>
+                                                        <Input id="bonus-70-80" type="number" value={settings.scoreBonuses.bonus70to80} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus70to80', value: Number(e.target.value)})} />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label htmlFor="bonus-80-90">80-89% Score Bonus (%)</Label>
+                                                        <Input id="bonus-80-90" type="number" value={settings.scoreBonuses.bonus80to90} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus80to90', value: Number(e.target.value)})} />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label htmlFor="bonus-90-99">90-99% Score Bonus (%)</Label>
+                                                        <Input id="bonus-90-99" type="number" value={settings.scoreBonuses.bonus90to99} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus90to99', value: Number(e.target.value)})} />
+                                                    </div>
+                                                    <div className="space-y-1 md:col-span-2">
+                                                        <Label htmlFor="bonus-100">100% (Perfect) Score Bonus (%)</Label>
+                                                        <Input id="bonus-100" type="number" value={settings.scoreBonuses.bonus100} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus100', value: Number(e.target.value)})} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                                
+                                <Card>
                                     <CardHeader><CardTitle className="flex items-center gap-2"><Music /> Patrol Music</CardTitle></CardHeader>
                                     <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                         {(['meadows', 'badlands', 'mountains'] as const).map((difficulty) => {
@@ -590,7 +639,7 @@ export default function ManagePatrolsPage() {
                                                     <Button onClick={() => handleMusicUpload(difficulty, fileState)} disabled={!fileState || !!isUploadingMusic}>
                                                         {isUploadingMusic === difficulty ? <Loader2 className="h-4 w-4 animate-spin"/> : <Upload className="h-4 w-4"/>} Upload
                                                     </Button>
-                                                    {settings.music?.[difficulty] && <audio src={settings.music[difficulty]} controls className="w-full mt-2" />}
+                                                    {settings.music?.[difficulty as keyof typeof settings.music] && <audio src={settings.music[difficulty as keyof typeof settings.music]} controls className="w-full mt-2" />}
                                                 </div>
                                             );
                                         })}

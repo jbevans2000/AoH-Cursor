@@ -29,6 +29,14 @@ export interface PatrolSettings {
         xpBonusMin: number; // percentage
         xpBonusMax: number; // percentage
     };
+    scoreBonuses?: {
+        isEnabled: boolean;
+        bonus60to70: number;
+        bonus70to80: number;
+        bonus80to90: number;
+        bonus90to99: number;
+        bonus100: number;
+    };
 }
 
     

@@ -25,6 +25,8 @@ interface PatrolSummary extends ActivePatrol {
     goldGained?: number;
     endedAt: any;
     defeatText?: string;
+    averageScore?: number;
+    scoreBonusPercent?: number;
 }
 
 export default function PatrolSummaryPage() {
@@ -183,11 +185,24 @@ export default function PatrolSummaryPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                      {isVictory ? (
-                        <div className="p-4 rounded-lg bg-green-100 dark:bg-green-900/50 text-center">
-                            <h3 className="font-semibold">Rewards</h3>
-                            <div className="flex justify-center gap-6 text-xl font-bold mt-2">
-                                <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{summary.xpGained || 0} XP</span>
-                                <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{summary.goldGained || 0} Gold</span>
+                        <div className="space-y-4">
+                            {summary.averageScore !== undefined && (
+                                <div className="p-4 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-center">
+                                    <h4 className="font-semibold">Performance Summary</h4>
+                                    <p>Average Score: <span className="font-bold">{summary.averageScore.toFixed(1)}%</span></p>
+                                    {summary.scoreBonusPercent ? (
+                                        <p>Performance Bonus: <span className="font-bold text-green-500">+{summary.scoreBonusPercent}%</span></p>
+                                    ) : (
+                                        <p className="text-xs text-muted-foreground">You didn't qualify for a score bonus this time.</p>
+                                    )}
+                                </div>
+                            )}
+                            <div className="p-4 rounded-lg bg-green-100 dark:bg-green-900/50 text-center">
+                                <h3 className="font-semibold">Total Rewards</h3>
+                                <div className="flex justify-center gap-6 text-xl font-bold mt-2">
+                                    <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{summary.xpGained || 0} XP</span>
+                                    <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{summary.goldGained || 0} Gold</span>
+                                </div>
                             </div>
                         </div>
                      ) : (
