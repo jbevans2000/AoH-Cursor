@@ -6,6 +6,7 @@ export interface PatrolQuestion {
     idealAnswer: string;
     keywords?: string;
     difficulty: 'Meadows' | 'Badlands' | 'Mountains';
+    guildId?: string;
 }
 
 export interface PatrolSettings {
@@ -38,5 +39,3 @@ export interface PatrolSettings {
         bonus100: number;
     };
 }
-
-    

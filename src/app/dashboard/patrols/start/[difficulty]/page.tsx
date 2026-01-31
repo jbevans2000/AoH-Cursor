@@ -7,8 +7,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
-import type { Monster, PatrolQuestion } from '@/lib/patrols';
-import { getPatrolSettings } from '@/ai/flows/manage-patrols';
+import type { Monster, PatrolQuestion, PatrolSettings } from '@/lib/patrols';
 import { generateGearingUpText, getPatrolEncounter } from '@/ai/flows/patrol-encounter-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -49,6 +48,7 @@ function PatrolStartContent() {
     const [errorMessage, setErrorMessage] = useState('');
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
+    const [student, setStudent] = useState<Student | null>(null);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -57,7 +57,16 @@ function PatrolStartContent() {
                 const studentMetaRef = doc(db, 'students', currentUser.uid);
                 const metaSnap = await getDoc(studentMetaRef);
                 if (metaSnap.exists()) {
-                    setTeacherUid(metaSnap.data().teacherUid);
+                    const studentTeacherUid = metaSnap.data().teacherUid;
+                    setTeacherUid(studentTeacherUid);
+                    const studentRef = doc(db, 'teachers', studentTeacherUid, 'students', currentUser.uid);
+                    const studentSnap = await getDoc(studentRef);
+                    if (studentSnap.exists()) {
+                        setStudent(studentSnap.data() as Student);
+                    } else {
+                        setErrorMessage("Your hero's data could not be found.");
+                        setStep('error');
+                    }
                 } else {
                     setErrorMessage("Could not find your student data.");
                     setStep('error');
@@ -70,7 +79,7 @@ function PatrolStartContent() {
     }, [router]);
 
     useEffect(() => {
-        if (!difficulty || !teacherUid || !user) return;
+        if (!difficulty || !teacherUid || !user || !student) return;
         
         const fetchGearingUpText = async () => {
             try {
@@ -79,14 +88,14 @@ function PatrolStartContent() {
                 const studentSnap = await getDoc(studentRef);
                 if (!studentSnap.exists()) throw new Error("Your hero's data could not be found.");
                 
-                const student = studentSnap.data() as Student;
+                const currentStudentData = studentSnap.data() as Student;
                 const settings = await getPatrolSettings(teacherUid);
                 
-                if ((student.dailyPatrols || 0) >= (settings.dailyPatrolLimit || 5)) {
+                if ((currentStudentData.dailyPatrols || 0) >= (settings.dailyPatrolLimit || 5)) {
                     throw new Error(`You have already completed your daily limit of ${settings.dailyPatrolLimit || 5} patrols.`);
                 }
                 
-                if (student.hp <= 0) {
+                if (currentStudentData.hp <= 0) {
                     throw new Error("You are too injured to go on patrol. You must be healed first.");
                 }
 
@@ -102,16 +111,20 @@ function PatrolStartContent() {
         };
 
         fetchGearingUpText();
-    }, [difficulty, teacherUid, user]);
+    }, [difficulty, teacherUid, user, student]);
 
     const handleProceed = async () => {
-        if (!teacherUid) return;
+        if (!teacherUid || !student) return;
         setStep('loading');
         try {
             const locationName = locationData[difficulty]?.name as 'Meadows' | 'Badlands' | 'Mountains';
             if (!locationName) throw new Error("Invalid patrol location.");
             
-            const data = await getPatrolEncounter({ difficulty: locationName, teacherUid });
+            const data = await getPatrolEncounter({
+                difficulty: locationName,
+                teacherUid,
+                guildId: student.guildId || 'primary'
+            });
             setEncounterData(data);
             setFlavorText(data.encounterText);
             setStep('encounter');

@@ -55,6 +55,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import Papa from 'papaparse';
 import { buttonVariants } from '@/components/ui/button';
+import { useGuild } from '@/context/GuildContext';
 
 
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
@@ -145,6 +146,8 @@ export default function ManagePatrolsPage() {
     const [mountainsMusicFile, setMountainsMusicFile] = useState<File | null>(null);
     const [isUploadingMusic, setIsUploadingMusic] = useState<string | null>(null);
     const [isResettingPatrols, setIsResettingPatrols] = useState(false);
+    
+    const { activeGuild } = useGuild();
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, user => {
@@ -210,13 +213,13 @@ export default function ManagePatrolsPage() {
     };
     
     const handleSaveQuestion = async (question: Partial<PatrolQuestion>) => {
-        if (!teacher) return;
+        if (!teacher || !activeGuild) return;
         setIsSaving(true);
         try {
             if (question.id) {
                 await updatePatrolQuestion(teacher.uid, question as PatrolQuestion);
             } else {
-                await addPatrolQuestion(teacher.uid, question as Omit<PatrolQuestion, 'id'>);
+                await addPatrolQuestion(teacher.uid, { ...question, guildId: activeGuild.id } as Omit<PatrolQuestion, 'id'>);
             }
             toast({ title: 'Question Saved' });
             setIsQuestionEditorOpen(false);
@@ -277,7 +280,7 @@ export default function ManagePatrolsPage() {
     };
     
     const handleGenerateQuestions = async () => {
-        if (!aiSubject || !aiGradeLevel || !aiNumQuestions || !settings) {
+        if (!aiSubject || !aiGradeLevel || !aiNumQuestions || !settings || !activeGuild) {
             toast({ variant: 'destructive', title: 'Missing Info', description: 'Please provide a subject, grade, and number of questions.' });
             return;
         }
@@ -290,7 +293,7 @@ export default function ManagePatrolsPage() {
                 sensitivity: settings.aiGradingSensitivity || 'Standard',
                 difficulty: aiDifficulty,
             });
-            const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: aiDifficulty }));
+            const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: aiDifficulty, guildId: activeGuild.id }));
             await Promise.all(questionPromises);
             toast({ title: 'Questions Generated!', description: `${results.length} questions have been added to the ${aiDifficulty} bank.` });
         } catch (error: any) {
@@ -344,7 +347,7 @@ export default function ManagePatrolsPage() {
     
     const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
-        if (!file || !teacher) return;
+        if (!file || !teacher || !activeGuild) return;
 
         setIsUploadingCsv(true);
 
@@ -391,6 +394,7 @@ export default function ManagePatrolsPage() {
                             idealAnswer: idealAnswer,
                             keywords: row.Keywords?.trim() || '',
                             difficulty: difficulty as 'Meadows' | 'Badlands' | 'Mountains',
+                            guildId: activeGuild.id || 'primary'
                         });
                         if (result.success) {
                             questionsAdded++;
@@ -418,7 +422,12 @@ export default function ManagePatrolsPage() {
 
 
     const renderQuestionTable = (difficulty: PatrolQuestion['difficulty']) => {
-        const filtered = questions.filter(q => q.difficulty === difficulty);
+        const filtered = questions.filter(q => {
+            const questionGuildId = q.guildId || 'primary';
+            const currentGuildId = activeGuild?.id || 'primary';
+            return q.difficulty === difficulty && questionGuildId === currentGuildId;
+        });
+
         return (
              <Card>
                 <CardHeader className="flex flex-row items-center justify-between py-2 px-4 border-b">
@@ -429,7 +438,7 @@ export default function ManagePatrolsPage() {
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
-                                <AlertDialogTitle>Delete all {difficulty} questions?</AlertDialogTitle>
+                                <AlertDialogTitle>Delete all {difficulty} questions for this guild?</AlertDialogTitle>
                                 <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
@@ -451,7 +460,7 @@ export default function ManagePatrolsPage() {
                         <TableBody>
                             {filtered.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={3} className="text-center text-muted-foreground">No questions for this difficulty.</TableCell>
+                                    <TableCell colSpan={3} className="text-center text-muted-foreground">No questions for this difficulty in this guild.</TableCell>
                                 </TableRow>
                             )}
                             {filtered.map(q => (
@@ -502,7 +511,7 @@ export default function ManagePatrolsPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will permanently delete all questions from the {difficultyToDelete} section. This action cannot be undone.
+                            This will permanently delete all questions from the {difficultyToDelete} section for the current guild. This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -701,7 +710,7 @@ export default function ManagePatrolsPage() {
                          <Card>
                             <CardHeader>
                                 <div className="flex justify-between items-center">
-                                    <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank</CardTitle>
+                                    <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank for {activeGuild?.name}</CardTitle>
                                     <div className="flex gap-2">
                                         <Button onClick={() => { setEditingQuestion(null); setIsQuestionEditorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Question</Button>
                                         <AlertDialog>

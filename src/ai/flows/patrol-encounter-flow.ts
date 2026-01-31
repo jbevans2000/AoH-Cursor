@@ -33,6 +33,7 @@ export async function generateGearingUpText(input: z.infer<typeof GearingUpInput
 const EncounterInputSchema = z.object({
     difficulty: z.enum(['Meadows', 'Badlands', 'Mountains']),
     teacherUid: z.string(),
+    guildId: z.string(),
 });
 
 const EncounterOutputSchema = z.object({
@@ -60,7 +61,7 @@ const generateEncounterTextPrompt = ai.definePrompt({
 });
 
 export async function getPatrolEncounter(input: z.infer<typeof EncounterInputSchema>): Promise<z.infer<typeof EncounterOutputSchema>> {
-    const { difficulty, teacherUid } = input;
+    const { difficulty, teacherUid, guildId } = input;
     const adminDb = getAdminDb();
     
     try {
@@ -76,16 +77,23 @@ export async function getPatrolEncounter(input: z.infer<typeof EncounterInputSch
         if (monstersSnapshot.empty) {
             throw new Error(`No monsters found for the ${difficulty} difficulty. The Guild Leader must create some first!`);
         }
-        if (questionsSnapshot.empty) {
-            throw new Error(`No patrol questions found for the ${difficulty} difficulty. The Guild Leader must create some first!`);
+
+        const allQuestionsForDifficulty = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
+        
+        const guildQuestions = allQuestionsForDifficulty.filter(q => {
+            const questionGuildId = q.guildId || 'primary';
+            return questionGuildId === guildId;
+        });
+
+        if (guildQuestions.length === 0) {
+            throw new Error(`No patrol questions found for the ${difficulty} difficulty in your guild. The Guild Leader must create some first!`);
         }
 
         // 2. Randomly select one of each
         const monsters = monstersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Monster));
-        const questions = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
         
         const selectedMonster = monsters[Math.floor(Math.random() * monsters.length)];
-        const selectedQuestion = questions[Math.floor(Math.random() * questions.length)];
+        const selectedQuestion = guildQuestions[Math.floor(Math.random() * guildQuestions.length)];
 
         // 3. Generate encounter text
         const { text: encounterText } = await generateEncounterTextPrompt({
