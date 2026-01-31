@@ -73,7 +73,7 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
             const chaptersQuery = query(collection(db, 'teachers', teacherUid, 'chapters'), where('hubId', '==', hubId));
             const chaptersSnapshot = await getDocs(chaptersQuery);
 
-            const chapters = chaptersSnapshot.docs.map(doc => doc.data() as Chapter);
+            const chapters = chaptersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chapter));
             // Sort chapters by chapterNumber before adding them
             chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
 
