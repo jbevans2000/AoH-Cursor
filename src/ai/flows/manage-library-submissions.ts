@@ -46,8 +46,12 @@ export async function approveHubSubmission(input: ApproveSubmissionInput): Promi
       // 2. Create the associated LibraryChapter documents
       for (const chapterData of chapters) {
         const newChapterRef = doc(collection(db, 'library_chapters'));
+
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { id, hubId, ...restOfChapterData } = chapterData;
+
         transaction.set(newChapterRef, {
-            ...chapterData,
+            ...restOfChapterData,
             libraryHubId: newLibraryHubRef.id,
             originalChapterId: chapterData.id,
             originalTeacherId: submissionData.originalTeacherId,
