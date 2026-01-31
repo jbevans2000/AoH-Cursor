@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -23,7 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+} from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -104,7 +104,7 @@ function ShareDialog({ isOpen, onOpenChange, hubs, allLibraryHubs, teacher, teac
             });
 
             if (result.success) {
-                toast({ title: 'Content Shared!', description: `${result.sharedCount} hub(s) have been shared to the Royal Library.` });
+                toast({ title: 'Content Submitted!', description: `${result.sharedCount} hub(s) have been submitted for review.` });
                 onOpenChange(false);
             } else {
                 throw new Error(result.error);
@@ -257,7 +257,7 @@ function ShareDialog({ isOpen, onOpenChange, hubs, allLibraryHubs, teacher, teac
                     <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
                     <Button onClick={handleShare} disabled={isSharing}>
                         {isSharing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Share to Library
+                        Submit for Review
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -365,8 +365,9 @@ export default function QuestsPage() {
   const [hiddenHubIds, setHiddenHubIds] = useState<string[]>([]);
   const localStorageKey = useMemo(() => teacher ? `hiddenHubs-${teacher.uid}` : null, [teacher]);
   
-  const { activeGuild } = useGuild();
+  const { activeGuild, guilds } = useGuild();
   const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
+  const [isCoTeacher, setIsCoTeacher] = useState(false);
   
   const worldMapUrl = useMemo(() => {
     return activeGuild?.worldMapUrl || teacherData?.worldMapUrl || "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Map%20Images%2FWorld%20Map.JPG?alt=media&token=2d88af7d-a54c-4f34-b4c7-1a7c04485b8b";
@@ -410,8 +411,10 @@ export default function QuestsPage() {
             const teacherDocSnap = await getDoc(teacherDocRef);
             if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
                 setMainTeacherUid(teacherDocSnap.data().mainTeacherUid);
+                setIsCoTeacher(true);
             } else {
                 setMainTeacherUid(user.uid);
+                setIsCoTeacher(false);
             }
         } else {
             router.push('/teacher/login');
@@ -428,28 +431,29 @@ export default function QuestsPage() {
     const setupListeners = async () => {
         setIsLoading(true);
 
-        const hubsRef = collection(db, 'teachers', mainTeacherUid, 'questHubs');
-        const chaptersRef = collection(db, 'teachers', mainTeacherUid, 'chapters');
-        const teacherRef = doc(db, 'teachers', mainTeacherUid);
-        const libraryHubsRef = collection(db, 'library_hubs');
+        const mainTeacherRef = doc(db, 'teachers', mainTeacherUid);
+        unsubscribers.push(onSnapshot(mainTeacherRef, (teacherSnap) => {
+            if (teacherSnap.exists()) {
+                const data = teacherSnap.data() as { sagas?: string[], worldMapUrl?: string };
+                setTeacherData(data);
+            }
+        }));
 
+        const hubsRef = collection(db, 'teachers', mainTeacherUid, 'questHubs');
         unsubscribers.push(onSnapshot(hubsRef, (querySnapshot) => {
             const hubsData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuestHub));
             setHubs(hubsData);
         }));
 
+        const chaptersRef = collection(db, 'teachers', mainTeacherUid, 'chapters');
         unsubscribers.push(onSnapshot(chaptersRef, (querySnapshot) => {
             const chaptersData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chapter));
             setChapters(chaptersData);
         }));
 
-        unsubscribers.push(onSnapshot(teacherRef, (docSnap) => {
-            if (docSnap.exists()) {
-                setTeacherData(docSnap.data() as { sagas?: string[], worldMapUrl?: string });
-            }
-        }));
-
-        unsubscribers.push(onSnapshot(libraryHubsRef, (snapshot) => {
+        const libraryHubsRef = collection(db, 'library_hubs');
+        const qLibrary = query(libraryHubsRef, orderBy('createdAt', 'asc'));
+        unsubscribers.push(onSnapshot(qLibrary, (snapshot) => {
             setAllLibraryHubs(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as LibraryHub)));
         }));
 
@@ -459,7 +463,7 @@ export default function QuestsPage() {
     setupListeners();
 
     return () => {
-        unsubscribers.forEach(unsub => unsub && unsub());
+      unsubscribers.forEach(unsub => unsub && unsub());
     };
   }, [mainTeacherUid]);
   
@@ -718,7 +722,7 @@ export default function QuestsPage() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl font-bold">The Quest Archives for {activeGuild?.name}</h1>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
+             <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
               <LayoutDashboard className="mr-2 h-5 w-5" />
               Return to Podium
             </Button>
@@ -732,11 +736,11 @@ export default function QuestsPage() {
             </Button>
             <Button onClick={() => setIsShareDialogOpen(true)}>
               <Share className="mr-2 h-5 w-5" />
-              Share Your Hubs
+              Share Hubs
             </Button>
-            <Button onClick={() => router.push('/teacher/quests/new?hubOnly=true')}>
+            <Button onClick={() => router.push('/teacher/quests/new')}>
               <PlusCircle className="mr-2 h-5 w-5" />
-              Create New Hub
+              Create New Quest
             </Button>
           </div>
         </div>
@@ -870,3 +874,5 @@ export default function QuestsPage() {
     </>
   );
 }
+
+```
