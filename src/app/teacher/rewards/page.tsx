@@ -12,17 +12,58 @@ import type { Boon } from '@/lib/boons';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Gift, PlusCircle, MinusCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft, Gift, PlusCircle, MinusCircle, Loader2, Search, User as UserIcon } from 'lucide-react';
 import { adjustStudentInventory } from '@/ai/flows/manage-inventory';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { cn } from '@/lib/utils';
+import Image from 'next/image';
+
+const RewardRow = ({ reward, quantity, onInventoryChange, isUpdating }: {
+    reward: Boon;
+    quantity: number;
+    onInventoryChange: (boonId: string, change: number) => void;
+    isUpdating: boolean;
+}) => {
+    return (
+        <div className="flex items-center justify-between p-3 border rounded-lg bg-background">
+            <div className="flex items-center gap-4">
+                <Image src={reward.imageUrl} alt={reward.name} width={40} height={40} className="rounded-md bg-secondary" />
+                <div>
+                    <p className="font-semibold">{reward.name}</p>
+                    <p className="text-xs text-muted-foreground">{reward.description}</p>
+                </div>
+            </div>
+            <div className="flex items-center justify-center gap-2">
+                <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-8 w-8"
+                    onClick={() => onInventoryChange(reward.id, -1)}
+                    disabled={isUpdating || quantity === 0}
+                >
+                    <MinusCircle className="h-4 w-4" />
+                </Button>
+                {isUpdating ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                ) : (
+                    <span className="font-bold text-xl w-8 text-center">{quantity}</span>
+                )}
+                <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-8 w-8"
+                    onClick={() => handleInventoryChange(student.uid, reward.id, 1)}
+                    disabled={isUpdating}
+                >
+                    <PlusCircle className="h-4 w-4" />
+                </Button>
+            </div>
+        </div>
+    );
+};
 
 export default function ManageRewardsPage() {
     const router = useRouter();
@@ -34,6 +75,9 @@ export default function ManageRewardsPage() {
     const [rewards, setRewards] = useState<Boon[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState<string | null>(null); // studentUid-boonId
+
+    const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+    const [searchTerm, setSearchTerm] = useState('');
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -98,12 +142,13 @@ export default function ManageRewardsPage() {
         }
     };
 
-    const rewardsById = useMemo(() => {
-        return rewards.reduce((acc, reward) => {
-            acc[reward.id] = reward;
-            return acc;
-        }, {} as { [id: string]: Boon });
-    }, [rewards]);
+    const filteredStudents = useMemo(() => {
+        if (!searchTerm) return students;
+        return students.filter(student =>
+            student.studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            student.characterName.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+    }, [students, searchTerm]);
 
     if (isLoading) {
         return (
@@ -120,90 +165,115 @@ export default function ManageRewardsPage() {
     }
 
     return (
-        <TooltipProvider>
-            <div className="flex min-h-screen w-full flex-col bg-muted/40">
-                <TeacherHeader />
-                <main className="flex-1 p-4 md:p-6 lg:p-8">
-                    <div className="max-w-7xl mx-auto space-y-6">
-                        <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
-                            <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
-                        </Button>
+        <div className="flex min-h-screen w-full flex-col bg-muted/40">
+            <TeacherHeader />
+            <main className="flex-1 p-4 md:p-6 lg:p-8">
+                <div className="max-w-7xl mx-auto space-y-6">
+                    <Button variant="outline" onClick={() => router.push('/teacher/dashboard')}>
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
+                    </Button>
 
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Gift /> Manage Student Rewards</CardTitle>
-                                <CardDescription>Manually bestow or revoke rewards from your students. Changes are saved in real-time.</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="overflow-x-auto">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead className="sticky left-0 bg-muted z-10">Student Name</TableHead>
-                                                <TableHead>Character Name</TableHead>
-                                                {rewards.map(reward => (
-                                                    <TableHead key={reward.id} className="text-center">
-                                                        <Tooltip>
-                                                            <TooltipTrigger className="cursor-help underline decoration-dashed">
-                                                                {reward.name}
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
-                                                                <p className="max-w-xs">{reward.description}</p>
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    </TableHead>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><Gift /> Manage Student Rewards</CardTitle>
+                            <CardDescription>Select a student to view and adjust their reward inventory.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="md:col-span-1">
+                                <Card>
+                                    <CardHeader>
+                                        <div className="relative">
+                                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                            <Input 
+                                                placeholder="Search students..." 
+                                                className="pl-8"
+                                                value={searchTerm}
+                                                onChange={(e) => setSearchTerm(e.target.value)}
+                                            />
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <ScrollArea className="h-96">
+                                            <div className="space-y-2">
+                                                {filteredStudents.map(student => (
+                                                    <div 
+                                                        key={student.uid}
+                                                        onClick={() => setSelectedStudent(student)}
+                                                        className={cn(
+                                                            "p-2 rounded-md cursor-pointer hover:bg-accent flex items-center gap-2",
+                                                            selectedStudent?.uid === student.uid && "bg-accent ring-2 ring-primary"
+                                                        )}
+                                                    >
+                                                        <UserIcon className="h-4 w-4 text-muted-foreground" />
+                                                        <span>{student.studentName}</span>
+                                                    </div>
                                                 ))}
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {students.map(student => (
-                                                <TableRow key={student.uid}>
-                                                    <TableCell className="font-semibold sticky left-0 bg-card z-10">{student.studentName}</TableCell>
-                                                    <TableCell>{student.characterName}</TableCell>
-                                                    {rewards.map(reward => {
-                                                        const quantity = student.inventory?.[reward.id] || 0;
-                                                        const updateKey = `${student.uid}-${reward.id}`;
-                                                        const isUpdatingThis = isUpdating === updateKey;
-                                                        return (
-                                                            <TableCell key={reward.id} className="text-center">
-                                                                <div className="flex items-center justify-center gap-2">
-                                                                    <Button
-                                                                        size="icon"
-                                                                        variant="outline"
-                                                                        className="h-6 w-6"
-                                                                        onClick={() => handleInventoryChange(student.uid, reward.id, -1)}
-                                                                        disabled={isUpdatingThis || quantity === 0}
-                                                                    >
-                                                                        <MinusCircle className="h-4 w-4" />
-                                                                    </Button>
-                                                                    {isUpdatingThis ? (
-                                                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                                                    ) : (
-                                                                        <span className="font-bold text-lg w-6">{quantity}</span>
-                                                                    )}
-                                                                    <Button
-                                                                        size="icon"
-                                                                        variant="outline"
-                                                                        className="h-6 w-6"
-                                                                        onClick={() => handleInventoryChange(student.uid, reward.id, 1)}
-                                                                        disabled={isUpdatingThis}
-                                                                    >
-                                                                        <PlusCircle className="h-4 w-4" />
-                                                                    </Button>
+                                            </div>
+                                        </ScrollArea>
+                                    </CardContent>
+                                </Card>
+                            </div>
+                            <div className="md:col-span-2">
+                                <Card className="h-full">
+                                    <CardHeader>
+                                        <CardTitle>
+                                            {selectedStudent ? `Inventory for ${selectedStudent.characterName}` : 'Select a Student'}
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <ScrollArea className="h-[400px]">
+                                            {selectedStudent ? (
+                                                <div className="space-y-3">
+                                                    {rewards.map(reward => (
+                                                        <div key={reward.id} className="flex items-center justify-between p-3 border rounded-lg bg-background">
+                                                            <div className="flex items-center gap-4">
+                                                                <Image src={reward.imageUrl} alt={reward.name} width={40} height={40} className="rounded-md bg-secondary" />
+                                                                <div>
+                                                                    <p className="font-semibold">{reward.name}</p>
+                                                                    <p className="text-xs text-muted-foreground">{reward.description}</p>
                                                                 </div>
-                                                            </TableCell>
-                                                        )
-                                                    })}
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
-                </main>
-            </div>
-        </TooltipProvider>
+                                                            </div>
+                                                            <div className="flex items-center justify-center gap-2">
+                                                                <Button
+                                                                    size="icon"
+                                                                    variant="outline"
+                                                                    className="h-8 w-8"
+                                                                    onClick={() => handleInventoryChange(selectedStudent.uid, reward.id, -1)}
+                                                                    disabled={isUpdating !== null || (selectedStudent.inventory?.[reward.id] || 0) === 0}
+                                                                >
+                                                                    <MinusCircle className="h-4 w-4" />
+                                                                </Button>
+                                                                {isUpdating === `${selectedStudent.uid}-${reward.id}` ? (
+                                                                    <Loader2 className="h-6 w-6 animate-spin" />
+                                                                ) : (
+                                                                    <span className="font-bold text-xl w-8 text-center">{selectedStudent.inventory?.[reward.id] || 0}</span>
+                                                                )}
+                                                                <Button
+                                                                    size="icon"
+                                                                    variant="outline"
+                                                                    className="h-8 w-8"
+                                                                    onClick={() => handleInventoryChange(selectedStudent.uid, reward.id, 1)}
+                                                                    disabled={isUpdating !== null}
+                                                                >
+                                                                    <PlusCircle className="h-4 w-4" />
+                                                                </Button>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center justify-center h-full text-muted-foreground">
+                                                    <p>Select a student from the list to see their rewards.</p>
+                                                </div>
+                                            )}
+                                        </ScrollArea>
+                                    </CardContent>
+                                </Card>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            </main>
+        </div>
     );
 }
