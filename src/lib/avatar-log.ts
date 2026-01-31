@@ -12,7 +12,8 @@ export type LogEventSource =
     | 'Daily Training'
     | 'Teacher Award'
     | 'Manual Edit'
-    | 'Fortune\'s Wheel';
+    | 'Fortune\'s Wheel'
+    | 'Sold Item';
 
 export interface AvatarLogEntry {
   timestamp: any; // Firestore ServerTimestamp

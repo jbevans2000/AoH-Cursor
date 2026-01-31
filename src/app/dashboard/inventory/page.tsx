@@ -13,9 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Package, Sparkles, Loader2, Info, Hourglass } from 'lucide-react';
+import { ArrowLeft, Package, Sparkles, Loader2, Info, Hourglass, Undo2 } from 'lucide-react';
 import Image from 'next/image';
-import { useBoon } from '@/ai/flows/manage-inventory';
+import { useBoon, purchaseBoon, sellBoon } from '@/ai/flows/manage-inventory';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,17 +33,24 @@ import { cn } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 
 
-const InventoryBoonCard = ({ boon, quantity, onUse, disabled }: { boon: Boon; quantity: number; onUse: (boonId: string, instructions?: string) => void; disabled: boolean }) => {
+const InventoryBoonCard = ({ boon, quantity, onUse, onSell, disabled }: { 
+    boon: Boon, 
+    quantity: number, 
+    onUse: (boonId: string, instructions?: string) => void,
+    onSell: (boon: Boon) => void,
+    disabled: boolean 
+}) => {
     const [isUsing, setIsUsing] = useState(false);
     const [isConfirmingUse, setIsConfirmingUse] = useState(false);
     const [instructions, setInstructions] = useState('');
+    const sellAmount = Math.ceil(boon.cost * 0.8);
 
     const handleUse = async () => {
         setIsUsing(true);
         await onUse(boon.id, instructions);
         // The component will re-render, no need to set isUsing(false) here if it's successful
     };
-
+    
     const handleActivateBoon = () => {
         setIsConfirmingUse(true);
     };
@@ -91,12 +98,18 @@ const InventoryBoonCard = ({ boon, quantity, onUse, disabled }: { boon: Boon; qu
                 <CardTitle>{boon.name}</CardTitle>
                 <CardDescription>{boon.description}</CardDescription>
             </CardContent>
-            <CardFooter className="flex items-center justify-center gap-4">
-                 <Button className="flex-grow" onClick={handleActivateBoon} disabled={isUsing || disabled}>
-                    {isUsing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                    Use Reward
-                </Button>
-                <div className="flex-shrink-0 bg-primary text-primary-foreground rounded-full h-10 w-10 flex items-center justify-center font-bold text-lg border-2 border-white">
+            <CardFooter className="flex-col gap-2 p-2">
+                <div className="flex w-full gap-2">
+                    <Button className="flex-grow" onClick={handleActivateBoon} disabled={isUsing || disabled}>
+                        {isUsing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                        Use
+                    </Button>
+                     <Button variant="secondary" className="flex-grow" onClick={() => onSell(boon)} disabled={isUsing || disabled}>
+                        <Undo2 className="mr-2 h-4 w-4" />
+                        Sell ({sellAmount}g)
+                    </Button>
+                </div>
+                <div className="flex-shrink-0 bg-primary text-primary-foreground rounded-full h-10 w-10 flex items-center justify-center font-bold text-lg border-2 border-white mt-2">
                     {quantity}
                 </div>
             </CardFooter>
@@ -144,6 +157,9 @@ function InventoryPageComponent() {
     const [isLoading, setIsLoading] = useState(true);
     const [isUsingAny, setIsUsingAny] = useState(false);
     
+    const [isSelling, setIsSelling] = useState(false);
+    const [boonToSell, setBoonToSell] = useState<Boon | null>(null);
+
     const isTeacherPreview = searchParams.get('teacherPreview') === 'true';
     const studentUid = searchParams.get('studentUid');
 
@@ -199,14 +215,14 @@ function InventoryPageComponent() {
         // Listener for owned items
         const inventory = student.inventory || {};
         const ownedBoonIds = Object.keys(inventory).filter(id => inventory[id] > 0);
+        
+        let unsubOwned: () => void = () => {};
         if (ownedBoonIds.length > 0) {
             const boonsRef = collection(db, 'teachers', student.teacherUid, 'boons');
             const q = query(boonsRef, where(documentId(), 'in', ownedBoonIds.slice(0,30)));
-            const unsubOwned = onSnapshot(q, (snapshot) => {
+            unsubOwned = onSnapshot(q, (snapshot) => {
                 setInventoryBoons(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Boon)));
             });
-             // No need to set loading to false here, let the pending listener do it
-            // return unsubOwned;
         } else {
             setInventoryBoons([]);
         }
@@ -232,7 +248,10 @@ function InventoryPageComponent() {
             setIsLoading(false);
         });
 
-        // return () => unsubPending();
+        return () => {
+            unsubOwned();
+            unsubPending();
+        };
         
     }, [student]);
 
@@ -254,78 +273,126 @@ function InventoryPageComponent() {
         setIsUsingAny(false);
     };
 
+    const handleSellClick = (boon: Boon) => {
+        setBoonToSell(boon);
+    };
+
+    const handleConfirmSell = async () => {
+        if (!user || !student || !boonToSell) return;
+
+        setIsSelling(true);
+        try {
+            const result = await sellBoon({
+                teacherUid: student.teacherUid,
+                studentUid: student.uid,
+                boonId: boonToSell.id,
+            });
+
+            if (result.success) {
+                toast({ title: 'Success!', description: result.message });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Sell Failed', description: error.message });
+        } finally {
+            setIsSelling(false);
+            setBoonToSell(null);
+        }
+    };
+    
     const returnPath = isTeacherPreview ? '/teacher/dashboard' : '/dashboard';
     const allDisplayItemsCount = inventoryBoons.length + pendingBoons.length;
 
     return (
-        <div 
-            className="relative flex min-h-screen w-full flex-col"
-        >
-             <div 
-                className="absolute inset-0 -z-10"
-                style={{
-                    backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FInventory.png?alt=media&token=d86f76bf-0ed1-457a-8f3a-5be3e643e959')`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                }}
-            />
-            <div className="absolute inset-0 -z-10 bg-black/25" />
-            {isTeacherPreview ? <TeacherHeader /> : <DashboardHeader />}
-            <main className="flex-1 p-4 md:p-6 lg:p-8">
-                <div className="max-w-6xl mx-auto space-y-6">
-                    <Button variant="outline" onClick={() => router.push(returnPath)}>
-                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to {isTeacherPreview ? 'Podium' : 'Dashboard'}
-                    </Button>
-                    
-                    {isTeacherPreview && student && (
-                        <Alert variant="default" className="bg-yellow-100 dark:bg-yellow-900/50 border-yellow-500">
-                             <UserIcon className="h-4 w-4" />
-                            <AlertTitle>Teacher Preview Mode</AlertTitle>
-                            <AlertDescription>
-                                You are managing the inventory for <strong>{student.characterName}</strong>. Using a reward will consume it from their inventory.
-                            </AlertDescription>
-                        </Alert>
-                    )}
+        <>
+            <AlertDialog open={!!boonToSell} onOpenChange={() => setBoonToSell(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Sell {boonToSell?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            You will receive {boonToSell ? Math.ceil(boonToSell.cost * 0.8) : 0} Gold. Are you sure?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isSelling}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleConfirmSell} disabled={isSelling}>
+                            {isSelling ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                            Confirm Sell
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <div 
+                className="relative flex min-h-screen w-full flex-col"
+            >
+                <div 
+                    className="absolute inset-0 -z-10"
+                    style={{
+                        backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2FInventory.png?alt=media&token=d86f76bf-0ed1-457a-8f3a-5be3e643e959')`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                    }}
+                />
+                <div className="absolute inset-0 -z-10 bg-black/25" />
+                {isTeacherPreview ? <TeacherHeader /> : <DashboardHeader />}
+                <main className="flex-1 p-4 md:p-6 lg:p-8">
+                    <div className="max-w-6xl mx-auto space-y-6">
+                        <Button variant="outline" onClick={() => router.push(returnPath)}>
+                            <ArrowLeft className="mr-2 h-4 w-4" /> Back to {isTeacherPreview ? 'Podium' : 'Dashboard'}
+                        </Button>
+                        
+                        {isTeacherPreview && student && (
+                            <Alert variant="default" className="bg-yellow-100 dark:bg-yellow-900/50 border-yellow-500">
+                                <UserIcon className="h-4 w-4" />
+                                <AlertTitle>Teacher Preview Mode</AlertTitle>
+                                <AlertDescription>
+                                    You are managing the inventory for <strong>{student.characterName}</strong>. Using a reward will consume it from their inventory.
+                                </AlertDescription>
+                            </Alert>
+                        )}
 
-                    <Card className="bg-card/80">
-                        <CardHeader className="text-center">
-                            <Package className="h-12 w-12 mx-auto text-primary" />
-                            <CardTitle className="text-3xl font-headline mt-2">My Rewards</CardTitle>
-                            <CardDescription>View and use the Rewards you have purchased from the Vault.</CardDescription>
-                        </CardHeader>
-                    </Card>
-
-                     {isLoading ? (
-                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                            {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-80" />)}
-                        </div>
-                    ) : allDisplayItemsCount === 0 ? (
-                         <Card className="text-center py-20 bg-card/80">
-                            <CardHeader>
-                                <CardTitle>Your Backpack is Empty</CardTitle>
-                                <CardDescription>Visit the Vault to purchase powerful items and Rewards!</CardDescription>
+                        <Card className="bg-card/80">
+                            <CardHeader className="text-center">
+                                <Package className="h-12 w-12 mx-auto text-primary" />
+                                <CardTitle className="text-3xl font-headline mt-2">My Rewards</CardTitle>
+                                <CardDescription>View and use the Rewards you have purchased from the Vault.</CardDescription>
                             </CardHeader>
-                             <CardContent>
-                                <Button onClick={() => router.push(`/armory${isTeacherPreview ? `?teacherPreview=true&studentUid=${studentUid}` : ''}`)}>Visit the Vault</Button>
-                            </CardContent>
                         </Card>
-                    ) : (
-                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                            {inventoryBoons.map(boon => {
-                                const quantity = student?.inventory?.[boon.id] || 0;
-                                if (quantity === 0) return null;
-                                return <InventoryBoonCard key={boon.id} boon={boon} quantity={quantity} onUse={handleUseBoon} disabled={isUsingAny} />
-                            })}
-                            {pendingBoons.map(boon => (
-                                <PendingBoonCard key={`pending-${boon.id}`} boon={boon} />
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </main>
-        </div>
+
+                        {isLoading ? (
+                            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                                {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-80" />)}
+                            </div>
+                        ) : allDisplayItemsCount === 0 ? (
+                            <Card className="text-center py-20 bg-card/80">
+                                <CardHeader>
+                                    <CardTitle>Your Backpack is Empty</CardTitle>
+                                    <CardDescription>Visit the Vault to purchase powerful items and Rewards!</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <Button onClick={() => router.push(`/armory${isTeacherPreview ? `?teacherPreview=true&studentUid=${studentUid}` : ''}`)}>Visit the Vault</Button>
+                                </CardContent>
+                            </Card>
+                        ) : (
+                            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                                {inventoryBoons.map(boon => {
+                                    const quantity = student?.inventory?.[boon.id] || 0;
+                                    if (quantity === 0) return null;
+                                    return <InventoryBoonCard key={boon.id} boon={boon} quantity={quantity} onUse={handleUseBoon} onSell={handleSellClick} disabled={isUsingAny} />
+                                })}
+                                {pendingBoons.map(boon => (
+                                    <PendingBoonCard key={`pending-${boon.id}`} boon={boon} />
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </main>
+            </div>
+        </>
     );
 }
+
 
 export default function InventoryPage() {
     return (
@@ -334,5 +401,3 @@ export default function InventoryPage() {
         </Suspense>
     )
 }
-
-    

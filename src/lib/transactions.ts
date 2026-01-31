@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -20,7 +19,7 @@ export async function logBoonTransaction(
     studentUid: string,
     characterName: string, 
     boonName: string, 
-    transactionType: 'purchase' | 'use',
+    transactionType: 'purchase' | 'use' | 'sell',
     cost?: number,
     studentInstructions?: string
 ): Promise<void> {

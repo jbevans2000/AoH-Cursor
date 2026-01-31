@@ -1,5 +1,4 @@
 
-      
 export type BoonEffect = {
   type: 'REAL_WORLD_PERK' | 'CONSUMABLE';
   // For Consumables
@@ -53,10 +52,8 @@ export interface BoonTransaction {
     studentUid: string;
     characterName: string;
     boonName: string;
-    transactionType: 'purchase' | 'use';
-    cost?: number; // Only for purchases
+    transactionType: 'purchase' | 'use' | 'sell';
+    cost?: number; // For purchases or sell value
     timestamp: any; // Firestore ServerTimestamp
-    studentInstructions?: string; // New: Instructions from the student on use.
+    studentInstructions?: string; // New: Instructions from the student when using a boon.
 }
-
-    

@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { doc, runTransaction, getDoc, updateDoc, deleteField, addDoc, collection, serverTimestamp, increment, setDoc } from 'firebase/firestore';
@@ -83,6 +82,73 @@ export async function purchaseBoon(input: PurchaseBoonInput): Promise<ActionResp
     } catch (error: any) {
         console.error("Error purchasing boon:", error);
         return { success: false, error: error.message || 'Failed to complete purchase.' };
+    }
+}
+
+interface SellBoonInput {
+    teacherUid: string;
+    studentUid: string;
+    boonId: string;
+}
+
+export async function sellBoon(input: SellBoonInput): Promise<ActionResponse> {
+    const { teacherUid, studentUid, boonId } = input;
+    if (!teacherUid || !studentUid || !boonId) return { success: false, error: 'Invalid input.' };
+
+    const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
+    const boonRef = doc(db, 'teachers', teacherUid, 'boons', boonId);
+
+    try {
+        const sellResult = await runTransaction(db, async (transaction) => {
+            const [studentSnap, boonSnap] = await Promise.all([
+                transaction.get(studentRef),
+                transaction.get(boonRef)
+            ]);
+
+            if (!studentSnap.exists()) throw new Error("Student not found.");
+            if (!boonSnap.exists()) throw new Error("Reward not found.");
+
+            const student = studentSnap.data() as Student;
+            const boon = { id: boonSnap.id, ...boonSnap.data() } as Boon;
+
+            const currentQuantity = student.inventory?.[boonId] || 0;
+            if (currentQuantity <= 0) {
+                return { success: false, error: "You do not own this item to sell." };
+            }
+
+            const goldToRefund = Math.ceil(boon.cost * 0.8);
+            const newQuantity = currentQuantity - 1;
+
+            const updates: { [key: string]: any } = {
+                gold: increment(goldToRefund),
+                [`inventory.${boonId}`]: newQuantity > 0 ? newQuantity : deleteField()
+            };
+
+            transaction.update(studentRef, updates);
+            
+            return {
+                success: true,
+                message: `You sold ${boon.name} for ${goldToRefund} Gold.`,
+                goldRefund: goldToRefund,
+                boonName: boon.name,
+                characterName: student.characterName,
+            };
+        });
+
+        if (sellResult.success) {
+            await logAvatarEvent(teacherUid, studentUid, {
+                source: 'Sold Item',
+                gold: sellResult.goldRefund,
+                reason: `Sold ${sellResult.boonName}.`
+            });
+            await logBoonTransaction(teacherUid, studentUid, sellResult.characterName!, sellResult.boonName!, 'sell', -sellResult.goldRefund!);
+        }
+
+        return { success: sellResult.success, message: sellResult.message, error: (sellResult as any).error };
+
+    } catch (error: any) {
+        console.error("Error selling boon:", error);
+        return { success: false, error: error.message || 'Failed to sell the reward.' };
     }
 }
 
@@ -228,12 +294,12 @@ export async function useBoon(input: UseBoonInput): Promise<ActionResponse> {
             }
             
             await logGameEvent(teacherUid, 'GAMEMASTER', `${result.studentCharacterName} used the reward: ${result.boonName}.`);
-            await logBoonTransaction(teacherUid, studentUid, result.studentCharacterName, result.boonName, 'use', undefined, instructions);
+            await logBoonTransaction(teacherUid, studentUid, result.studentCharacterName!, result.boonName!, 'use', undefined, instructions);
             
             return { success: true, message: result.message };
         } else {
             // If the transaction itself returned a failure (e.g., not enough items), propagate it.
-            return { success: false, error: result.error };
+            return { success: false, error: (result as any).error };
         }
 
     } catch (error: any) {
@@ -291,4 +357,3 @@ export async function adjustStudentInventory(input: AdjustInventoryInput): Promi
         return { success: false, error: "Failed to update student's inventory." };
     }
 }
-
