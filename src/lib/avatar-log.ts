@@ -9,11 +9,16 @@ export type LogEventSource =
     | 'Boss Battle'
     | 'Group Battle'
     | 'Duel Victory'
+    | 'Duel Defeat'
     | 'Daily Training'
     | 'Teacher Award'
     | 'Manual Edit'
     | 'Fortune\'s Wheel'
-    | 'Sold Item';
+    | 'Sold Item'
+    | 'Patrol'
+    | 'Patrol Victory'
+    | 'Patrol Item'
+    | 'Spell';
 
 export interface AvatarLogEntry {
   timestamp: any; // Firestore ServerTimestamp
