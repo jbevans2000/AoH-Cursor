@@ -407,9 +407,14 @@ export default function AdminDashboardPage() {
 
     const fetchPendingSubmissions = useCallback(() => {
         setIsLoadingSubmissions(true);
-        const submissionsQuery = query(collection(db, 'pending_library_hubs'), where('status', '==', 'pending'), orderBy('submittedAt', 'desc'));
+        const submissionsQuery = query(collection(db, 'pending_library_hubs'), where('status', '==', 'pending'));
         const unsubscribe = onSnapshot(submissionsQuery, (snapshot) => {
             const submissionsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PendingLibraryHubSubmission));
+            submissionsData.sort((a, b) => {
+                const timeA = a.submittedAt?.seconds ?? 0;
+                const timeB = b.submittedAt?.seconds ?? 0;
+                return timeB - timeA;
+            });
             setPendingSubmissions(submissionsData);
             setIsLoadingSubmissions(false);
         }, (error) => {
@@ -1646,3 +1651,5 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
+    
