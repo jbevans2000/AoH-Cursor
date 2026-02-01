@@ -35,28 +35,29 @@ export async function importHub(input: ImportHubInput): Promise<ImportHubRespons
 
         const libraryHubData = libraryHubSnap.data() as LibraryHub;
         
-        // Fetch all of the teacher's current hubs once
         const allTeacherHubsRef = collection(db, 'teachers', teacherUid, 'questHubs');
-        const allTeacherHubsSnap = await getDocs(allTeacherHubsRef); // This is outside the transaction read, but it's a read-only op to get existing state. Better to move inside if possible. Let's do that.
-        
+        const allTeacherHubsSnap = await getDocs(allTeacherHubsRef); // This is outside the transaction read, but acceptable for this pre-check
         const allTeacherHubs = allTeacherHubsSnap.docs.map(d => d.data() as QuestHub);
         
-        // Check if this hub has already been imported by this teacher, anywhere.
         if (allTeacherHubs.some(hub => hub.libraryHubId === libraryHubId)) {
             throw new Error(`You have already imported the hub "${libraryHubData.name}". It cannot be imported again.`);
         }
 
-        // Check for conflicts within the target guild
-        const hubsInTargetGuild = allTeacherHubs.filter(hub => hub.guildId === guildId);
+        const hubsInTargetGuild = allTeacherHubs.filter(hub => (hub.guildId || 'primary') === guildId);
         if (hubsInTargetGuild.some(hub => hub.name === libraryHubData.name)) {
              throw new Error(`You already have a hub named "${libraryHubData.name}" in this guild. Please rename it before importing.`);
         }
 
         let newHubOrder = libraryHubData.hubOrder;
         // Avoid order conflicts only for standard hubs within the target guild
-        if (libraryHubData.hubType !== 'sidequest' && hubsInTargetGuild.some(h => h.hubOrder === libraryHubData.hubOrder)) {
-            const highestOrder = hubsInTargetGuild.reduce((max, hub) => hub.hubOrder > max ? hub.hubOrder : max, 0);
-            newHubOrder = highestOrder + 1;
+        if (libraryHubData.hubType !== 'sidequest') {
+            const standardHubsInGuild = hubsInTargetGuild.filter(h => h.hubType !== 'sidequest');
+            if (newHubOrder === undefined || standardHubsInGuild.some(h => h.hubOrder === newHubOrder)) {
+                const highestOrder = standardHubsInGuild.reduce((max, hub) => (hub.hubOrder || 0) > max ? (hub.hubOrder || 0) : max, 0);
+                newHubOrder = highestOrder + 1;
+            }
+        } else {
+            newHubOrder = newHubOrder ?? 0;
         }
 
         // 1. Create the new QuestHub for the teacher

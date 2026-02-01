@@ -3,7 +3,7 @@
 
 import { collection, doc, addDoc, getDocs, writeBatch, query, where, serverTimestamp, getDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { QuestHub, Chapter, LibraryHub, LibraryChapter } from '@/lib/quests';
+import type { QuestHub, Chapter, LibraryHub, LibraryChapter, PendingLibraryHubSubmission } from '@/lib/quests';
 import { v4 as uuidv4 } from 'uuid';
 
 interface ShareHubsInput {
@@ -49,7 +49,7 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
 
             // 1. Create Pending Library Hub document
             const newLibraryHubRef = doc(collection(db, 'pending_library_hubs'));
-            const pendingHubData = {
+            const pendingHubData: Omit<PendingLibraryHubSubmission, 'id'> = {
                 originalHubId: hubId,
                 originalTeacherId: teacherUid,
                 originalTeacherName: teacherName,
@@ -57,6 +57,9 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
                 name: hubData.name,
                 worldMapUrl: hubData.worldMapUrl,
                 coordinates: hubData.coordinates,
+                hubOrder: hubData.hubOrder,
+                hubType: hubData.hubType || 'standard',
+                storySummary: hubData.storySummary || '',
                 subject,
                 gradeLevels,
                 tags,

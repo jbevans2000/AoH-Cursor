@@ -1,4 +1,5 @@
 
+
 export interface QuizQuestion {
     id: string;
     text: string;
@@ -30,11 +31,9 @@ export interface QuestHub {
     worldMapUrl: string; // The map image for the hub itself (e.g., Capitol City map)
     coordinates: { x: number; y: number }; // Position on the main world map
     storySummary?: string; // AI-generated running summary of the plot for this hub.
-    // New Reward Fields
     areRewardsEnabled?: boolean;
     rewardXp?: number;
     rewardGold?: number;
-    // New Visibility Fields
     isVisibleToAll?: boolean;
     assignedCompanyIds?: string[];
     isActive?: boolean; // New field to control hub visibility
@@ -125,6 +124,9 @@ export interface PendingLibraryHubSubmission {
     name: string;
     worldMapUrl: string;
     coordinates: { x: number; y: number };
+    hubOrder: number;
+    hubType: 'standard' | 'sidequest';
+    storySummary?: string;
     subject: string;
     gradeLevels: string[];
     tags: string[];
