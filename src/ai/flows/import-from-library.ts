@@ -64,7 +64,7 @@ export async function importHub(input: ImportHubInput): Promise<ImportHubRespons
         const newHubData: Omit<QuestHub, 'id'> = {
             name: libraryHubData.name,
             worldMapUrl: libraryHubData.worldMapUrl,
-            coordinates: libraryHubData.coordinates,
+            coordinates: libraryHubData.coordinates || { x: 50, y: 50 },
             hubOrder: newHubOrder,
             storySummary: libraryHubData.storySummary || '', 
             areRewardsEnabled: false, 

@@ -56,6 +56,7 @@ export async function shareHubsToLibrary(input: ShareHubsInput): Promise<ShareHu
                 originalTeacherAvatarUrl: teacherAvatar,
                 name: hubData.name,
                 worldMapUrl: hubData.worldMapUrl,
+                coordinates: hubData.coordinates,
                 subject,
                 gradeLevels,
                 tags,

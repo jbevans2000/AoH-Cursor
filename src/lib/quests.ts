@@ -1,5 +1,4 @@
 
-
 export interface QuizQuestion {
     id: string;
     text: string;
@@ -103,6 +102,7 @@ export interface LibraryHub {
     originalTeacherAvatarUrl?: string;
     name: string;
     worldMapUrl: string;
+    coordinates?: { x: number; y: number };
     subject: string;
     gradeLevels: string[];
     tags: string[];
@@ -111,6 +111,9 @@ export interface LibraryHub {
     description: string;
     importCount: number;
     createdAt: any; // Firestore ServerTimestamp
+    hubOrder: number;
+    hubType?: 'standard' | 'sidequest';
+    storySummary?: string;
 }
 
 export interface PendingLibraryHubSubmission {
@@ -121,6 +124,7 @@ export interface PendingLibraryHubSubmission {
     originalTeacherAvatarUrl?: string;
     name: string;
     worldMapUrl: string;
+    coordinates: { x: number; y: number };
     subject: string;
     gradeLevels: string[];
     tags: string[];
@@ -132,3 +136,10 @@ export interface PendingLibraryHubSubmission {
     chapters: Chapter[];
 }
 
+export interface LibraryChapter extends Omit<Chapter, 'quiz' | 'lessonParts'> {
+    originalChapterId: string;
+    originalTeacherId: string;
+    libraryHubId: string;
+    quiz?: Quiz; // Making quiz optional
+    lessonParts?: LessonPart[]; // Making lessonParts optional
+}
