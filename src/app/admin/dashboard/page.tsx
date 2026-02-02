@@ -21,7 +21,7 @@ import { getAdminNotepadContent, updateAdminNotepadContent } from '@/ai/flows/ma
 import { getKnownBugsContent, updateKnownBugsContent } from '@/ai/flows/manage-known-bugs';
 import { getUpcomingFeaturesContent, updateUpcomingFeaturesContent } from '@/ai/flows/manage-upcoming-features';
 import { markAllAdminMessagesAsRead } from '@/ai/flows/manage-admin-messages';
-import { Loader2, ToggleLeft, ToggleRight, RefreshCw, Star, Bug, Lightbulb, Trash2, Diamond, Wrench, ChevronDown, Upload, TestTube2, CheckCircle, XCircle, Box, ArrowUpDown, Send, MessageCircle, HelpCircle, Edit, Reply, FileText, Save, CreditCard, View, Power, Users, Archive, DatabaseZap, CornerDownRight, UserCheck, ShieldQuestion, FilePlus, Dna, ShieldAlert, UserX } from 'lucide-react';
+import { Loader2, ToggleLeft, ToggleRight, RefreshCw, Star, Bug, Lightbulb, Trash2, Diamond, Wrench, ChevronDown, Upload, TestTube2, CheckCircle, XCircle, Box, ArrowUpDown, Send, MessageCircle, HelpCircle, Edit, Reply, FileText, Save, CreditCard, View, Power, Users, Archive, DatabaseZap, CornerDownRight, UserCheck, ShieldQuestion, FilePlus, Dna, ShieldAlert, UserX, Settings } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -29,6 +29,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
@@ -68,6 +69,7 @@ import { impersonateTeacher } from '@/ai/flows/impersonate-teacher';
 import type { PendingLibraryHubSubmission } from '@/lib/quests';
 import { manuallyVerifyTeacherEmail } from '@/ai/flows/manage-teacher-verification';
 import { DailyResetManager } from '@/components/admin/daily-reset-manager';
+import { ManageAccountDialog } from '@/components/admin/manage-teacher-account-dialog';
 
 
 type SortDirection = 'asc' | 'desc';
@@ -215,6 +217,10 @@ export default function AdminDashboardPage() {
 
     const [teacherToToggle, setTeacherToToggle] = useState<Teacher | null>(null);
     const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+    
+    // New state for Manage Account dialog
+    const [teacherToManage, setTeacherToManage] = useState<Teacher | null>(null);
+    const [isManageAccountOpen, setIsManageAccountOpen] = useState(false);
 
     const handleToggleStatus = async () => {
         if (!teacherToToggle) return;
@@ -899,6 +905,7 @@ export default function AdminDashboardPage() {
                 initialTeacher={initialTeacherToView}
                 onConversationSelect={(teacher) => setInitialTeacherToView(teacher as Teacher)}
             />
+            <ManageAccountDialog isOpen={isManageAccountOpen} onOpenChange={setIsManageAccountOpen} teacher={teacherToManage} />
             <main className="flex-1 p-4 md:p-6 lg:p-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                  
                  <div className="lg:col-span-2 space-y-6">
@@ -1264,25 +1271,37 @@ export default function AdminDashboardPage() {
                                                                     <span className="font-bold text-green-600">Active</span>
                                                                 )}
                                                             </TableCell>
-                                                            <TableCell className="flex gap-1">
-                                                                <Button 
-                                                                    variant={teacher.isDisabled ? "secondary" : "destructive"} 
-                                                                    size="sm"
-                                                                    onClick={() => setTeacherToToggle(teacher)}
-                                                                >
-                                                                    {teacher.isDisabled ? 'Reactivate' : 'Deactivate'}
-                                                                </Button>
-                                                                {!teacher.emailVerified && (
-                                                                    <Button variant="outline" size="sm" onClick={() => setTeacherToVerify(teacher)}>
-                                                                        <UserCheck className="mr-2 h-4 w-4" /> Verify
-                                                                    </Button>
-                                                                )}
-                                                                <Button variant="outline" size="sm" onClick={() => setTeacherToImpersonate(teacher)}>
-                                                                    <UserCheck className="mr-2 h-4 w-4" /> Impersonate
-                                                                </Button>
-                                                                <Button variant="ghost" size="icon" onClick={() => setUserToDelete({ type: 'teacher', data: teacher })}>
-                                                                    <Trash2 className="h-4 w-4 text-destructive"/>
-                                                                </Button>
+                                                            <TableCell>
+                                                                <DropdownMenu>
+                                                                    <DropdownMenuTrigger asChild>
+                                                                        <Button variant="ghost" size="icon"><Settings className="h-4 w-4" /></Button>
+                                                                    </DropdownMenuTrigger>
+                                                                    <DropdownMenuContent align="end">
+                                                                         <DropdownMenuItem onSelect={() => { setTeacherToManage(teacher); setIsManageAccountOpen(true); }}>
+                                                                            <Edit className="mr-2 h-4 w-4" />
+                                                                            <span>Manage Account</span>
+                                                                        </DropdownMenuItem>
+                                                                        <DropdownMenuItem onSelect={() => setTeacherToImpersonate(teacher)}>
+                                                                            <UserCheck className="mr-2 h-4 w-4" />
+                                                                            <span>Impersonate</span>
+                                                                        </DropdownMenuItem>
+                                                                        {!teacher.emailVerified && (
+                                                                            <DropdownMenuItem onSelect={() => setTeacherToVerify(teacher)}>
+                                                                                <UserCheck className="mr-2 h-4 w-4" />
+                                                                                <span>Verify Email</span>
+                                                                            </DropdownMenuItem>
+                                                                        )}
+                                                                        <DropdownMenuSeparator />
+                                                                        <DropdownMenuItem onSelect={() => setTeacherToToggle(teacher)} className={cn(teacher.isDisabled && 'text-green-600 focus:text-green-600')}>
+                                                                            <Power className="mr-2 h-4 w-4" />
+                                                                            <span>{teacher.isDisabled ? 'Reactivate' : 'Deactivate'} Account</span>
+                                                                        </DropdownMenuItem>
+                                                                        <DropdownMenuItem onSelect={() => setUserToDelete({ type: 'teacher', data: teacher })} className="text-destructive focus:text-destructive">
+                                                                            <Trash2 className="mr-2 h-4 w-4"/>
+                                                                            <span>Delete</span>
+                                                                        </DropdownMenuItem>
+                                                                    </DropdownMenuContent>
+                                                                </DropdownMenu>
                                                             </TableCell>
                                                         </TableRow>
                                                         {teacher.coTeachers.map(coTeacher => (
@@ -1308,14 +1327,24 @@ export default function AdminDashboardPage() {
                                                                 {columnVisibility.createdAt && <TableCell>{coTeacher.createdAt ? format(coTeacher.createdAt, 'PP') : 'N/A'}</TableCell>}
                                                                 <TableCell></TableCell>
                                                                 <TableCell>
-                                                                     {!coTeacher.emailVerified && (
-                                                                        <Button variant="outline" size="sm" onClick={() => setTeacherToVerify(coTeacher)}>
-                                                                            <UserCheck className="mr-2 h-4 w-4" /> Verify
-                                                                        </Button>
-                                                                    )}
-                                                                    <Button variant="ghost" size="icon" onClick={() => setUserToDelete({ type: 'teacher', data: coTeacher })}>
-                                                                        <Trash2 className="h-4 w-4 text-destructive"/>
-                                                                    </Button>
+                                                                     <DropdownMenu>
+                                                                        <DropdownMenuTrigger asChild>
+                                                                            <Button variant="ghost" size="icon"><Settings className="h-4 w-4" /></Button>
+                                                                        </DropdownMenuTrigger>
+                                                                        <DropdownMenuContent align="end">
+                                                                            <DropdownMenuItem onSelect={() => { setTeacherToManage(coTeacher); setIsManageAccountOpen(true); }}>
+                                                                                <Edit className="mr-2 h-4 w-4" /> Manage Account
+                                                                            </DropdownMenuItem>
+                                                                            {!coTeacher.emailVerified && (
+                                                                                <DropdownMenuItem onSelect={() => setTeacherToVerify(coTeacher)}>
+                                                                                    <UserCheck className="mr-2 h-4 w-4" /> Verify Email
+                                                                                </DropdownMenuItem>
+                                                                            )}
+                                                                            <DropdownMenuItem onSelect={() => setUserToDelete({ type: 'teacher', data: coTeacher })} className="text-destructive focus:text-destructive">
+                                                                                <Trash2 className="mr-2 h-4 w-4"/> Delete
+                                                                            </DropdownMenuItem>
+                                                                        </DropdownMenuContent>
+                                                                    </DropdownMenu>
                                                                 </TableCell>
                                                             </TableRow>
                                                         ))}
@@ -1651,5 +1680,3 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
-
-    
