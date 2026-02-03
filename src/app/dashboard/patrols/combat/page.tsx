@@ -229,13 +229,14 @@ function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioR
     );
 }
 
-const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstInteraction, hasInteracted }: {
+const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstInteraction, hasInteracted, isSubmitting }: {
     musicUrl: string | undefined | null;
     victorySummary: PatrolTurnResult | null;
     defeatInfo: { summaryId: string, defeatText: string } | null;
     audioRef: React.RefObject<HTMLAudioElement>;
     onFirstInteraction: () => void;
     hasInteracted: boolean;
+    isSubmitting: boolean;
 }) => {
     const lastMusicUrlRef = useRef<string | null>(null);
 
@@ -261,7 +262,7 @@ const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstIn
                 lastMusicUrlRef.current = null;
             }
         }
-    }, [musicUrl, hasInteracted, victorySummary, defeatInfo, audioRef]);
+    }, [musicUrl, hasInteracted, victorySummary, defeatInfo, isSubmitting, audioRef]);
     
     // Cleanup audio on component unmount
     useEffect(() => {
@@ -374,8 +375,6 @@ function PatrolCombatContent() {
             setHasInteracted(true);
         }
     }, [hasInteracted]);
-    
-    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
     
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -554,7 +553,7 @@ function PatrolCombatContent() {
         if (!patrol?.powerUsersThisRound || !user) return false;
         return patrol.powerUsersThisRound.includes(user.uid);
     }, [patrol, user]);
-    
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -579,7 +578,7 @@ function PatrolCombatContent() {
         )
     }
 
-    if (!patrol || !student) {
+    if (!patrol || !student || !settings) {
          return (
             <div className="flex items-center justify-center min-h-screen">
                 <p>Loading patrol session...</p>
@@ -622,9 +621,8 @@ function PatrolCombatContent() {
             tabIndex={-1}
         >
             <AudioPlayer 
-                musicUrl={musicUrl}
-                victorySummary={victorySummary}
-                defeatInfo={defeatInfo}
+                patrol={patrol} 
+                settings={settings} 
                 audioRef={audioRef} 
                 onFirstInteraction={onFirstInteraction} 
                 hasInteracted={hasInteracted} 
@@ -753,10 +751,11 @@ function PatrolCombatContent() {
     );
 }
 
+
 export default function Page() {
     return (
         <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>}>
             <PatrolCombatContent />
         </Suspense>
-    );
+    )
 }
