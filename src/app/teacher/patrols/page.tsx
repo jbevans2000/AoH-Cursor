@@ -213,13 +213,13 @@ export default function ManagePatrolsPage() {
     };
     
     const handleSaveQuestion = async (question: Partial<PatrolQuestion>) => {
-        if (!teacher || !activeGuild) return;
+        if (!teacher) return;
         setIsSaving(true);
         try {
             if (question.id) {
                 await updatePatrolQuestion(teacher.uid, question as PatrolQuestion);
             } else {
-                await addPatrolQuestion(teacher.uid, { ...question, guildId: activeGuild.id } as Omit<PatrolQuestion, 'id'>);
+                await addPatrolQuestion(teacher.uid, question as Omit<PatrolQuestion, 'id'>);
             }
             toast({ title: 'Question Saved' });
             setIsQuestionEditorOpen(false);
@@ -280,7 +280,7 @@ export default function ManagePatrolsPage() {
     };
     
     const handleGenerateQuestions = async () => {
-        if (!aiSubject || !aiGradeLevel || !aiNumQuestions || !settings || !activeGuild) {
+        if (!aiSubject || !aiGradeLevel || !aiNumQuestions || !settings) {
             toast({ variant: 'destructive', title: 'Missing Info', description: 'Please provide a subject, grade, and number of questions.' });
             return;
         }
@@ -293,7 +293,7 @@ export default function ManagePatrolsPage() {
                 sensitivity: settings.aiGradingSensitivity || 'Standard',
                 difficulty: aiDifficulty,
             });
-            const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: aiDifficulty, guildId: activeGuild.id }));
+            const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: aiDifficulty }));
             await Promise.all(questionPromises);
             toast({ title: 'Questions Generated!', description: `${results.length} questions have been added to the ${aiDifficulty} bank.` });
         } catch (error: any) {
@@ -347,7 +347,7 @@ export default function ManagePatrolsPage() {
     
     const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
-        if (!file || !teacher || !activeGuild) return;
+        if (!file || !teacher) return;
 
         setIsUploadingCsv(true);
 
@@ -394,7 +394,6 @@ export default function ManagePatrolsPage() {
                             idealAnswer: idealAnswer,
                             keywords: row.Keywords?.trim() || '',
                             difficulty: difficulty as 'Meadows' | 'Badlands' | 'Mountains',
-                            guildId: activeGuild.id || 'primary'
                         });
                         if (result.success) {
                             questionsAdded++;
@@ -422,11 +421,7 @@ export default function ManagePatrolsPage() {
 
 
     const renderQuestionTable = (difficulty: PatrolQuestion['difficulty']) => {
-        const filtered = questions.filter(q => {
-            const questionGuildId = q.guildId || 'primary';
-            const currentGuildId = activeGuild?.id || 'primary';
-            return q.difficulty === difficulty && questionGuildId === currentGuildId;
-        });
+        const filtered = questions.filter(q => q.difficulty === difficulty);
 
         return (
              <Card>
@@ -460,7 +455,7 @@ export default function ManagePatrolsPage() {
                         <TableBody>
                             {filtered.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={3} className="text-center text-muted-foreground">No questions for this difficulty in this guild.</TableCell>
+                                    <TableCell colSpan={3} className="text-center text-muted-foreground">No questions for this difficulty.</TableCell>
                                 </TableRow>
                             )}
                             {filtered.map(q => (
@@ -710,7 +705,7 @@ export default function ManagePatrolsPage() {
                          <Card>
                             <CardHeader>
                                 <div className="flex justify-between items-center">
-                                    <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank for {activeGuild?.name}</CardTitle>
+                                    <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank</CardTitle>
                                     <div className="flex gap-2">
                                         <Button onClick={() => { setEditingQuestion(null); setIsQuestionEditorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Question</Button>
                                         <AlertDialog>

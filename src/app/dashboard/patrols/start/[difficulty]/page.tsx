@@ -122,8 +122,7 @@ function PatrolStartContent() {
             
             const data = await getPatrolEncounter({
                 difficulty: locationName,
-                teacherUid,
-                guildId: student.guildId || 'primary'
+                teacherUid
             });
             setEncounterData(data);
             setFlavorText(data.encounterText);
