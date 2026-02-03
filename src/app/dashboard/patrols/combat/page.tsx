@@ -229,50 +229,6 @@ function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioR
     );
 }
 
-const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasInteracted }: {
-    patrol: ActivePatrol | null;
-    settings: PatrolSettings | null;
-    audioRef: React.RefObject<HTMLAudioElement>;
-    onFirstInteraction: () => void;
-    hasInteracted: boolean;
-}) => {
-    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
-    
-    useEffect(() => {
-        const audio = audioRef.current;
-        if (!audio) return;
-    
-        if (musicUrl && audio.src !== musicUrl) {
-            audio.src = musicUrl;
-        }
-    
-        if (hasInteracted && musicUrl && audio.paused) {
-            audio.play().catch(e => {});
-        } else if (!musicUrl && !audio.paused) {
-            audio.pause();
-        }
-    
-        return () => {
-            // No automatic pause on re-render
-        };
-    }, [musicUrl, hasInteracted, audioRef]);
-    
-    useEffect(() => {
-        const audio = audioRef.current;
-        return () => {
-            if(audio) audio.pause();
-        }
-    }, [audioRef])
-
-    return (
-        <>
-            <audio ref={audioRef} loop />
-            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />}
-        </>
-    );
-};
-
-
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
     <div className="text-center p-4 space-y-4 animate-in fade-in-50">
         <h3 className="text-2xl font-bold">Round Result</h3>
@@ -363,12 +319,45 @@ function PatrolCombatContent() {
         if (!hasInteracted) {
             setHasInteracted(true);
             const audio = audioRef.current;
-            if (audio) {
+            if (audio && audio.paused) {
                 audio.volume = 0.2; // Start at a reasonable volume
                 audio.play().catch(e => console.error("Audio play failed on interaction:", e));
             }
         }
     }, [hasInteracted]);
+    
+    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
+
+    useEffect(() => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        
+        const shouldPlay = hasInteracted && musicUrl && !victorySummary && !defeatInfo;
+
+        if (shouldPlay) {
+            if (audio.src !== musicUrl) {
+                audio.src = musicUrl;
+            }
+            if (audio.paused) {
+                audio.play().catch(e => console.error("Audio play failed:", e));
+            }
+        } else {
+            if (!audio.paused) {
+                audio.pause();
+            }
+        }
+    }, [musicUrl, hasInteracted, victorySummary, defeatInfo, audioRef]);
+    
+    // Cleanup audio on component unmount
+    useEffect(() => {
+        const audio = audioRef.current;
+        return () => {
+            if(audio) {
+                audio.pause();
+                audio.src = '';
+            }
+        }
+    }, []);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -612,8 +601,11 @@ function PatrolCombatContent() {
             className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
             onPointerDown={onFirstInteraction}
             onKeyDown={onFirstInteraction}
+            tabIndex={-1}
         >
-            <AudioPlayer patrol={patrol} settings={settings} audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />
+            <audio ref={audioRef} loop />
+            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />}
+            
             {powerUseMessage && (
                 <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 rounded-lg bg-purple-600 text-white font-bold shadow-lg animate-in fade-in-20 slide-in-from-top-10">
                     <Sparkles className="inline-block mr-2" />
