@@ -7,7 +7,7 @@ import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music, RefreshCcw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -262,7 +262,7 @@ export default function ManagePatrolsPage() {
         setIsSaving(true);
         try {
             if (editingSection) {
-                await updatePatrolSection(teacher.uid, editingSection.id, name);
+                await updateDuelSection(teacher.uid, editingSection.id, name);
             } else if (newSectionForDifficulty) {
                 await createPatrolSection(teacher.uid, name, newSectionForDifficulty);
             }
@@ -293,7 +293,7 @@ export default function ManagePatrolsPage() {
         if (!teacher) return;
         setIsSaving(true);
         try {
-            await togglePatrolSectionActive(teacher.uid, section.id, !section.isActive);
+            await toggleDuelSectionActive(teacher.uid, section.id, !section.isActive);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         } finally {
