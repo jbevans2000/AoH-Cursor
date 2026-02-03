@@ -5,6 +5,8 @@
  * This file uses the Firebase Admin SDK.
  */
 import { getAdminAuth } from '@/lib/firebaseAdmin';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 interface ActionResponse {
   success: boolean;
@@ -19,9 +21,14 @@ export async function manuallyVerifyTeacherEmail(teacherUid: string): Promise<Ac
 
     try {
         const adminAuth = getAdminAuth();
+        // Step 1: Update the core Firebase Authentication record.
         await adminAuth.updateUser(teacherUid, {
             emailVerified: true,
         });
+        
+        // Step 2: Update the corresponding document in Firestore to match.
+        const teacherRef = doc(db, 'teachers', teacherUid);
+        await updateDoc(teacherRef, { emailVerified: true });
         
         return { success: true, message: "Teacher email has been manually verified." };
 
