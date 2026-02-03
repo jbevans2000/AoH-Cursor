@@ -135,7 +135,7 @@ function PatrolStartContent() {
         try {
             const patrolDocRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
     
-            // *** FIX: Explicitly delete documents in the log subcollection first ***
+            // Explicitly delete documents in the log subcollection first
             const logRef = collection(patrolDocRef, 'log');
             const logSnapshot = await getDocs(logRef);
             if (!logSnapshot.empty) {
