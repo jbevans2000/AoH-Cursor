@@ -30,6 +30,9 @@ import type { PatrolPower, PatrolPowerType } from '@/lib/patrol-powers';
 import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
 import { usePatrolPower } from '@/ai/flows/use-patrol-power';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Separator } from '@/components/ui/separator';
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 
 export interface ActivePatrol {
@@ -229,8 +232,9 @@ function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioR
     );
 }
 
-const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstInteraction, hasInteracted, isSubmitting }: {
-    musicUrl: string | undefined | null;
+const AudioPlayer = ({ patrol, settings, victorySummary, defeatInfo, audioRef, onFirstInteraction, hasInteracted, isSubmitting }: {
+    patrol: ActivePatrol | null;
+    settings: PatrolSettings | null;
     victorySummary: PatrolTurnResult | null;
     defeatInfo: { summaryId: string, defeatText: string } | null;
     audioRef: React.RefObject<HTMLAudioElement>;
@@ -240,11 +244,13 @@ const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstIn
 }) => {
     const lastMusicUrlRef = useRef<string | null>(null);
 
+    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
+
     useEffect(() => {
         const audio = audioRef.current;
         if (!audio) return;
 
-        const shouldPlay = hasInteracted && musicUrl && !victorySummary && !defeatInfo;
+        const shouldPlay = hasInteracted && musicUrl && !victorySummary && !defeatInfo && !isSubmitting;
 
         if (shouldPlay) {
             if (musicUrl !== lastMusicUrlRef.current) {
@@ -284,7 +290,7 @@ const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstIn
 
 
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
-    <Card className="text-center p-6 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
         <h3 className="text-2xl font-bold">Round Result</h3>
         <p>Your answer was <span className="font-bold">{(result.score || 0) * 100}% correct</span>.</p>
         <p className="text-lg">{result.feedback}</p>
@@ -308,11 +314,11 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
             <Button onClick={onContinue}>Continue</Button>
             <Button variant="destructive" onClick={onFlee}>Flee</Button>
         </div>
-    </Card>
+    </div>
 );
 
 const VictoryDisplay = ({ result, router }: { result: PatrolTurnResult, router: any }) => (
-    <Card className="text-center p-6 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
         <Trophy className="h-16 w-16 text-yellow-400 mx-auto"/>
         <h3 className="text-4xl font-headline">Victory!</h3>
         <p>You have defeated the {result.monsterName}!</p>
@@ -324,11 +330,11 @@ const VictoryDisplay = ({ result, router }: { result: PatrolTurnResult, router: 
             </div>
         </div>
         <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
-    </Card>
+    </div>
 );
 
 const DefeatDisplay = ({ result, monsterName, router }: { result: { summaryId?: string; defeatText?: string }, monsterName: string, router: any }) => (
-    <Card className="text-center p-6 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
         <Skull className="h-16 w-16 text-destructive mx-auto"/>
         <h3 className="text-4xl font-headline">Defeated!</h3>
         <p>You were overcome by the {monsterName}.</p>
@@ -340,30 +346,28 @@ const DefeatDisplay = ({ result, monsterName, router }: { result: { summaryId?: 
         <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>
             View Summary
         </Button>
-    </Card>
+    </div>
 );
 
-// This is the main component for the combat UI, without audio logic.
-function PatrolCombatUI({ 
-    student, 
-    patrol, 
-    settings,
+function PatrolCombatUI({
+    student,
+    patrol,
     teacherUid,
     user,
     onTurnResult,
     onDefeat,
     onVictory,
-    onFleeing
+    onFleeing,
 }: {
-    student: Student | null,
-    patrol: ActivePatrol | null,
-    settings: PatrolSettings | null,
-    teacherUid: string | null,
-    user: User | null,
-    onTurnResult: (result: PatrolTurnResult) => void,
-    onDefeat: (info: { summaryId: string, defeatText: string }) => void,
-    onVictory: (result: PatrolTurnResult) => void,
-    onFleeing: () => void,
+    student: Student | null;
+    patrol: ActivePatrol | null;
+    settings: PatrolSettings | null;
+    teacherUid: string | null;
+    user: User | null;
+    onTurnResult: (result: PatrolTurnResult) => void;
+    onDefeat: (info: { summaryId: string; defeatText: string }) => void;
+    onVictory: (result: PatrolTurnResult) => void;
+    onFleeing: () => void;
 }) {
     const { toast } = useToast();
     const [answer, setAnswer] = useState('');
@@ -372,7 +376,6 @@ function PatrolCombatUI({
     const [isPowerUseOpen, setIsPowerUseOpen] = useState(false);
     const [isFleeConfirmOpen, setIsFleeConfirmOpen] = useState(false);
     const [isFleeing, setIsFleeing] = useState(false);
-    
     const [powerUseMessage, setPowerUseMessage] = useState<string | null>(null);
 
     const handleSubmitAnswer = useCallback(async () => {
@@ -494,6 +497,11 @@ function PatrolCombatUI({
     const studentHpPercentage = (student.hp / student.maxHp) * 100;
     const studentMpPercentage = (student.mp / student.maxMp) * 100;
 
+    const monsterPowers = patrol.monster.powers;
+    const enabledPowers = monsterPowers
+        ? Object.entries(monsterPowers).filter(([, power]) => power?.isEnabled)
+        : [];
+
     return (
         <>
             <AlertDialog open={isFleeConfirmOpen} onOpenChange={setIsFleeConfirmOpen}>
@@ -528,6 +536,54 @@ function PatrolCombatUI({
                                 <Progress value={monsterHpPercentage} className="h-4" />
                                 <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
                             </div>
+                            <Separator className="my-4"/>
+                            <div className="grid grid-cols-2 gap-4 text-center">
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger>
+                                            <div className="p-2 rounded-md bg-secondary">
+                                                <Label className="text-xs font-bold flex items-center justify-center gap-1"><Swords className="h-4 w-4" /> BASE DAMAGE</Label>
+                                                <p className="text-2xl font-bold">{patrol.monster.baseDamage}</p>
+                                            </div>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>The damage you take if your answer is 0% correct.</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger>
+                                            <div className="p-2 rounded-md bg-secondary">
+                                                <Label className="text-xs font-bold flex items-center justify-center gap-1"><Shield className="h-4 w-4" /> VULNERABILITY</Label>
+                                                <p className="text-2xl font-bold">{patrol.monster.vulnerability}%</p>
+                                            </div>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>The percentage of damage the monster takes from correct answers.</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+                            </div>
+                             {enabledPowers.length > 0 && (
+                                <>
+                                <Separator className="my-4" />
+                                <Accordion type="single" collapsible className="w-full text-left">
+                                    <AccordionItem value="powers">
+                                        <AccordionTrigger>Special Powers</AccordionTrigger>
+                                        <AccordionContent>
+                                            <ul className="space-y-2 text-sm">
+                                                {enabledPowers.map(([key, power]) => (
+                                                    <li key={key} className="p-2 bg-secondary/50 rounded-md">
+                                                        <p className="font-bold">{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())} <span className="font-normal text-muted-foreground">({power.chance}% chance)</span></p>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                </Accordion>
+                                </>
+                            )}
                         </CardContent>
                     </Card>
                     <Card className="md:col-span-2 bg-card/80 backdrop-blur-sm min-h-[400px]">
@@ -539,7 +595,7 @@ function PatrolCombatUI({
                         </CardHeader>
                         <CardContent>
                             {isSubmitting ? (
-                                <div className="flex items-center justify-center h-48">
+                                 <div className="flex items-center justify-center h-48">
                                     <Loader2 className="h-12 w-12 animate-spin text-primary" />
                                 </div>
                             ) : (
@@ -560,7 +616,7 @@ function PatrolCombatUI({
                         {!isSubmitting && (
                              <CardFooter className="flex justify-between items-center">
                                 <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
-                                <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer()}>
+                                <Button size="lg" disabled={isSubmitting || !answer.trim()} onClick={handleSubmitAnswer}>
                                     {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
                                     Submit Answer
                                 </Button>
@@ -613,37 +669,38 @@ function PatrolCombatUI({
                         </Button>
                     </CardFooter>
                 </Card>
-            </div>
-            {powerUseMessage && (
-                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 rounded-lg bg-purple-600 text-white font-bold shadow-lg animate-in fade-in-20 slide-in-from-top-10">
-                    <Sparkles className="inline-block mr-2" />
-                    {powerUseMessage}
-                </div>
-            )}
+             </div>
         </>
     )
 }
 
-// New Layout component
-function PatrolCombatPageLayout() {
+function PatrolCombatContent() {
     const router = useRouter();
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
     const [patrol, setPatrol] = useState<ActivePatrol | null>(null);
     const [settings, setSettings] = useState<PatrolSettings | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     
-    // State for managing results and screen transitions
+    // State for managing UI flow after a turn
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
     const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string, defeatText: string } | null>(null);
     const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // Audio State
+    
     const audioRef = useRef<HTMLAudioElement>(null);
     const [hasInteracted, setHasInteracted] = useState(false);
+
     const onFirstInteraction = useCallback(() => {
-        if (!hasInteracted) setHasInteracted(true);
+        if (!hasInteracted) {
+            setHasInteracted(true);
+            const audio = audioRef.current;
+            if (audio) {
+                audio.volume = 0.2;
+                audio.play().catch(e => console.error("Audio play failed on interaction:", e));
+            }
+        }
     }, [hasInteracted]);
 
     useEffect(() => {
@@ -652,20 +709,23 @@ function PatrolCombatPageLayout() {
                 setUser(currentUser);
                 const studentMetaRef = doc(db, 'students', currentUser.uid);
                 const metaSnap = await getDoc(studentMetaRef);
-                if (metaSnap.exists()) setTeacherUid(metaSnap.data().teacherUid);
+                if (metaSnap.exists()) {
+                    setTeacherUid(metaSnap.data().teacherUid);
+                }
             } else {
                 router.push('/');
             }
         });
         return () => unsubscribe();
     }, [router]);
-
+    
     useEffect(() => {
         if (!teacherUid || !user) return;
         let unsubStudent: () => void;
         let unsubPatrol: () => void;
 
         const setupListeners = async () => {
+            setIsLoading(true);
             try {
                 const settingsData = await getPatrolSettings(teacherUid);
                 setSettings(settingsData);
@@ -678,12 +738,14 @@ function PatrolCombatPageLayout() {
                 const patrolRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
                 unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
                     if (docSnap.exists()) setPatrol(docSnap.data() as ActivePatrol);
-                    else if (!isSubmitting && !victorySummary && !defeatInfo) {
-                       router.push('/dashboard/patrols');
+                    else {
+                        if (!victorySummary && !defeatInfo) setError("Your patrol session seems to have ended.");
                     }
                 });
             } catch (err: any) {
-                // handle error
+                setError(err.message || "Failed to load patrol data.");
+            } finally {
+                setIsLoading(false);
             }
         };
 
@@ -692,15 +754,17 @@ function PatrolCombatPageLayout() {
             if (unsubStudent) unsubStudent();
             if (unsubPatrol) unsubPatrol();
         };
-    }, [teacherUid, user, router, isSubmitting, victorySummary, defeatInfo]);
+    }, [teacherUid, user, victorySummary, defeatInfo]);
 
-    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
-    
+    const handleContinue = () => {
+        setTurnResult(null);
+    };
+
     const handleFleeing = () => {
         router.push('/dashboard/patrols');
     };
-
-    if (!student || !user || !teacherUid) {
+    
+    if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
                 <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -708,63 +772,87 @@ function PatrolCombatPageLayout() {
         )
     }
 
+    if (error) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <Card className="max-w-lg text-center">
+                    <CardHeader><CardTitle>Error</CardTitle><CardDescription>{error}</CardDescription></CardHeader>
+                    <CardContent><Button onClick={() => router.push('/dashboard/patrols')}>Back to Patrol Selection</Button></CardContent>
+                </Card>
+            </div>
+        )
+    }
+
+    const difficulty = patrol?.monster.difficulty.toLowerCase() as keyof typeof locationData;
+    const locationInfo = locationData[difficulty];
+
     return (
         <div 
             className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
             onPointerDown={onFirstInteraction}
             onKeyDown={onFirstInteraction}
-            tabIndex={-1}
         >
+            {locationInfo && (
+                <Image
+                    src={locationInfo.bg}
+                    alt={`${patrol?.monster.difficulty} background`}
+                    fill
+                    className="object-cover -z-10"
+                    priority
+                />
+            )}
+            <div className="absolute inset-0 bg-black/60 -z-10" />
             <AudioPlayer 
-                musicUrl={musicUrl}
-                victorySummary={victorySummary}
-                defeatInfo={defeatInfo}
+                patrol={patrol} 
+                settings={settings} 
                 audioRef={audioRef} 
                 onFirstInteraction={onFirstInteraction} 
                 hasInteracted={hasInteracted} 
-                isSubmitting={isSubmitting}
+                victorySummary={victorySummary}
+                defeatInfo={defeatInfo}
+                isSubmitting={turnResult !== null}
             />
-            <Image
-                src={locationData[patrol?.monster.difficulty.toLowerCase() as keyof typeof locationData]?.bg || ''}
-                alt={`${patrol?.monster.difficulty} background`}
-                fill
-                className="object-cover -z-10"
-                priority
-            />
-            <div className="absolute inset-0 bg-black/60 -z-10" />
 
-             <div className="w-full max-w-4xl space-y-4">
-                {victorySummary ? (
-                    <VictoryDisplay result={victorySummary} router={router} />
-                ) : defeatInfo ? (
-                    <DefeatDisplay result={defeatInfo} monsterName={patrol?.monster.name || ''} router={router} />
-                ) : turnResult ? (
-                    <TurnResultDisplay result={turnResult} onContinue={() => setTurnResult(null)} onFlee={() => setIsFleeConfirmOpen(true)} />
-                ) : (
-                    <PatrolCombatUI 
-                        student={student}
-                        patrol={patrol}
-                        settings={settings}
-                        teacherUid={teacherUid}
-                        user={user}
-                        onTurnResult={(result) => {
-                            if (result.success === false) setIsSubmitting(true);
-                            else setTurnResult(result);
-                        }}
-                        onDefeat={setDefeatInfo}
-                        onVictory={setVictorySummary}
-                        onFleeing={handleFleeing}
-                    />
-                )}
-            </div>
+            {turnResult === null && !victorySummary && !defeatInfo ? (
+                 <PatrolCombatUI 
+                    student={student}
+                    patrol={patrol}
+                    settings={settings}
+                    teacherUid={teacherUid}
+                    user={user}
+                    onTurnResult={setTurnResult}
+                    onDefeat={setDefeatInfo}
+                    onVictory={setVictorySummary}
+                    onFleeing={handleFleeing}
+                 />
+            ) : victorySummary ? (
+                <VictoryDisplay result={victorySummary} router={router} />
+            ) : defeatInfo ? (
+                <DefeatDisplay result={defeatInfo} monsterName={patrol!.monster.name} router={router} />
+            ) : (
+                <TurnResultDisplay result={turnResult!} onContinue={handleContinue} onFlee={handleFleeing} />
+            )}
         </div>
-    )
+    );
 }
 
 export default function Page() {
     return (
         <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>}>
-            <PatrolCombatPageLayout />
+            <PatrolCombatContent />
         </Suspense>
     )
 }
+    
+
+    
+
+
+
+
+    
+
+
+    
+
+    
