@@ -7,6 +7,7 @@ import { db } from '@/lib/firebase';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '../ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { BookOpen } from 'lucide-react';
 
 interface PatrolLogEntry {
     id: string;
@@ -39,13 +40,18 @@ export function PatrolLog({ teacherUid, studentUid }: { teacherUid: string; stud
     }, [log]);
 
     return (
-        <Card className="flex flex-col h-full bg-card/80 backdrop-blur-sm min-h-[300px]">
-            <CardHeader><CardTitle>Combat Log</CardTitle></CardHeader>
+        <Card className="flex flex-col h-full bg-card/80 backdrop-blur-sm">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <BookOpen className="h-5 w-5" />
+                    Combat Log
+                </CardTitle>
+            </CardHeader>
             <CardContent className="flex-grow overflow-hidden">
-                <ScrollArea ref={scrollAreaRef} className="h-full pr-4">
+                <ScrollArea ref={scrollAreaRef} className="h-[200px] pr-4">
                     <div className="space-y-2 text-sm">
                         {log.map(entry => (
-                            <p key={entry.id} className={cn(entry.isPlayerAction ? 'text-green-300' : 'text-red-300')}>
+                            <p key={entry.id} className={cn(entry.isPlayerAction ? 'text-green-600' : 'text-red-500', 'font-semibold')}>
                                 {entry.message}
                             </p>
                         ))}
