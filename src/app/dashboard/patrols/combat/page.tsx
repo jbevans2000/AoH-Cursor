@@ -195,11 +195,10 @@ function PowerUseDialog({ isOpen, onOpenChange, student, onUsePower, hasUsedPowe
     );
 }
 
-function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioRef: React.RefObject<HTMLAudioElement>; onFirstInteraction: () => void; hasInteracted: boolean; }) {
-    const [volume, setVolume] = useState(hasInteracted ? 20 : 0); 
+function VolumeControl({ audioRef }: { audioRef: React.RefObject<HTMLAudioElement>; }) {
+    const [volume, setVolume] = useState(20);
 
     const handleVolumeChange = (value: number[]) => {
-        if (!hasInteracted) onFirstInteraction();
         const newVolume = value[0];
         setVolume(newVolume);
         if (audioRef.current) {
@@ -229,14 +228,10 @@ function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioR
     );
 }
 
-const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasInteracted }: {
-    patrol: ActivePatrol | null;
-    settings: PatrolSettings | null;
+const AudioPlayer = ({ musicUrl, audioRef }: {
+    musicUrl: string | undefined;
     audioRef: React.RefObject<HTMLAudioElement>;
-    onFirstInteraction: () => void;
-    hasInteracted: boolean;
 }) => {
-    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
     
     useEffect(() => {
         const audio = audioRef.current;
@@ -244,18 +239,23 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasIntera
 
         if (audio.src !== musicUrl) {
             audio.src = musicUrl;
+            audio.load();
+            audio.play().catch(e => {
+                console.log("Audio autoplay was likely blocked. Will play on interaction.");
+            });
         }
-        audio.play().catch(e => console.error("Audio play failed:", e));
         
         return () => {
-            audio.pause();
+            if (audio) {
+                audio.pause();
+            }
         };
     }, [musicUrl, audioRef]);
     
     return (
         <>
             <audio ref={audioRef} loop />
-            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />}
+            {musicUrl && <VolumeControl audioRef={audioRef} />}
         </>
     );
 }
@@ -333,7 +333,6 @@ function PatrolCombatContent() {
     const [answer, setAnswer] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     
-    // Dialog state
     const [isItemUseOpen, setIsItemUseOpen] = useState(false);
     const [isPowerUseOpen, setIsPowerUseOpen] = useState(false);
     const [isFleeConfirmOpen, setIsFleeConfirmOpen] = useState(false);
@@ -351,9 +350,9 @@ function PatrolCombatContent() {
         if (!hasInteracted) {
             setHasInteracted(true);
             const audio = audioRef.current;
-            if (audio) {
+            if (audio && audio.paused) {
                 audio.volume = 0.2;
-                audio.play().catch(e => console.error("Audio play failed on interaction:", e));
+                audio.play().catch(e => {});
             }
         }
     }, [hasInteracted]);
@@ -601,7 +600,10 @@ function PatrolCombatContent() {
             onPointerDown={onFirstInteraction}
             onKeyDown={onFirstInteraction}
         >
-            <AudioPlayer patrol={patrol} settings={settings} audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />
+            <AudioPlayer 
+                musicUrl={settings?.music?.[difficulty]} 
+                audioRef={audioRef} 
+            />
             {powerUseMessage && (
                 <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 rounded-lg bg-purple-600 text-white font-bold shadow-lg animate-in fade-in-20 slide-in-from-top-10">
                     <Sparkles className="inline-block mr-2" />
@@ -734,11 +736,4 @@ export default function Page() {
         </Suspense>
     )
 }
-    
-
-    
-
-
-
-
-    
+```
