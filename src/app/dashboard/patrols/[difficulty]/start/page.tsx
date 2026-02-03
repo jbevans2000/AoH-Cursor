@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -48,6 +48,7 @@ function PatrolStartContent() {
     const [errorMessage, setErrorMessage] = useState('');
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
+    const gearingUpTextFetched = useRef(false);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -69,7 +70,9 @@ function PatrolStartContent() {
     }, [router]);
 
     useEffect(() => {
-        if (!difficulty) return;
+        if (!difficulty || gearingUpTextFetched.current) return;
+        gearingUpTextFetched.current = true;
+
         const fetchGearingUpText = async () => {
             try {
                 const locationName = locationData[difficulty]?.name || 'the wilderness';
