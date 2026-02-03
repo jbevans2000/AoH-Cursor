@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, Suspense, useRef, useMemo } from 'react';
@@ -203,19 +204,28 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasIntera
 }) => {
     const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
     
-    useEffect(() => {
+     useEffect(() => {
         const audio = audioRef.current;
-        if (!audio || !musicUrl) return;
+        if (!audio) return;
 
-        if (audio.src !== musicUrl) {
-            audio.src = musicUrl;
-        }
-        if (hasInteracted) {
-             audio.play().catch(e => console.error("Audio play failed:", e));
+        if (musicUrl) {
+            if (audio.src !== musicUrl) {
+                audio.src = musicUrl;
+            }
+            if (hasInteracted && audio.paused) {
+                audio.play().catch(e => console.error("Audio play failed:", e));
+            }
+        } else {
+            audio.pause();
         }
         
         return () => {
-            audio.pause();
+             // This cleanup will run when the component unmounts, e.g., when the user leaves the page.
+             // It will NOT run on every re-render of the parent.
+            if (audio) {
+                audio.pause();
+                audio.src = '';
+            }
         };
     }, [musicUrl, audioRef, hasInteracted]);
     
@@ -730,3 +740,4 @@ export default function Page() {
         </Suspense>
     )
 }
+```
