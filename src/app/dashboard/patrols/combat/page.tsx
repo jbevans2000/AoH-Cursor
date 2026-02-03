@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, Suspense, useRef, useMemo } from 'react';
@@ -327,7 +326,7 @@ const DefeatDisplay = ({ result, monsterName, router }: { result: { summaryId?: 
     </div>
 );
 
-function PatrolCombatUI({ student, patrol, teacherUid, user, onTurnResult, onDefeat, onVictory, onFleeing }: { 
+function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, onFleeing, teacherUid, user }: { 
     student: Student;
     patrol: ActivePatrol;
     onTurnResult: (result: PatrolTurnResult) => void;
@@ -483,14 +482,14 @@ function PatrolCombatUI({ student, patrol, teacherUid, user, onTurnResult, onDef
             </AlertDialog>
             <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
             <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
-             <div className="w-full max-w-5xl space-y-4">
-                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    <Card className="lg:col-span-2 bg-card/80 backdrop-blur-sm order-2 lg:order-1">
+             <div className="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2">
+                    <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
                         <CardHeader>
                             <CardTitle>Question</CardTitle>
                             <CardDescription>{patrol.question.text}</CardDescription>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="flex-grow">
                              <Textarea
                                 value={answer}
                                 onChange={(e) => setAnswer(e.target.value)}
@@ -499,8 +498,8 @@ function PatrolCombatUI({ student, patrol, teacherUid, user, onTurnResult, onDef
                                     toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
                                 }}
                                 placeholder="Type your answer here..."
-                                rows={6}
-                                className="text-base"
+                                rows={8}
+                                className="text-base h-full"
                                 disabled={isSubmitting}
                             />
                         </CardContent>
@@ -512,20 +511,20 @@ function PatrolCombatUI({ student, patrol, teacherUid, user, onTurnResult, onDef
                             </Button>
                         </CardFooter>
                     </Card>
-
-                    <div className="lg:col-span-1 space-y-4 order-1 lg:order-2">
-                        <Card className="bg-card/80 backdrop-blur-sm text-center">
-                            <CardHeader>
-                                <CardTitle>{patrol.monster.name}</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
-                                <div className="mt-4 space-y-2">
-                                    <Label>Monster HP</Label>
-                                    <Progress value={monsterHpPercentage} className="h-4" />
-                                    <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
-                                </div>
-                                <div className="mt-4 space-y-2 text-left">
+                </div>
+                <div className="lg:col-span-1 flex flex-col gap-6">
+                     <Card className="bg-card/80 backdrop-blur-sm text-center">
+                        <CardHeader>
+                            <CardTitle>{patrol.monster.name}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
+                            <div className="mt-4 space-y-2">
+                                <Label>Monster HP</Label>
+                                <Progress value={monsterHpPercentage} className="h-4" />
+                                <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
+                            </div>
+                            <div className="mt-4 space-y-2 text-left">
                                 <Accordion type="single" collapsible>
                                     <AccordionItem value="item-1">
                                         <AccordionTrigger>View Monster Stats</AccordionTrigger>
@@ -548,7 +547,7 @@ function PatrolCombatUI({ student, patrol, teacherUid, user, onTurnResult, onDef
                                                     <ul className="space-y-1 text-xs text-muted-foreground">
                                                         {enabledPowers.map(([key, power]) => (
                                                             <li key={key}>
-                                                                <p><strong>{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}</strong>: {power.chance}% chance</p>
+                                                                <p><strong>{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}</strong>: {power.chance}% chance, {power.value}d3 effect</p>
                                                             </li>
                                                         ))}
                                                     </ul>
@@ -557,56 +556,55 @@ function PatrolCombatUI({ student, patrol, teacherUid, user, onTurnResult, onDef
                                         </AccordionContent>
                                     </AccordionItem>
                                 </Accordion>
+                            </div>
+                        </CardContent>
+                    </Card>
+                    <PatrolLog teacherUid={teacherUid} studentUid={user.uid} />
+                     <Card className="bg-card/80 backdrop-blur-sm">
+                        <CardHeader>
+                            <CardTitle className="text-center">{student.characterName}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-2 gap-4 items-center">
+                            <div className="space-y-2">
+                                <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
+                                <Progress value={studentHpPercentage} className="h-4" />
+                                <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
+                                <Progress value={studentMpPercentage} className="h-4" />
+                                <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
+                            </div>
+                            <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center border-t pt-4">
+                                <div className="space-y-1">
+                                    <Label className="text-xs">Base Attack</Label>
+                                    <p className="text-lg font-bold">{student.level * 5}</p>
                                 </div>
-                            </CardContent>
-                        </Card>
-                        <PatrolLog teacherUid={teacherUid} studentUid={user.uid} />
-                    </div>
+                                <div className="space-y-1">
+                                    <Label className="text-xs text-yellow-500">Damage Buff</Label>
+                                    <p className="text-lg font-bold">{patrol.damageBuff || 0}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-xs text-gray-400">Defense Buff</Label>
+                                    <p className="text-lg font-bold">{patrol.defenseBuff || 0}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className={cn("text-xs", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}>Shield</Label>
+                                    <p className={cn("text-lg font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
+                                </div>
+                            </div>
+                        </CardContent>
+                         <CardFooter className="justify-center gap-4 pt-4 border-t">
+                            <Button variant="outline" onClick={() => setIsPowerUseOpen(true)} disabled={isSubmitting || hasUsedPowerThisRound}>
+                                <Sparkles className="mr-2 h-4 w-4"/> Use Power
+                            </Button>
+                            <Button variant="outline" onClick={() => setIsItemUseOpen(true)} disabled={isSubmitting}>
+                                <Book className="mr-2 h-4 w-4"/> Use Item
+                            </Button>
+                        </CardFooter>
+                    </Card>
                 </div>
-                 <Card className="bg-card/80 backdrop-blur-sm">
-                    <CardHeader>
-                        <CardTitle className="text-center">{student.characterName}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center">
-                        <div className="space-y-2">
-                            <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
-                            <Progress value={studentHpPercentage} className="h-4" />
-                            <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
-                        </div>
-                        <div className="space-y-2">
-                            <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
-                            <Progress value={studentMpPercentage} className="h-4" />
-                            <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
-                        </div>
-                        <div className="col-span-2 grid grid-cols-4 gap-2">
-                            <div className="text-center space-y-1">
-                                <Label className="text-xs">Base Attack</Label>
-                                <p className="text-lg font-bold">{student.level * 5}</p>
-                            </div>
-                            <div className="text-center space-y-1">
-                                <Label className="text-xs text-yellow-500">Damage Buff</Label>
-                                <p className="text-lg font-bold">{patrol.damageBuff || 0}</p>
-                            </div>
-                            <div className="text-center space-y-1">
-                                <Label className="text-xs text-gray-400">Defense Buff</Label>
-                                <p className="text-lg font-bold">{patrol.defenseBuff || 0}</p>
-                            </div>
-                            <div className="text-center space-y-1">
-                                <Label className={cn("text-xs", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}>Shield</Label>
-                                <p className={cn("text-lg font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                     <CardFooter className="justify-center gap-4 pt-4 border-t">
-                        <Button variant="outline" onClick={() => setIsPowerUseOpen(true)} disabled={isSubmitting || hasUsedPowerThisRound}>
-                            <Sparkles className="mr-2 h-4 w-4"/> Use Power
-                        </Button>
-                        <Button variant="outline" onClick={() => setIsItemUseOpen(true)} disabled={isSubmitting}>
-                            <Book className="mr-2 h-4 w-4"/> Use Item
-                        </Button>
-                    </CardFooter>
-                </Card>
-             </div>
+            </div>
         </>
     );
 }
@@ -729,7 +727,7 @@ function PatrolCombatContent() {
         )
     }
 
-    const difficulty = patrol?.monster.difficulty.toLowerCase() as keyof typeof locationData;
+    const difficulty = patrol.monster.difficulty.toLowerCase() as keyof typeof locationData;
     const locationInfo = locationData[difficulty];
 
     return (
@@ -741,7 +739,7 @@ function PatrolCombatContent() {
             {locationInfo && (
                 <Image
                     src={locationInfo.bg}
-                    alt={`${patrol?.monster.difficulty} background`}
+                    alt={`${patrol.monster.difficulty} background`}
                     fill
                     className="object-cover -z-10"
                     priority
@@ -760,9 +758,8 @@ function PatrolCombatContent() {
                  <PatrolCombatUI 
                     student={student}
                     patrol={patrol}
-                    settings={settings}
-                    teacherUid={teacherUid}
-                    user={user}
+                    teacherUid={teacherUid!}
+                    user={user!}
                     onTurnResult={setTurnResult}
                     onDefeat={setDefeatInfo}
                     onVictory={setVictorySummary}
@@ -773,11 +770,12 @@ function PatrolCombatContent() {
             ) : defeatInfo ? (
                 <DefeatDisplay result={defeatInfo} monsterName={patrol.monster.name} router={router} />
             ) : (
-                <TurnResultDisplay result={turnResult!} onContinue={handleContinue} onFlee={() => setIsFleeConfirmOpen(true)} />
+                turnResult && <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={() => setIsFleeConfirmOpen(true)} />
             )}
         </div>
     );
 }
+
 
 export default function Page() {
     return (
@@ -797,3 +795,4 @@ export default function Page() {
 
 
     
+
