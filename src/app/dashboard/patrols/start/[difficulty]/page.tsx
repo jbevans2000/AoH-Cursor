@@ -4,10 +4,10 @@
 import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, getDoc, setDoc, collection, getDocs, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, getDocs, writeBatch, deleteDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
-import type { Monster, PatrolQuestion, PatrolSettings } from '@/lib/patrols';
+import type { Monster, PatrolQuestion } from '@/lib/patrols';
 import { generateGearingUpText, getPatrolEncounter } from '@/ai/flows/patrol-encounter-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -129,15 +129,6 @@ function PatrolStartContent() {
         }
     };
     
-    const deleteSubcollection = async (docRef: any, subcollectionName: string) => {
-        const subcollectionRef = collection(docRef, subcollectionName);
-        const snapshot = await getDocs(subcollectionRef);
-        if (snapshot.empty) return;
-        const batch = writeBatch(db);
-        snapshot.docs.forEach(doc => batch.delete(doc.ref));
-        await batch.commit();
-    };
-
     const handleBeginCombat = async () => {
         if (!teacherUid || !user || !encounterData) return;
         setStep('loading');
@@ -145,11 +136,22 @@ function PatrolStartContent() {
             const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
             const patrolDocRef = doc(studentRef, 'patrols', 'active_patrol');
 
+            // --- MORE ROBUST CLEANUP ---
             const oldPatrolSnap = await getDoc(patrolDocRef);
             if (oldPatrolSnap.exists()) {
-                await deleteSubcollection(patrolDocRef, 'log');
+                // Delete the log subcollection first
+                const logRef = collection(patrolDocRef, 'log');
+                const logSnapshot = await getDocs(logRef);
+                const batch = writeBatch(db);
+                logSnapshot.forEach(logDoc => batch.delete(logDoc.ref));
+                await batch.commit(); // Commit deletions of subcollection
+                
+                // Now delete the main document
+                await deleteDoc(patrolDocRef);
             }
+            // --- END CLEANUP ---
 
+            // Recreate the document with fresh data
             await setDoc(patrolDocRef, {
                 ...encounterData,
                 monsterCurrentHp: encounterData.monster.maxHp,
