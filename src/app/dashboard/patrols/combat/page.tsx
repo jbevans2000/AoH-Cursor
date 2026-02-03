@@ -263,7 +263,7 @@ const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstIn
             }
         }
     }, [musicUrl, hasInteracted, victorySummary, defeatInfo, isSubmitting, audioRef]);
-    
+
     useEffect(() => {
         const audio = audioRef.current;
         return () => {
@@ -281,6 +281,7 @@ const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstIn
         </>
     );
 }
+
 
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
     <div className="text-center p-4 space-y-4 animate-in fade-in-50">
@@ -342,97 +343,36 @@ const DefeatDisplay = ({ result, monsterName, router }: { result: { summaryId?: 
     </div>
 );
 
-function PatrolCombatContent() {
-    const router = useRouter();
+// This is the main component for the combat UI, without audio logic.
+function PatrolCombatUI({ 
+    student, 
+    patrol, 
+    settings,
+    teacherUid,
+    user,
+    onTurnResult,
+    onDefeat,
+    onVictory,
+    onFleeing
+}: {
+    student: Student | null,
+    patrol: ActivePatrol | null,
+    settings: PatrolSettings | null,
+    teacherUid: string | null,
+    user: User | null,
+    onTurnResult: (result: PatrolTurnResult) => void,
+    onDefeat: (info: { summaryId: string, defeatText: string }) => void,
+    onVictory: (result: PatrolTurnResult) => void,
+    onFleeing: () => void,
+}) {
     const { toast } = useToast();
-    const [user, setUser] = useState<User | null>(null);
-    const [teacherUid, setTeacherUid] = useState<string | null>(null);
-    const [student, setStudent] = useState<Student | null>(null);
-    const [patrol, setPatrol] = useState<ActivePatrol | null>(null);
-    const [settings, setSettings] = useState<PatrolSettings | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
     const [answer, setAnswer] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
     const [isItemUseOpen, setIsItemUseOpen] = useState(false);
     const [isPowerUseOpen, setIsPowerUseOpen] = useState(false);
     const [isFleeConfirmOpen, setIsFleeConfirmOpen] = useState(false);
     const [isFleeing, setIsFleeing] = useState(false);
-    
     const [powerUseMessage, setPowerUseMessage] = useState<string | null>(null);
-
-    const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
-    const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string, defeatText: string } | null>(null);
-    const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
-    const audioRef = useRef<HTMLAudioElement>(null);
-    const [hasInteracted, setHasInteracted] = useState(false);
-
-    const onFirstInteraction = useCallback(() => {
-        if (!hasInteracted) {
-            setHasInteracted(true);
-        }
-    }, [hasInteracted]);
-    
-    useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            if (currentUser) {
-                setUser(currentUser);
-                const studentMetaRef = doc(db, 'students', currentUser.uid);
-                const metaSnap = await getDoc(studentMetaRef);
-                if (metaSnap.exists()) {
-                    setTeacherUid(metaSnap.data().teacherUid);
-                }
-            } else {
-                router.push('/');
-            }
-        });
-        return () => unsubscribe();
-    }, [router]);
-    
-    useEffect(() => {
-        if (!teacherUid || !user) return;
-        let unsubStudent: (() => void) | undefined;
-        let unsubPatrol: (() => void) | undefined;
-
-        const setupListeners = async () => {
-            setIsLoading(true);
-            try {
-                const settingsData = await getPatrolSettings(teacherUid);
-                setSettings(settingsData);
-
-                const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
-                unsubStudent = onSnapshot(studentRef, (docSnap) => {
-                    if (docSnap.exists()) {
-                        const studentData = { uid: docSnap.id, ...docSnap.data() } as Student;
-                        setStudent(studentData);
-                    }
-                });
-
-                const patrolRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
-                unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
-                    if (docSnap.exists()) {
-                        setPatrol(docSnap.data() as ActivePatrol);
-                    } else {
-                        if (!isSubmitting && !victorySummary && !defeatInfo) {
-                           setError("Your patrol session could not be found. It may have ended.");
-                        }
-                    }
-                });
-            } catch (err: any) {
-                setError(err.message || "Failed to load patrol data.");
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        setupListeners();
-        return () => {
-            if (unsubStudent) unsubStudent();
-            if (unsubPatrol) unsubPatrol();
-        };
-    }, [teacherUid, user, isSubmitting, victorySummary, defeatInfo]);
-
 
     const handleSubmitAnswer = useCallback(async () => {
         if (!answer.trim() || !teacherUid || !user) {
@@ -444,9 +384,8 @@ function PatrolCombatContent() {
             return;
         }
 
-        onFirstInteraction();
         setIsSubmitting(true);
-        setTurnResult(null);
+        onTurnResult({ success: false }); // Indicate a new turn is processing
 
         try {
             const result = await handlePatrolTurn({
@@ -459,11 +398,11 @@ function PatrolCombatContent() {
 
             if (result.success) {
                 if (result.isDefeated && result.summaryId && result.defeatText) {
-                    setDefeatInfo({ summaryId: result.summaryId, defeatText: result.defeatText });
+                    onDefeat({ summaryId: result.summaryId, defeatText: result.defeatText });
                 } else if (result.monsterDefeated) {
-                    setVictorySummary(result);
+                    onVictory(result);
                 } else {
-                    setTurnResult(result);
+                    onTurnResult(result);
                 }
             } else {
                 throw new Error(result.error);
@@ -473,14 +412,8 @@ function PatrolCombatContent() {
         } finally {
             setIsSubmitting(false);
         }
-    }, [answer, toast, teacherUid, user, onFirstInteraction]);
+    }, [answer, toast, teacherUid, user, onTurnResult, onDefeat, onVictory]);
 
-
-    const handleContinue = () => {
-        setTurnResult(null);
-        setIsSubmitting(false);
-    };
-    
     const handleUseItem = async (itemId: string) => {
         if (!teacherUid || !user) return;
         setIsSubmitting(true);
@@ -532,11 +465,7 @@ function PatrolCombatContent() {
         try {
             const result = await fleePatrol(teacherUid, user.uid);
             if (result.success) {
-                toast({
-                    title: 'Fled from Battle',
-                    description: result.goldLost > 0 ? `In your haste, you dropped ${result.goldLost} Gold!` : 'You escaped safely!',
-                });
-                router.push('/dashboard/patrols');
+                onFleeing();
             } else {
                 throw new Error(result.error);
             }
@@ -552,100 +481,42 @@ function PatrolCombatContent() {
         return patrol.powerUsersThisRound.includes(user.uid);
     }, [patrol, user]);
 
-    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
-    
-    if (isLoading) {
+    if (!patrol || !student) {
         return (
             <div className="flex items-center justify-center min-h-screen">
                 <Loader2 className="h-16 w-16 animate-spin text-primary" />
             </div>
-        )
+        );
     }
     
-    if (error) {
-        return (
-            <div className="flex items-center justify-center min-h-screen">
-                <Card className="max-w-lg text-center">
-                    <CardHeader>
-                        <CardTitle>Error</CardTitle>
-                        <CardDescription>{error}</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Button onClick={() => router.push('/dashboard/patrols')}>Back to Patrol Selection</Button>
-                    </CardContent>
-                </Card>
-            </div>
-        )
-    }
-
-    if (!patrol || !student || !settings) {
-         return (
-            <div className="flex items-center justify-center min-h-screen">
-                <p>Loading patrol session...</p>
-            </div>
-        )
-    }
-    
-    const difficulty = patrol.monster.difficulty.toLowerCase() as keyof typeof locationData;
-    const locationInfo = locationData[difficulty];
-
     const monsterHpPercentage = (patrol.monsterCurrentHp / patrol.monster.maxHp) * 100;
     const studentHpPercentage = (student.hp / student.maxHp) * 100;
     const studentMpPercentage = (student.mp / student.maxMp) * 100;
 
     return (
         <>
-        <AlertDialog open={isFleeConfirmOpen} onOpenChange={setIsFleeConfirmOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Are you sure you want to flee?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        You will escape the battle, but you may lose some gold in your haste! You will not receive any rewards for this patrol.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel disabled={isFleeing}>Stay and Fight</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleFlee} disabled={isFleeing} className="bg-destructive hover:bg-destructive/90">
-                        {isFleeing && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                        Flee Battle
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
-         <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
-         <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
-         <div 
-            className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
-            onPointerDown={onFirstInteraction}
-            onKeyDown={onFirstInteraction}
-            tabIndex={-1}
-        >
-            <AudioPlayer 
-                musicUrl={musicUrl}
-                victorySummary={victorySummary}
-                defeatInfo={defeatInfo}
-                audioRef={audioRef} 
-                onFirstInteraction={onFirstInteraction} 
-                hasInteracted={hasInteracted} 
-                isSubmitting={isSubmitting}
-            />
-            {powerUseMessage && (
-                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 rounded-lg bg-purple-600 text-white font-bold shadow-lg animate-in fade-in-20 slide-in-from-top-10">
-                    <Sparkles className="inline-block mr-2" />
-                    {powerUseMessage}
-                </div>
-            )}
-            <Image
-                src={locationInfo.bg}
-                alt={`${patrol.monster.difficulty} background`}
-                fill
-                className="object-cover -z-10"
-                priority
-            />
-             <div className="absolute inset-0 bg-black/60 -z-10" />
-             <div className="w-full max-w-4xl space-y-4">
+            <AlertDialog open={isFleeConfirmOpen} onOpenChange={setIsFleeConfirmOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure you want to flee?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            You will escape the battle, but you may lose some gold in your haste! You will not receive any rewards for this patrol.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isFleeing}>Stay and Fight</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleFlee} disabled={isFleeing} className="bg-destructive hover:bg-destructive/90">
+                            {isFleeing && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                            Flee Battle
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
+            <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
+            <div className="w-full max-w-4xl space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                    <Card className="md:col-span-1 bg-card/80 backdrop-blur-sm text-center">
+                     <Card className="md:col-span-1 bg-card/80 backdrop-blur-sm text-center">
                         <CardHeader>
                             <CardTitle>{patrol.monster.name}</CardTitle>
                         </CardHeader>
@@ -663,17 +534,11 @@ function PatrolCombatContent() {
                             <div className="flex justify-between items-center">
                                 <CardTitle>Question</CardTitle>
                             </div>
-                             <CardDescription>{patrol.question.text}</CardDescription>
+                            <CardDescription>{patrol.question.text}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            {victorySummary ? (
-                                <VictoryDisplay result={victorySummary} router={router} />
-                            ) : defeatInfo ? (
-                                <DefeatDisplay result={defeatInfo} monsterName={patrol.monster.name} router={router} />
-                            ) : turnResult ? (
-                                <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={() => setIsFleeConfirmOpen(true)} />
-                            ) : isSubmitting ? (
-                                 <div className="flex items-center justify-center h-48">
+                            {isSubmitting ? (
+                                <div className="flex items-center justify-center h-48">
                                     <Loader2 className="h-12 w-12 animate-spin text-primary" />
                                 </div>
                             ) : (
@@ -691,11 +556,11 @@ function PatrolCombatContent() {
                                 />
                             )}
                         </CardContent>
-                        {!victorySummary && !defeatInfo && !turnResult && !isSubmitting && (
+                        {!isSubmitting && (
                              <CardFooter className="flex justify-between items-center">
                                 <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
-                                <Button size="lg" disabled={isSubmitting} onClick={() => handleSubmitAnswer()}>
-                                    {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
+                                <Button size="lg" disabled={isSubmitting} onClick={handleSubmitAnswer}>
+                                    <Send className="mr-2 h-5 w-5"/>
                                     Submit Answer
                                 </Button>
                             </CardFooter>
@@ -747,17 +612,136 @@ function PatrolCombatContent() {
                         </Button>
                     </CardFooter>
                 </Card>
-             </div>
-        </div>
+            </div>
+            {powerUseMessage && (
+                <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 rounded-lg bg-purple-600 text-white font-bold shadow-lg animate-in fade-in-20 slide-in-from-top-10">
+                    <Sparkles className="inline-block mr-2" />
+                    {powerUseMessage}
+                </div>
+            )}
         </>
-    );
+    )
 }
 
+// New Layout component
+function PatrolCombatPageLayout() {
+    const router = useRouter();
+    const [user, setUser] = useState<User | null>(null);
+    const [teacherUid, setTeacherUid] = useState<string | null>(null);
+    const [student, setStudent] = useState<Student | null>(null);
+    const [patrol, setPatrol] = useState<ActivePatrol | null>(null);
+    const [settings, setSettings] = useState<PatrolSettings | null>(null);
+    
+    // State for managing results and screen transitions
+    const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
+    const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string, defeatText: string } | null>(null);
+    const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
+
+    // Audio State
+    const audioRef = useRef<HTMLAudioElement>(null);
+    const [hasInteracted, setHasInteracted] = useState(false);
+    const onFirstInteraction = useCallback(() => {
+        if (!hasInteracted) setHasInteracted(true);
+    }, [hasInteracted]);
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            if (currentUser) {
+                setUser(currentUser);
+                const studentMetaRef = doc(db, 'students', currentUser.uid);
+                const metaSnap = await getDoc(studentMetaRef);
+                if (metaSnap.exists()) setTeacherUid(metaSnap.data().teacherUid);
+            } else {
+                router.push('/');
+            }
+        });
+        return () => unsubscribe();
+    }, [router]);
+
+    useEffect(() => {
+        if (!teacherUid || !user) return;
+        const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
+        const unsubStudent = onSnapshot(studentRef, (docSnap) => {
+            if (docSnap.exists()) setStudent(docSnap.data() as Student);
+        });
+
+        const patrolRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
+        const unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
+            if (docSnap.exists()) setPatrol(docSnap.data() as ActivePatrol);
+        });
+
+        getPatrolSettings(teacherUid).then(setSettings);
+        
+        return () => { unsubStudent(); unsubPatrol(); };
+    }, [teacherUid, user]);
+
+    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
+    
+    const handleFleeing = () => {
+        router.push('/dashboard/patrols');
+    };
+
+    if (!patrol || !student || !user || !teacherUid) {
+        // This covers the initial loading state.
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <Loader2 className="h-16 w-16 animate-spin text-primary" />
+            </div>
+        )
+    }
+
+    return (
+        <div 
+            className="relative flex min-h-screen w-full flex-col items-center justify-center p-4"
+            onPointerDown={onFirstInteraction}
+            onKeyDown={onFirstInteraction}
+            tabIndex={-1}
+        >
+            <AudioPlayer 
+                musicUrl={musicUrl}
+                victorySummary={victorySummary}
+                defeatInfo={defeatInfo}
+                audioRef={audioRef} 
+                onFirstInteraction={onFirstInteraction} 
+                hasInteracted={hasInteracted} 
+                isSubmitting={turnResult?.success === false} // Pass submitting state to audio player
+            />
+            <Image
+                src={locationData[patrol.monster.difficulty.toLowerCase() as keyof typeof locationData].bg}
+                alt={`${patrol.monster.difficulty} background`}
+                fill
+                className="object-cover -z-10"
+                priority
+            />
+            <div className="absolute inset-0 bg-black/60 -z-10" />
+
+            {victorySummary ? (
+                <VictoryDisplay result={victorySummary} router={router} />
+            ) : defeatInfo ? (
+                <DefeatDisplay result={defeatInfo} monsterName={patrol.monster.name} router={router} />
+            ) : turnResult ? (
+                <TurnResultDisplay result={turnResult} onContinue={() => setTurnResult(null)} onFlee={handleFleeing} />
+            ) : (
+                <PatrolCombatUI 
+                    student={student}
+                    patrol={patrol}
+                    settings={settings}
+                    teacherUid={teacherUid}
+                    user={user}
+                    onTurnResult={setTurnResult}
+                    onDefeat={setDefeatInfo}
+                    onVictory={setVictorySummary}
+                    onFleeing={handleFleeing}
+                />
+            )}
+        </div>
+    )
+}
 
 export default function Page() {
     return (
         <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>}>
-            <PatrolCombatContent />
+            <PatrolCombatPageLayout />
         </Suspense>
     )
 }
