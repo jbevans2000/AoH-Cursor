@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, Suspense, useRef, useMemo } from 'react';
@@ -487,21 +488,25 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
                     <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
                         <CardHeader>
                             <CardTitle>Question</CardTitle>
-                            <CardDescription>{patrol.question.text}</CardDescription>
                         </CardHeader>
-                        <CardContent className="flex-grow">
-                             <Textarea
-                                value={answer}
-                                onChange={(e) => setAnswer(e.target.value)}
-                                onPaste={(e) => {
-                                    e.preventDefault();
-                                    toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
-                                }}
-                                placeholder="Type your answer here..."
-                                rows={8}
-                                className="text-base h-full"
-                                disabled={isSubmitting}
-                            />
+                        <CardContent className="flex-grow flex flex-col gap-4">
+                            <div className="flex-grow flex items-center justify-center p-4 bg-secondary/30 rounded-md min-h-[200px]">
+                                <p className="text-2xl font-semibold text-center">{patrol.question.text}</p>
+                            </div>
+                            <div>
+                                <Textarea
+                                    value={answer}
+                                    onChange={(e) => setAnswer(e.target.value)}
+                                    onPaste={(e) => {
+                                        e.preventDefault();
+                                        toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
+                                    }}
+                                    placeholder="Type your answer here..."
+                                    rows={4}
+                                    className="text-base"
+                                    disabled={isSubmitting}
+                                />
+                            </div>
                         </CardContent>
                         <CardFooter className="flex justify-between items-center">
                             <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
@@ -564,35 +569,37 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
                         <CardHeader>
                             <CardTitle className="text-center">{student.characterName}</CardTitle>
                         </CardHeader>
-                        <CardContent className="grid grid-cols-2 gap-4 items-center">
-                            <div className="space-y-2">
-                                <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
-                                <Progress value={studentHpPercentage} className="h-4" />
-                                <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
-                                <Progress value={studentMpPercentage} className="h-4" />
-                                <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
-                            </div>
-                            <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center border-t pt-4">
-                                <div className="space-y-1">
-                                    <Label className="text-xs">Base Attack</Label>
-                                    <p className="text-lg font-bold">{student.level * 5}</p>
+                        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-center">
+                            <div className="col-span-2 grid grid-cols-2 gap-4">
+                                 <div className="space-y-2">
+                                    <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
+                                    <Progress value={studentHpPercentage} className="h-4" />
+                                    <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
                                 </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs text-yellow-500">Damage Buff</Label>
-                                    <p className="text-lg font-bold">{patrol.damageBuff || 0}</p>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs text-gray-400">Defense Buff</Label>
-                                    <p className="text-lg font-bold">{patrol.defenseBuff || 0}</p>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className={cn("text-xs", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}>Shield</Label>
-                                    <p className={cn("text-lg font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
+                                <div className="space-y-2">
+                                    <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
+                                    <Progress value={studentMpPercentage} className="h-4" />
+                                    <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
                                 </div>
                             </div>
+                            <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                                 <div className="space-y-2">
+                                    <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
+                                     <p className="text-2xl font-bold">{student.level * 5}</p>
+                                 </div>
+                                 <div className="space-y-2">
+                                    <Label className="flex items-center justify-center gap-2 text-yellow-500"><Shield/> Damage Buff</Label>
+                                     <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
+                                 </div>
+                                 <div className="space-y-2">
+                                    <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
+                                     <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
+                                 </div>
+                                <div className="space-y-2">
+                                    <Label className={cn("flex items-center justify-center gap-2", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}><Shield/> Shield</Label>
+                                    <p className={cn("text-2xl font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
+                                </div>
+                             </div>
                         </CardContent>
                          <CardFooter className="justify-center gap-4 pt-4 border-t">
                             <Button variant="outline" onClick={() => setIsPowerUseOpen(true)} disabled={isSubmitting || hasUsedPowerThisRound}>
@@ -722,11 +729,11 @@ function PatrolCombatContent() {
     if (!patrol || !student) {
          return (
             <div className="flex items-center justify-center min-h-screen">
-                <Loader2 className="h-16 w-16 animate-spin text-primary" />
+                <p>Loading patrol session...</p>
             </div>
         )
     }
-
+    
     const difficulty = patrol.monster.difficulty.toLowerCase() as keyof typeof locationData;
     const locationInfo = locationData[difficulty];
 
@@ -736,6 +743,7 @@ function PatrolCombatContent() {
             onPointerDown={onFirstInteraction}
             onKeyDown={onFirstInteraction}
         >
+            <AudioPlayer patrol={patrol} settings={settings} audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />
             {locationInfo && (
                 <Image
                     src={locationInfo.bg}
@@ -746,13 +754,6 @@ function PatrolCombatContent() {
                 />
             )}
             <div className="absolute inset-0 bg-black/60 -z-10" />
-            <AudioPlayer 
-                patrol={patrol} 
-                settings={settings} 
-                audioRef={audioRef} 
-                onFirstInteraction={onFirstInteraction} 
-                hasInteracted={hasInteracted} 
-            />
 
             {turnResult === null && !victorySummary && !defeatInfo ? (
                  <PatrolCombatUI 
@@ -796,3 +797,4 @@ export default function Page() {
 
     
 
+    
