@@ -133,15 +133,15 @@ function PatrolStartContent() {
         if (!teacherUid || !user || !encounterData) return;
         setStep('loading');
         try {
-            const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
-            const patrolDocRef = doc(studentRef, 'patrols', 'active_patrol');
+            const patrolDocRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
     
-            // Clear the log subcollection of any existing patrol
+            // *** FIX: Explicitly delete documents in the log subcollection first ***
             const logRef = collection(patrolDocRef, 'log');
             const logSnapshot = await getDocs(logRef);
             if (!logSnapshot.empty) {
-                const deletePromises = logSnapshot.docs.map(logDoc => deleteDoc(logDoc.ref));
-                await Promise.all(deletePromises);
+                const batch = writeBatch(db);
+                logSnapshot.docs.forEach(logDoc => batch.delete(logDoc.ref));
+                await batch.commit();
             }
     
             // Now, set the new patrol data, overwriting the existing document
