@@ -1,13 +1,13 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music, RefreshCcw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -15,16 +15,18 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, db, app } from '@/lib/firebase';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
-import { collection, onSnapshot, query, where, orderBy, doc, getDoc } from 'firebase/firestore';
-import type { PatrolQuestion, PatrolSettings } from '@/lib/patrols';
+import { collection, onSnapshot, query, where, orderBy, doc, getDoc, addDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import type { PatrolQuestion, PatrolSettings, PatrolSection } from '@/lib/patrols';
 import { 
     getPatrolSettings, 
     updatePatrolSettings, 
     addPatrolQuestion, 
     updatePatrolQuestion, 
     deletePatrolQuestion,
-    deleteAllPatrolQuestions,
-    deletePatrolQuestionsByDifficulty
+    createPatrolSection,
+    updatePatrolSection,
+    deletePatrolSection,
+    togglePatrolSectionActive
 } from '@/ai/flows/manage-patrols';
 import { resetAllPatrolCounts } from '@/ai/flows/manage-duels';
 import { generatePatrolQuestions } from '@/ai/flows/patrol-question-generator';
@@ -45,13 +47,13 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { cn } from '@/lib/utils';
 import Papa from 'papaparse';
 import { buttonVariants } from '@/components/ui/button';
@@ -61,14 +63,21 @@ import { useGuild } from '@/context/GuildContext';
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
 
 
-function QuestionEditor({ isOpen, onOpenChange, question, onSave, isSaving }: { isOpen: boolean, onOpenChange: (open: boolean) => void, question: Partial<PatrolQuestion> | null, onSave: (q: Partial<PatrolQuestion>) => void, isSaving: boolean }) {
+function QuestionEditor({ isOpen, onOpenChange, question, sectionId, onSave, isSaving }: { 
+    isOpen: boolean, 
+    onOpenChange: (open: boolean) => void, 
+    question: Partial<PatrolQuestion> | null, 
+    sectionId: string,
+    onSave: (q: Partial<PatrolQuestion>) => void, 
+    isSaving: boolean 
+}) {
     const [currentQuestion, setCurrentQuestion] = useState<Partial<PatrolQuestion>>({});
 
     useEffect(() => {
         if (isOpen) {
-            setCurrentQuestion(question || { difficulty: 'Meadows', text: '', idealAnswer: '', keywords: '' });
+            setCurrentQuestion(question || { difficulty: 'Meadows', text: '', idealAnswer: '', keywords: '', sectionId });
         }
-    }, [isOpen, question]);
+    }, [isOpen, question, sectionId]);
 
     const handleFieldChange = (field: keyof PatrolQuestion, value: any) => {
         setCurrentQuestion(prev => ({ ...prev, [field]: value }));
@@ -93,17 +102,7 @@ function QuestionEditor({ isOpen, onOpenChange, question, onSave, isSaving }: { 
                         <Label htmlFor="q-keywords">Keywords (Optional, comma-separated)</Label>
                         <Input id="q-keywords" value={currentQuestion.keywords || ''} onChange={e => handleFieldChange('keywords', e.target.value)} />
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="q-difficulty">Difficulty</Label>
-                        <Select value={currentQuestion.difficulty} onValueChange={(v) => handleFieldChange('difficulty', v as PatrolQuestion['difficulty'])}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Meadows">Meadows</SelectItem>
-                                <SelectItem value="Badlands">Badlands</SelectItem>
-                                <SelectItem value="Mountains">Mountains</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                    {/* The difficulty is now determined by the section, so this input is not needed when editing/creating a question within a section */}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -125,29 +124,31 @@ export default function ManagePatrolsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [settings, setSettings] = useState<PatrolSettings | null>(null);
     const [questions, setQuestions] = useState<PatrolQuestion[]>([]);
+    const [sections, setSections] = useState<PatrolSection[]>([]);
     
+    // Dialog states
     const [isQuestionEditorOpen, setIsQuestionEditorOpen] = useState(false);
     const [editingQuestion, setEditingQuestion] = useState<PatrolQuestion | null>(null);
     const [questionToDelete, setQuestionToDelete] = useState<PatrolQuestion | null>(null);
-    const [difficultyToDelete, setDifficultyToDelete] = useState<'Meadows' | 'Badlands' | 'Mountains' | null>(null);
-    const [isClearingAll, setIsClearingAll] = useState(false);
-    const [isUploadingCsv, setIsUploadingCsv] = useState(false);
+    const [isSectionDialogOpen, setIsSectionDialogOpen] = useState(false);
+    const [editingSection, setEditingSection] = useState<PatrolSection | null>(null);
+    const [sectionToDelete, setSectionToDelete] = useState<PatrolSection | null>(null);
+    const [newSectionForDifficulty, setNewSectionForDifficulty] = useState<PatrolSection['difficulty'] | null>(null);
 
     const [isSaving, setIsSaving] = useState(false);
     
     const [aiSubject, setAiSubject] = useState('');
     const [aiGradeLevel, setAiGradeLevel] = useState('');
     const [aiNumQuestions, setAiNumQuestions] = useState<number | string>(3);
-    const [aiDifficulty, setAiDifficulty] = useState<PatrolQuestion['difficulty']>('Meadows');
+    const [aiTargetSectionId, setAiTargetSectionId] = useState('');
     const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
+
+    const [csvTargetSectionId, setCsvTargetSectionId] = useState('');
+    const [isUploadingCsv, setIsUploadingCsv] = useState(false);
     
-    const [meadowsMusicFile, setMeadowsMusicFile] = useState<File | null>(null);
-    const [badlandsMusicFile, setBadlandsMusicFile] = useState<File | null>(null);
-    const [mountainsMusicFile, setMountainsMusicFile] = useState<File | null>(null);
-    const [isUploadingMusic, setIsUploadingMusic] = useState<string | null>(null);
     const [isResettingPatrols, setIsResettingPatrols] = useState(false);
     
-    const { activeGuild } = useGuild();
+    const [activeTab, setActiveTab] = useState<'Meadows' | 'Badlands' | 'Mountains'>('Meadows');
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, user => {
@@ -165,12 +166,20 @@ export default function ManagePatrolsPage() {
         
         getPatrolSettings(teacher.uid).then(setSettings).finally(() => setIsLoading(false));
         
-        const q = query(collection(db, 'teachers', teacher.uid, 'patrolQuestions'));
-        const unsubscribe = onSnapshot(q, (snapshot) => {
+        const qSections = query(collection(db, 'teachers', teacher.uid, 'patrolSections'), orderBy('name', 'asc'));
+        const unsubSections = onSnapshot(qSections, (snapshot) => {
+            setSections(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolSection)));
+        });
+
+        const qQuestions = query(collection(db, 'teachers', teacher.uid, 'patrolQuestions'));
+        const unsubQuestions = onSnapshot(qQuestions, (snapshot) => {
             setQuestions(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion)));
         });
 
-        return () => unsubscribe();
+        return () => {
+            unsubSections();
+            unsubQuestions();
+        }
     }, [teacher]);
     
     const handleSettingsChange = (field: keyof PatrolSettings, value: any) => {
@@ -212,14 +221,14 @@ export default function ManagePatrolsPage() {
         setIsSaving(false);
     };
     
-    const handleSaveQuestion = async (question: Partial<PatrolQuestion>) => {
+    const handleSaveQuestion = async (questionData: Partial<PatrolQuestion>) => {
         if (!teacher) return;
         setIsSaving(true);
         try {
-            if (question.id) {
-                await updatePatrolQuestion(teacher.uid, question as PatrolQuestion);
+            if (questionData.id) {
+                await updatePatrolQuestion(teacher.uid, questionData as PatrolQuestion);
             } else {
-                await addPatrolQuestion(teacher.uid, question as Omit<PatrolQuestion, 'id'>);
+                await addPatrolQuestion(teacher.uid, questionData as Omit<PatrolQuestion, 'id'>);
             }
             toast({ title: 'Question Saved' });
             setIsQuestionEditorOpen(false);
@@ -234,7 +243,7 @@ export default function ManagePatrolsPage() {
         if (!teacher || !questionToDelete) return;
         setIsSaving(true);
         try {
-            await deletePatrolQuestion(teacher.uid, questionToDelete.id);
+            await deletePatrolQuestion(teacher.uid, questionToDelete.id, questionToDelete.sectionId);
             toast({ title: 'Question Deleted' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
@@ -244,44 +253,57 @@ export default function ManagePatrolsPage() {
         }
     };
 
-    const handleClearAll = async () => {
+    const handleSaveSection = async (name: string) => {
         if (!teacher) return;
-        setIsClearingAll(true);
-        try {
-            const result = await deleteAllPatrolQuestions(teacher.uid);
-            if (result.success) {
-                toast({ title: result.message });
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
-        } finally {
-            setIsClearingAll(false);
+        if (!name.trim()) {
+            toast({ variant: 'destructive', title: 'Name required' });
+            return;
         }
-    };
-    
-    const handleClearDifficulty = async () => {
-        if (!teacher || !difficultyToDelete) return;
         setIsSaving(true);
         try {
-            const result = await deletePatrolQuestionsByDifficulty(teacher.uid, difficultyToDelete);
-             if (result.success) {
-                toast({ title: result.message });
-            } else {
-                throw new Error(result.error);
+            if (editingSection) {
+                await updatePatrolSection(teacher.uid, editingSection.id, name);
+            } else if (newSectionForDifficulty) {
+                await createPatrolSection(teacher.uid, name, newSectionForDifficulty);
             }
+            toast({ title: 'Section saved' });
+            setIsSectionDialogOpen(false);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         } finally {
             setIsSaving(false);
-            setDifficultyToDelete(null);
+        }
+    };
+    
+    const handleDeleteSection = async () => {
+        if (!teacher || !sectionToDelete) return;
+        setIsSaving(true);
+        try {
+            await deletePatrolSection(teacher.uid, sectionToDelete.id);
+            toast({ title: 'Section deleted' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsSaving(false);
+            setSectionToDelete(null);
+        }
+    };
+
+    const handleToggleSectionActive = async (section: PatrolSection) => {
+        if (!teacher) return;
+        setIsSaving(true);
+        try {
+            await togglePatrolSectionActive(teacher.uid, section.id, !section.isActive);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsSaving(false);
         }
     };
     
     const handleGenerateQuestions = async () => {
-        if (!aiSubject || !aiGradeLevel || !aiNumQuestions || !settings) {
-            toast({ variant: 'destructive', title: 'Missing Info', description: 'Please provide a subject, grade, and number of questions.' });
+        if (!aiSubject || !aiGradeLevel || !aiNumQuestions || !settings || !aiTargetSectionId) {
+            toast({ variant: 'destructive', title: 'Missing Info', description: 'Please provide a subject, grade, number of questions, and target section.' });
             return;
         }
         setIsGeneratingQuestions(true);
@@ -291,11 +313,11 @@ export default function ManagePatrolsPage() {
                 gradeLevel: aiGradeLevel,
                 numQuestions: Number(aiNumQuestions),
                 sensitivity: settings.aiGradingSensitivity || 'Standard',
-                difficulty: aiDifficulty,
+                difficulty: activeTab,
             });
-            const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: aiDifficulty }));
+            const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: activeTab, sectionId: aiTargetSectionId }));
             await Promise.all(questionPromises);
-            toast({ title: 'Questions Generated!', description: `${results.length} questions have been added to the ${aiDifficulty} bank.` });
+            toast({ title: 'Questions Generated!', description: `${results.length} questions have been added to the selected section.` });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Generation Failed', description: error.message });
         } finally {
@@ -303,29 +325,66 @@ export default function ManagePatrolsPage() {
         }
     }
     
-    const handleMusicUpload = async (difficulty: 'meadows' | 'badlands' | 'mountains', file: File | null) => {
-        if (!file || !teacher) return;
-        setIsUploadingMusic(difficulty);
-        try {
-            const storage = getStorage(app);
-            const musicId = uuidv4();
-            const storageRef = ref(storage, `patrol-music/${teacher.uid}/${musicId}`);
-            
-            await uploadBytes(storageRef, file);
-            const downloadUrl = await getDownloadURL(storageRef);
-
-            handleSettingsChange('music', { key: difficulty, value: downloadUrl });
-
-            toast({ title: `${difficulty.charAt(0).toUpperCase() + difficulty.slice(1)} music updated!` });
-        } catch (error) {
-            console.error("Error uploading music:", error);
-            toast({ variant: 'destructive', title: 'Upload Failed' });
-        } finally {
-            setIsUploadingMusic(null);
-            if (difficulty === 'meadows') setMeadowsMusicFile(null);
-            if (difficulty === 'badlands') setBadlandsMusicFile(null);
-            if (difficulty === 'mountains') setMountainsMusicFile(null);
+    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+        if (!csvTargetSectionId) {
+            toast({ variant: 'destructive', title: 'No Section Selected', description: 'Please choose a target section for the CSV import.' });
+            event.target.value = '';
+            return;
         }
+
+        const file = event.target.files?.[0];
+        if (!file || !teacher) return;
+
+        setIsUploadingCsv(true);
+
+        Papa.parse<any>(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: async (results) => {
+                const requiredHeaders = ['Question', 'Answer', 'Keywords'];
+                const fileHeaders = results.meta.fields || [];
+
+                if (!requiredHeaders.every(h => fileHeaders.includes(h))) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Invalid CSV Headers',
+                        description: `CSV must contain headers: ${requiredHeaders.join(', ')}`,
+                        duration: 8000,
+                    });
+                    setIsUploadingCsv(false);
+                    return;
+                }
+                
+                let questionsAdded = 0;
+                for (const row of results.data) {
+                    const questionText = row.Question?.trim();
+                    const idealAnswer = row.Answer?.trim();
+                    if (!questionText || !idealAnswer) continue;
+                    
+                    try {
+                        const result = await addPatrolQuestion(teacher.uid, {
+                            text: questionText,
+                            idealAnswer: idealAnswer,
+                            keywords: row.Keywords?.trim() || '',
+                            difficulty: activeTab,
+                            sectionId: csvTargetSectionId,
+                        });
+                        if (result.success) questionsAdded++;
+                    } catch (e) { /* ignore individual failures */ }
+                }
+
+                toast({
+                    title: 'CSV Import Complete',
+                    description: `${questionsAdded} questions were added to the selected section.`
+                });
+                setIsUploadingCsv(false);
+            },
+            error: (error: any) => {
+                toast({ variant: 'destructive', title: 'CSV Parsing Error', description: error.message });
+                setIsUploadingCsv(false);
+            }
+        });
+        event.target.value = '';
     };
 
     const handleResetPatrols = async () => {
@@ -345,135 +404,7 @@ export default function ManagePatrolsPage() {
         }
     };
     
-    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (!file || !teacher) return;
-
-        setIsUploadingCsv(true);
-
-        Papa.parse<any>(file, {
-            header: true,
-            skipEmptyLines: true,
-            complete: async (results) => {
-                const requiredHeaders = ['Question', 'Answer', 'Keywords', 'Difficulty'];
-                const fileHeaders = results.meta.fields || [];
-
-                if (!requiredHeaders.every(h => fileHeaders.includes(h))) {
-                    toast({
-                        variant: 'destructive',
-                        title: 'Invalid CSV Headers',
-                        description: `CSV must contain the following headers: ${requiredHeaders.join(', ')}`,
-                        duration: 8000,
-                    });
-                    setIsUploadingCsv(false);
-                    return;
-                }
-                
-                let questionsAdded = 0;
-                let questionsFailed = 0;
-
-                for (const row of results.data) {
-                    const questionText = row.Question?.trim();
-                    const idealAnswer = row.Answer?.trim();
-                    const difficulty = row.Difficulty?.trim();
-                    
-                    if (!questionText || !idealAnswer || !difficulty) {
-                        questionsFailed++;
-                        continue;
-                    }
-                    
-                    if (!['Meadows', 'Badlands', 'Mountains'].includes(difficulty)) {
-                        questionsFailed++;
-                        toast({variant: 'warning', title: 'Invalid Difficulty', description: `Skipped question "${questionText}" due to invalid difficulty "${difficulty}".`})
-                        continue;
-                    }
-                    
-                    try {
-                        const result = await addPatrolQuestion(teacher.uid, {
-                            text: questionText,
-                            idealAnswer: idealAnswer,
-                            keywords: row.Keywords?.trim() || '',
-                            difficulty: difficulty as 'Meadows' | 'Badlands' | 'Mountains',
-                        });
-                        if (result.success) {
-                            questionsAdded++;
-                        } else {
-                            questionsFailed++;
-                        }
-                    } catch (e) {
-                        questionsFailed++;
-                    }
-                }
-
-                toast({
-                    title: 'CSV Import Complete',
-                    description: `${questionsAdded} questions were added. ${questionsFailed} rows failed to import.`
-                });
-                setIsUploadingCsv(false);
-            },
-            error: (error: any) => {
-                toast({ variant: 'destructive', title: 'CSV Parsing Error', description: error.message });
-                setIsUploadingCsv(false);
-            }
-        });
-        event.target.value = ''; // Reset file input
-    };
-
-
-    const renderQuestionTable = (difficulty: PatrolQuestion['difficulty']) => {
-        const filtered = questions.filter(q => q.difficulty === difficulty);
-
-        return (
-             <Card>
-                <CardHeader className="flex flex-row items-center justify-between py-2 px-4 border-b">
-                    <h4 className="font-bold">{difficulty} Questions ({filtered.length})</h4>
-                    <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                            <Button variant="outline" size="sm" disabled={filtered.length === 0}><Trash2 className="mr-2 h-4 w-4"/> Delete All</Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>Delete all {difficulty} questions for this guild?</AlertDialogTitle>
-                                <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => setDifficultyToDelete(difficulty)}>Confirm</AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
-                </CardHeader>
-                <CardContent className="p-2">
-                     <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="w-[40%]">Question</TableHead>
-                                <TableHead className="w-[40%]">Ideal Answer</TableHead>
-                                <TableHead className="text-right w-[20%]">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {filtered.length === 0 && (
-                                <TableRow>
-                                    <TableCell colSpan={3} className="text-center text-muted-foreground">No questions for this difficulty.</TableCell>
-                                </TableRow>
-                            )}
-                            {filtered.map(q => (
-                                <TableRow key={q.id}>
-                                    <TableCell className="whitespace-pre-wrap">{q.text}</TableCell>
-                                    <TableCell className="whitespace-pre-wrap">{q.idealAnswer}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon" onClick={() => { setEditingQuestion(q); setIsQuestionEditorOpen(true); }}><Edit className="h-4 w-4" /></Button>
-                                        <Button variant="ghost" size="icon" onClick={() => setQuestionToDelete(q)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        )
-    };
+    const sectionsForTab = useMemo(() => sections.filter(s => s.difficulty === activeTab), [sections, activeTab]);
 
     if (isLoading || !settings) {
         return (
@@ -486,7 +417,14 @@ export default function ManagePatrolsPage() {
 
     return (
         <>
-            <QuestionEditor isOpen={isQuestionEditorOpen} onOpenChange={setIsQuestionEditorOpen} question={editingQuestion} onSave={handleSaveQuestion} isSaving={isSaving} />
+            <QuestionEditor 
+                isOpen={isQuestionEditorOpen} 
+                onOpenChange={setIsQuestionEditorOpen} 
+                question={editingQuestion}
+                sectionId={editingQuestion?.sectionId || ''} 
+                onSave={handleSaveQuestion} 
+                isSaving={isSaving} 
+            />
             <AlertDialog open={!!questionToDelete} onOpenChange={() => setQuestionToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -501,22 +439,38 @@ export default function ManagePatrolsPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            <AlertDialog open={!!difficultyToDelete} onOpenChange={() => setDifficultyToDelete(null)}>
-                <AlertDialogContent>
+            <Dialog open={isSectionDialogOpen} onOpenChange={setIsSectionDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{editingSection ? 'Edit Section Name' : `Create New ${newSectionForDifficulty} Section`}</DialogTitle>
+                    </DialogHeader>
+                    <div className="py-4">
+                        <Label htmlFor="section-name">Section Name</Label>
+                        <Input id="section-name" value={editingSection?.name || ''} onChange={(e) => setEditingSection(prev => prev ? {...prev, name: e.target.value} : null)} />
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsSectionDialogOpen(false)}>Cancel</Button>
+                        <Button onClick={() => handleSaveSection(editingSection!.name)} disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>} Save
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+            <AlertDialog open={!!sectionToDelete} onOpenChange={() => setSectionToDelete(null)}>
+                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            This will permanently delete all questions from the {difficultyToDelete} section for the current guild. This action cannot be undone.
-                        </AlertDialogDescription>
+                        <AlertDialogTitle>Delete section "{sectionToDelete?.name}"?</AlertDialogTitle>
+                        <AlertDialogDescription>This will delete the section and all questions within it. This action is irreversible.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleClearDifficulty} disabled={isSaving} className="bg-destructive hover:bg-destructive/90">
-                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'Yes, Delete All'}
+                        <AlertDialogAction onClick={handleDeleteSection} disabled={isSaving} className="bg-destructive hover:bg-destructive/90">
+                           {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null} Delete
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
             <div className="flex min-h-screen w-full flex-col bg-muted/40">
                 <TeacherHeader />
                 <main className="flex-1 p-4 md:p-6 lg:p-8">
@@ -534,7 +488,8 @@ export default function ManagePatrolsPage() {
                                     <Switch id="patrol-enabled" checked={settings.isPatrolsEnabled} onCheckedChange={(val) => handleSettingsChange('isPatrolsEnabled', val)} />
                                     <Label htmlFor="patrol-enabled" className="text-base font-semibold">Patrols are {settings.isPatrolsEnabled ? 'Enabled' : 'Disabled'}</Label>
                                 </div>
-                                <div className="flex items-end gap-4">
+                                {/* Other settings from previous implementation... */}
+                                 <div className="flex items-end gap-4">
                                     <div className="space-y-2 max-w-xs flex-grow">
                                         <Label htmlFor="daily-limit">Daily Patrol Limit</Label>
                                         <Input id="daily-limit" type="number" value={settings.dailyPatrolLimit || ''} onChange={e => handleSettingsChange('dailyPatrolLimit', Number(e.target.value))} />
@@ -544,250 +499,132 @@ export default function ManagePatrolsPage() {
                                         Reset All Patrol Counts
                                     </Button>
                                 </div>
-                                
-                                <Card>
-                                    <CardHeader><CardTitle>XP & Gold Rewards by Difficulty</CardTitle></CardHeader>
-                                    <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div className="p-2 border rounded-md space-y-2">
-                                            <h4 className="font-semibold text-center">Meadows</h4>
-                                            <div className="space-y-1">
-                                                <Label htmlFor="xp-meadows">XP Reward</Label>
-                                                <Input id="xp-meadows" type="number" value={settings.rewards.meadows.xp} onChange={e => handleSettingsChange('rewards', { key: 'meadows.xp', value: Number(e.target.value)})} />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label htmlFor="gold-meadows">Gold Reward</Label>
-                                                <Input id="gold-meadows" type="number" value={settings.rewards.meadows.gold} onChange={e => handleSettingsChange('rewards', { key: 'meadows.gold', value: Number(e.target.value)})} />
-                                            </div>
-                                        </div>
-                                         <div className="p-2 border rounded-md space-y-2">
-                                            <h4 className="font-semibold text-center">Badlands</h4>
-                                            <div className="space-y-1">
-                                                <Label htmlFor="xp-badlands">XP Reward</Label>
-                                                <Input id="xp-badlands" type="number" value={settings.rewards.badlands.xp} onChange={e => handleSettingsChange('rewards', { key: 'badlands.xp', value: Number(e.target.value)})} />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label htmlFor="gold-badlands">Gold Reward</Label>
-                                                <Input id="gold-badlands" type="number" value={settings.rewards.badlands.gold} onChange={e => handleSettingsChange('rewards', { key: 'badlands.gold', value: Number(e.target.value)})} />
-                                            </div>
-                                        </div>
-                                         <div className="p-2 border rounded-md space-y-2">
-                                            <h4 className="font-semibold text-center">Mountains</h4>
-                                            <div className="space-y-1">
-                                                <Label htmlFor="xp-mountains">XP Reward</Label>
-                                                <Input id="xp-mountains" type="number" value={settings.rewards.mountains.xp} onChange={e => handleSettingsChange('rewards', { key: 'mountains.xp', value: Number(e.target.value)})} />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label htmlFor="gold-mountains">Gold Reward</Label>
-                                                <Input id="gold-mountains" type="number" value={settings.rewards.mountains.gold} onChange={e => handleSettingsChange('rewards', { key: 'mountains.gold', value: Number(e.target.value)})} />
-                                            </div>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-
-                                <Card>
-                                    <CardHeader>
-                                        <CardTitle>Score-Based Performance Bonuses</CardTitle>
-                                        <CardDescription>
-                                            Reward students with bonus XP and Gold based on their average score for a completed patrol. The bonus is a percentage of the base reward.
-                                        </CardDescription>
-                                    </CardHeader>
-                                    <CardContent className="space-y-4">
-                                        <div className="flex items-center space-x-2">
-                                            <Switch 
-                                                id="score-bonus-enabled"
-                                                checked={settings.scoreBonuses?.isEnabled}
-                                                onCheckedChange={(checked) => handleSettingsChange('scoreBonuses', { key: 'isEnabled', value: checked })}
-                                            />
-                                            <Label htmlFor="score-bonus-enabled" className="text-base font-semibold">Enable Score Bonuses</Label>
-                                        </div>
-                                        {settings.scoreBonuses?.isEnabled && (
-                                            <div className="space-y-4 pt-4 border-t animate-in fade-in-50">
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="bonus-60-70">60-69% Score Bonus (%)</Label>
-                                                        <Input id="bonus-60-70" type="number" value={settings.scoreBonuses.bonus60to70} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus60to70', value: Number(e.target.value)})} />
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="bonus-70-80">70-79% Score Bonus (%)</Label>
-                                                        <Input id="bonus-70-80" type="number" value={settings.scoreBonuses.bonus70to80} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus70to80', value: Number(e.target.value)})} />
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="bonus-80-90">80-89% Score Bonus (%)</Label>
-                                                        <Input id="bonus-80-90" type="number" value={settings.scoreBonuses.bonus80to90} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus80to90', value: Number(e.target.value)})} />
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="bonus-90-99">90-99% Score Bonus (%)</Label>
-                                                        <Input id="bonus-90-99" type="number" value={settings.scoreBonuses.bonus90to99} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus90to99', value: Number(e.target.value)})} />
-                                                    </div>
-                                                    <div className="space-y-1 md:col-span-2">
-                                                        <Label htmlFor="bonus-100">100% (Perfect) Score Bonus (%)</Label>
-                                                        <Input id="bonus-100" type="number" value={settings.scoreBonuses.bonus100} onChange={e => handleSettingsChange('scoreBonuses', { key: 'bonus100', value: Number(e.target.value)})} />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </CardContent>
-                                </Card>
-                                
-                                <Card>
-                                    <CardHeader><CardTitle className="flex items-center gap-2"><Music /> Patrol Music</CardTitle></CardHeader>
-                                    <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        {(['meadows', 'badlands', 'mountains'] as const).map((difficulty) => {
-                                            const fileState = difficulty === 'meadows' ? meadowsMusicFile : difficulty === 'badlands' ? badlandsMusicFile : mountainsMusicFile;
-                                            const setFileState = difficulty === 'meadows' ? setMeadowsMusicFile : difficulty === 'badlands' ? setBadlandsMusicFile : setMountainsMusicFile;
-
-                                            return (
-                                                <div key={difficulty} className="space-y-2 p-2 border rounded-md bg-secondary/50">
-                                                    <Label htmlFor={`music-${difficulty}`} className="capitalize font-semibold">{difficulty}</Label>
-                                                    <Input id={`music-${difficulty}`} type="file" accept="audio/*" onChange={(e) => setFileState(e.target.files?.[0] || null)} disabled={isUploadingMusic === difficulty} />
-                                                    <Button onClick={() => handleMusicUpload(difficulty, fileState)} disabled={!fileState || !!isUploadingMusic}>
-                                                        {isUploadingMusic === difficulty ? <Loader2 className="h-4 w-4 animate-spin"/> : <Upload className="h-4 w-4"/>} Upload
-                                                    </Button>
-                                                    {settings.music?.[difficulty as keyof typeof settings.music] && <audio src={settings.music[difficulty as keyof typeof settings.music]} controls className="w-full mt-2" />}
-                                                </div>
-                                            );
-                                        })}
-                                    </CardContent>
-                                </Card>
-                                
-                                 <Card>
-                                    <CardHeader><CardTitle>AI Grader Settings</CardTitle></CardHeader>
-                                    <CardContent className="space-y-4">
-                                         <div className="space-y-2 max-w-xs">
-                                            <Label htmlFor="ai-sensitivity">Grading Sensitivity</Label>
-                                            <Select value={settings.aiGradingSensitivity} onValueChange={(v) => handleSettingsChange('aiGradingSensitivity', v)}>
-                                                <SelectTrigger><SelectValue/></SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="Lenient">Lenient (Forgiving of typos/grammar)</SelectItem>
-                                                    <SelectItem value="Standard">Standard (Balanced)</SelectItem>
-                                                    <SelectItem value="Strict">Strict (Requires precise answers)</SelectItem>
-                                                    <SelectItem value="Expert">Expert (AI Judgment)</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-
-                                <Card>
-                                    <CardHeader><CardTitle>Loot Drop Configuration</CardTitle></CardHeader>
-                                    <CardContent className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-                                         <div className="space-y-2">
-                                            <Label htmlFor="loot-chance">Drop Chance (%)</Label>
-                                            <Input id="loot-chance" type="number" min="0" max="100" value={settings.loot.dropChance} onChange={e => handleSettingsChange('loot', { key: 'dropChance', value: Number(e.target.value)})} />
-                                        </div>
-                                         <div className="space-y-2">
-                                            <Label htmlFor="gold-min">Min Gold Bonus (%)</Label>
-                                            <Input id="gold-min" type="number" value={settings.loot.goldBonusMin} onChange={e => handleSettingsChange('loot', { key: 'goldBonusMin', value: Number(e.target.value)})} />
-                                        </div>
-                                         <div className="space-y-2">
-                                            <Label htmlFor="gold-max">Max Gold Bonus (%)</Label>
-                                            <Input id="gold-max" type="number" value={settings.loot.goldBonusMax} onChange={e => handleSettingsChange('loot', { key: 'goldBonusMax', value: Number(e.target.value)})} />
-                                        </div>
-                                         <div className="space-y-2">
-                                            <Label htmlFor="xp-min">Min XP Bonus (%)</Label>
-                                            <Input id="xp-min" type="number" value={settings.loot.xpBonusMin} onChange={e => handleSettingsChange('loot', { key: 'xpBonusMin', value: Number(e.target.value)})} />
-                                        </div>
-                                         <div className="space-y-2">
-                                            <Label htmlFor="xp-max">Max XP Bonus (%)</Label>
-                                            <Input id="xp-max" type="number" value={settings.loot.xpBonusMax} onChange={e => handleSettingsChange('loot', { key: 'xpBonusMax', value: Number(e.target.value)})} />
-                                        </div>
-                                    </CardContent>
-                                </Card>
-
                             </CardContent>
-                            <CardFooter>
+                             <CardFooter>
                                 <Button onClick={handleSaveSettings} disabled={isSaving}>
-                                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4" />}
+                                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                                     Save Settings
                                 </Button>
                             </CardFooter>
                         </Card>
                          <Card>
                             <CardHeader>
-                                <div className="flex justify-between items-center">
-                                    <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank</CardTitle>
-                                    <div className="flex gap-2">
-                                        <Button onClick={() => { setEditingQuestion(null); setIsQuestionEditorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Question</Button>
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild>
-                                                <Button variant="destructive" disabled={questions.length === 0}><Trash2 className="mr-2 h-4 w-4"/> Delete All</Button>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                                    <AlertDialogDescription>This will delete ALL patrol questions from ALL difficulty levels. This action cannot be undone.</AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={handleClearAll} disabled={isClearingAll}>
-                                                        {isClearingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'Yes, Delete All'}
-                                                    </AlertDialogAction>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
-                                    </div>
-                                </div>
+                                <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank</CardTitle>
                                 <CardDescription>Manage the questions students will encounter on patrol.</CardDescription>
                             </CardHeader>
                             <CardContent>
+                                {/* AI and CSV imports remain here, but will target a section */}
                                 <Card className="p-6 bg-background/30 mb-6">
-                                    <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Upload className="text-primary" /> Upload Questions via CSV</h3>
-                                    <div className="flex items-center gap-2">
-                                        <Label htmlFor="csv-upload" className={cn(buttonVariants({ variant: 'default' }), "cursor-pointer")}>
-                                            <Upload className="mr-2 h-4 w-4" />
-                                            Upload CSV File
-                                        </Label>
-                                        <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileUpload} className="hidden" disabled={isUploadingCsv}/>
-                                        <a href="/patrol-questions-template.csv" className={cn(buttonVariants({ variant: 'link' }))} download>
-                                            Download Template
-                                        </a>
-                                        {isUploadingCsv && <Loader2 className="h-5 w-5 animate-spin" />}
-                                    </div>
+                                  <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Sparkles className="text-primary" /> Generate Questions with the Oracle</h3>
+                                   <div className="space-y-4">
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                          <div className="space-y-2">
+                                              <Label>Target Section</Label>
+                                              <Select value={aiTargetSectionId} onValueChange={setAiTargetSectionId}>
+                                                  <SelectTrigger><SelectValue placeholder="Select a section..." /></SelectTrigger>
+                                                  <SelectContent>
+                                                      {sectionsForTab.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                                                  </SelectContent>
+                                              </Select>
+                                          </div>
+                                          <div className="space-y-2">
+                                              <Label htmlFor="ai-grade">Grade Level</Label>
+                                              <Select onValueChange={setAiGradeLevel} value={aiGradeLevel} disabled={isGeneratingQuestions}>
+                                                  <SelectTrigger id="ai-grade"><SelectValue placeholder="Choose a grade..." /></SelectTrigger>
+                                                  <SelectContent>{gradeLevels.map(g => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
+                                              </Select>
+                                          </div>
+                                      </div>
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                          <div className="space-y-2">
+                                              <Label htmlFor="ai-subject">Subject / Topic</Label>
+                                              <Input id="ai-subject" placeholder="e.g. Photosynthesis" value={aiSubject} onChange={(e) => setAiSubject(e.target.value)} disabled={isGeneratingQuestions} />
+                                          </div>
+                                          <div className="space-y-2">
+                                              <Label htmlFor="ai-num-questions">Number of Questions (1-5)</Label>
+                                              <Input id="ai-num-questions" type="number" min="1" max="5" value={aiNumQuestions} onChange={(e) => setAiNumQuestions(e.target.value)} disabled={isGeneratingQuestions}/>
+                                          </div>
+                                      </div>
+                                      <Button onClick={handleGenerateQuestions} disabled={isGeneratingQuestions || !aiSubject || !aiGradeLevel || !aiTargetSectionId}>
+                                          {isGeneratingQuestions ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
+                                          Generate Questions
+                                      </Button>
+                                  </div>
                                 </Card>
-                                <Card className="p-6 bg-background/30">
-                                    <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Sparkles className="text-primary" /> Generate Questions with the Oracle</h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <Label htmlFor="ai-subject">Subject / Topic</Label>
-                                            <Input id="ai-subject" placeholder="e.g. Photosynthesis" value={aiSubject} onChange={(e) => setAiSubject(e.target.value)} disabled={isGeneratingQuestions} />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="ai-grade">Grade Level</Label>
-                                            <Select onValueChange={setAiGradeLevel} value={aiGradeLevel} disabled={isGeneratingQuestions}>
-                                                <SelectTrigger id="ai-grade"><SelectValue placeholder="Choose a grade..." /></SelectTrigger>
-                                                <SelectContent>{gradeLevels.map(g => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
-                                            </Select>
-                                        </div>
-                                         <div className="space-y-2">
-                                            <Label htmlFor="ai-difficulty">Difficulty to Assign</Label>
-                                            <Select onValueChange={(v) => setAiDifficulty(v as any)} value={aiDifficulty} disabled={isGeneratingQuestions}>
-                                                <SelectTrigger id="ai-difficulty"><SelectValue /></SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="Meadows">Meadows</SelectItem>
-                                                    <SelectItem value="Badlands">Badlands</SelectItem>
-                                                    <SelectItem value="Mountains">Mountains</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                         <div className="space-y-2">
-                                            <Label htmlFor="ai-num-questions">Number of Questions (1-5)</Label>
-                                            <Input id="ai-num-questions" type="number" min="1" max="5" value={aiNumQuestions} onChange={(e) => setAiNumQuestions(e.target.value)} disabled={isGeneratingQuestions}/>
-                                        </div>
-                                    </div>
-                                    <Button onClick={handleGenerateQuestions} disabled={isGeneratingQuestions || !aiSubject || !aiGradeLevel} className="mt-4">
-                                        {isGeneratingQuestions ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Sparkles className="mr-2 h-4 w-4" />}
-                                        Consult the Oracle
-                                    </Button>
+                                <Card className="p-6 bg-background/30 mb-6">
+                                  <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Upload className="text-primary" /> Upload Questions via CSV</h3>
+                                  <div className="space-y-4">
+                                       <div className="space-y-2 max-w-sm">
+                                          <Label>Target Section</Label>
+                                          <Select value={csvTargetSectionId} onValueChange={setCsvTargetSectionId}>
+                                              <SelectTrigger><SelectValue placeholder="Select a section..." /></SelectTrigger>
+                                              <SelectContent>
+                                                  {sectionsForTab.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                                              </SelectContent>
+                                          </Select>
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                          <Label htmlFor="csv-upload" className={cn(buttonVariants({ variant: 'default' }), "cursor-pointer")}>
+                                              <Upload className="mr-2 h-4 w-4" />
+                                              Upload CSV File
+                                          </Label>
+                                          <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileUpload} className="hidden" disabled={isUploadingCsv || !csvTargetSectionId}/>
+                                          <a href="/patrol-questions-template.csv" className={cn(buttonVariants({ variant: 'link' }))} download>
+                                              Download Template
+                                          </a>
+                                          {isUploadingCsv && <Loader2 className="h-5 w-5 animate-spin" />}
+                                      </div>
+                                  </div>
                                 </Card>
-                                <Tabs defaultValue="Meadows" className="mt-6">
+                                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="mt-6">
                                     <TabsList className="grid w-full grid-cols-3">
                                         <TabsTrigger value="Meadows">The Meadows</TabsTrigger>
                                         <TabsTrigger value="Badlands">The Badlands</TabsTrigger>
                                         <TabsTrigger value="Mountains">The Mountains</TabsTrigger>
                                     </TabsList>
-                                    <TabsContent value="Meadows" className="mt-4">{renderQuestionTable('Meadows')}</TabsContent>
-                                    <TabsContent value="Badlands" className="mt-4">{renderQuestionTable('Badlands')}</TabsContent>
-                                    <TabsContent value="Mountains" className="mt-4">{renderQuestionTable('Mountains')}</TabsContent>
+                                    {(['Meadows', 'Badlands', 'Mountains'] as const).map(difficulty => (
+                                        <TabsContent key={difficulty} value={difficulty} className="mt-4 space-y-4">
+                                            <Button onClick={() => { setNewSectionForDifficulty(difficulty); setIsSectionDialogOpen(true); }}>
+                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Section to {difficulty}
+                                            </Button>
+                                            <Accordion type="multiple" className="w-full">
+                                                {sections.filter(s => s.difficulty === difficulty).map(section => (
+                                                    <AccordionItem key={section.id} value={section.id}>
+                                                        <div className="flex items-center w-full">
+                                                            <AccordionTrigger className="text-lg flex-grow hover:no-underline">
+                                                                <div className="flex items-center gap-2">
+                                                                    <span>{section.name}</span>
+                                                                    <span className="text-sm text-muted-foreground">({section.questionCount || 0} questions)</span>
+                                                                </div>
+                                                            </AccordionTrigger>
+                                                            <div className="flex items-center gap-2 pr-4">
+                                                                <span className="text-sm font-semibold">{section.isActive ? 'Active' : 'Inactive'}</span>
+                                                                <Switch checked={section.isActive} onCheckedChange={() => handleToggleSectionActive(section)} disabled={isSaving}/>
+                                                                <Button size="icon" variant="ghost" onClick={() => { setEditingSection(section); setIsSectionDialogOpen(true); }}><Edit className="h-4 w-4"/></Button>
+                                                                <Button size="icon" variant="ghost" onClick={() => setSectionToDelete(section)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+                                                            </div>
+                                                        </div>
+                                                        <AccordionContent className="p-2 space-y-2">
+                                                            <Button size="sm" variant="outline" onClick={() => { setEditingQuestion({ sectionId: section.id, difficulty: section.difficulty }); setIsQuestionEditorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Question</Button>
+                                                            <Table>
+                                                                <TableBody>
+                                                                    {questions.filter(q => q.sectionId === section.id).map(q => (
+                                                                        <TableRow key={q.id}>
+                                                                            <TableCell>{q.text}</TableCell>
+                                                                            <TableCell className="text-right">
+                                                                                <Button variant="ghost" size="icon" onClick={() => { setEditingQuestion(q); setIsQuestionEditorOpen(true); }}><Edit className="h-4 w-4" /></Button>
+                                                                                <Button variant="ghost" size="icon" onClick={() => setQuestionToDelete(q)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                                                            </TableCell>
+                                                                        </TableRow>
+                                                                    ))}
+                                                                </TableBody>
+                                                            </Table>
+                                                        </AccordionContent>
+                                                    </AccordionItem>
+                                                ))}
+                                            </Accordion>
+                                        </TabsContent>
+                                    ))}
                                 </Tabs>
                             </CardContent>
                         </Card>

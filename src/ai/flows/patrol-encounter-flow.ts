@@ -64,31 +64,44 @@ export async function getPatrolEncounter(input: z.infer<typeof EncounterInputSch
     const adminDb = getAdminDb();
     
     try {
-        // 1. Fetch monsters and questions using the Admin SDK
+        // 1. Fetch monsters
         const monstersQuery = adminDb.collection('monsters').where('difficulty', '==', difficulty);
-        const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`).where('difficulty', '==', difficulty);
-        
-        const [monstersSnapshot, questionsSnapshot] = await Promise.all([
-            monstersQuery.get(),
-            questionsQuery.get()
-        ]);
+        const monstersSnapshot = await monstersQuery.get();
 
         if (monstersSnapshot.empty) {
             throw new Error(`No monsters found for the ${difficulty} difficulty. The Guild Leader must create some first!`);
         }
 
-        if (questionsSnapshot.empty) {
-            throw new Error(`No patrol questions found for the ${difficulty} difficulty. The Guild Leader must create some first!`);
-        }
+        // 2. Fetch active patrol sections for the given difficulty
+        const sectionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolSections`)
+            .where('difficulty', '==', difficulty)
+            .where('isActive', '==', true);
+        const sectionsSnapshot = await sectionsQuery.get();
 
-        // 2. Randomly select one of each
+        if (sectionsSnapshot.empty) {
+            throw new Error(`No active patrol sections found for the ${difficulty} difficulty. The Guild Leader must create and activate some first!`);
+        }
+        
+        const activeSectionIds = sectionsSnapshot.docs.map(doc => doc.id);
+
+        // 3. Fetch questions from those active sections
+        // Note: Firestore 'in' queries are limited to 30 items. This should be sufficient.
+        const questionsQuery = adminDb.collection(`teachers/${teacherUid}/patrolQuestions`)
+            .where('sectionId', 'in', activeSectionIds);
+        const questionsSnapshot = await questionsQuery.get();
+        
+        if (questionsSnapshot.empty) {
+            throw new Error(`No patrol questions found in the active sections for ${difficulty}. The Guild Leader must add some first!`);
+        }
+        
+        // 4. Randomly select one of each
         const monsters = monstersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Monster));
         const allQuestions = questionsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion));
         
         const selectedMonster = monsters[Math.floor(Math.random() * monsters.length)];
         const selectedQuestion = allQuestions[Math.floor(Math.random() * allQuestions.length)];
 
-        // 3. Generate encounter text
+        // 5. Generate encounter text
         const { text: encounterText } = await generateEncounterTextPrompt({
             monsterName: selectedMonster.name,
             monsterDescription: selectedMonster.description,

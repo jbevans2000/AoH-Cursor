@@ -1,12 +1,20 @@
 
-      
 export interface PatrolQuestion {
     id: string;
     text: string;
     idealAnswer: string;
     keywords?: string;
     difficulty: 'Meadows' | 'Badlands' | 'Mountains';
-    guildId?: string;
+    sectionId: string;
+}
+
+export interface PatrolSection {
+    id: string;
+    name: string;
+    difficulty: 'Meadows' | 'Badlands' | 'Mountains';
+    questionCount: number;
+    isActive: boolean;
+    createdAt: any; // Firestore ServerTimestamp
 }
 
 export interface PatrolSettings {

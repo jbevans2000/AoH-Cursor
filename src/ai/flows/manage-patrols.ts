@@ -1,7 +1,7 @@
 
-import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc, query, where, writeBatch, getDocs } from 'firebase/firestore';
+import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc, query, where, writeBatch, getDocs, runTransaction, increment } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { PatrolSettings, PatrolQuestion } from '@/lib/patrols';
+import type { PatrolSettings, PatrolQuestion, PatrolSection } from '@/lib/patrols';
 
 interface ActionResponse {
   success: boolean;
@@ -81,9 +81,15 @@ export async function updatePatrolSettings(teacherUid: string, settings: Partial
 }
 
 export async function addPatrolQuestion(teacherUid: string, question: Omit<PatrolQuestion, 'id'>): Promise<ActionResponse> {
-    if (!teacherUid) return { success: false, error: 'User not authenticated.' };
+    if (!teacherUid || !question.sectionId) return { success: false, error: 'User not authenticated or sectionId missing.' };
     try {
-        await addDoc(collection(db, 'teachers', teacherUid, 'patrolQuestions'), question);
+        await runTransaction(db, async (transaction) => {
+            const sectionRef = doc(db, 'teachers', teacherUid, 'patrolSections', question.sectionId);
+            const questionRef = doc(collection(db, 'teachers', teacherUid, 'patrolQuestions'));
+
+            transaction.set(questionRef, question);
+            transaction.update(sectionRef, { questionCount: increment(1) });
+        });
         return { success: true, message: "Question added." };
     } catch (error: any) {
         return { success: false, error: error.message };
@@ -101,50 +107,83 @@ export async function updatePatrolQuestion(teacherUid: string, question: PatrolQ
     }
 }
 
-export async function deletePatrolQuestion(teacherUid: string, questionId: string): Promise<ActionResponse> {
+export async function deletePatrolQuestion(teacherUid: string, questionId: string, sectionId: string): Promise<ActionResponse> {
      if (!teacherUid) return { success: false, error: 'User not authenticated.' };
     try {
-        await deleteDoc(doc(db, 'teachers', teacherUid, 'patrolQuestions', questionId));
+        await runTransaction(db, async (transaction) => {
+            const sectionRef = doc(db, 'teachers', teacherUid, 'patrolSections', sectionId);
+            const questionRef = doc(db, 'teachers', teacherUid, 'patrolQuestions', questionId);
+
+            transaction.delete(questionRef);
+            transaction.update(sectionRef, { questionCount: increment(-1) });
+        });
         return { success: true, message: "Question deleted." };
     } catch (error: any) {
         return { success: false, error: error.message };
     }
 }
 
-export async function deleteAllPatrolQuestions(teacherUid: string): Promise<ActionResponse> {
-    if (!teacherUid) return { success: false, error: 'User not authenticated.' };
-    try {
-        const questionsRef = collection(db, 'teachers', teacherUid, 'patrolQuestions');
-        const snapshot = await getDocs(questionsRef);
-        if (snapshot.empty) return { success: true, message: 'Question bank is already empty.' };
-        
-        const batch = writeBatch(db);
-        snapshot.docs.forEach(doc => batch.delete(doc.ref));
-        await batch.commit();
+// === SECTION MANAGEMENT ===
 
-        return { success: true, message: 'All patrol questions have been deleted.' };
+export async function createPatrolSection(teacherUid: string, name: string, difficulty: PatrolSection['difficulty']): Promise<ActionResponse> {
+    if (!teacherUid || !name.trim()) {
+        return { success: false, error: 'Invalid input.' };
+    }
+    try {
+        await addDoc(collection(db, 'teachers', teacherUid, 'patrolSections'), {
+            name,
+            difficulty,
+            questionCount: 0,
+            isActive: false,
+        });
+        return { success: true };
     } catch (error: any) {
-        return { success: false, error: error.message };
+        return { success: false, error: error.message || 'Failed to create section.' };
     }
 }
 
-export async function deletePatrolQuestionsByDifficulty(teacherUid: string, difficulty: 'Meadows' | 'Badlands' | 'Mountains'): Promise<ActionResponse> {
-    if (!teacherUid) return { success: false, error: 'User not authenticated.' };
+export async function updatePatrolSection(teacherUid: string, sectionId: string, name: string): Promise<ActionResponse> {
+    if (!teacherUid || !sectionId || !name.trim()) {
+        return { success: false, error: 'Invalid input.' };
+    }
     try {
-        const questionsRef = collection(db, 'teachers', teacherUid, 'patrolQuestions');
-        const q = query(questionsRef, where('difficulty', '==', difficulty));
-        const snapshot = await getDocs(q);
-        
-        if (snapshot.empty) return { success: true, message: `No questions to delete for ${difficulty}.` };
-
-        const batch = writeBatch(db);
-        snapshot.docs.forEach(doc => batch.delete(doc.ref));
-        await batch.commit();
-
-        return { success: true, message: `All ${difficulty} questions have been deleted.` };
+        await updateDoc(doc(db, 'teachers', teacherUid, 'patrolSections', sectionId), { name });
+        return { success: true };
     } catch (error: any) {
-        return { success: false, error: error.message };
+        return { success: false, error: error.message || 'Failed to update section.' };
     }
 }
 
-    
+export async function deletePatrolSection(teacherUid: string, sectionId: string): Promise<ActionResponse> {
+    if (!teacherUid || !sectionId) {
+        return { success: false, error: 'Invalid input.' };
+    }
+    try {
+        const batch = writeBatch(db);
+        const sectionRef = doc(db, 'teachers', teacherUid, 'patrolSections', sectionId);
+        
+        const questionsQuery = query(collection(db, 'teachers', teacherUid, 'patrolQuestions'), where('sectionId', '==', sectionId));
+        const questionsSnapshot = await getDocs(questionsQuery);
+        questionsSnapshot.forEach(doc => batch.delete(doc.ref));
+
+        batch.delete(sectionRef);
+        await batch.commit();
+
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message || 'Failed to delete section.' };
+    }
+}
+
+
+export async function togglePatrolSectionActive(teacherUid: string, sectionId: string, isActive: boolean): Promise<ActionResponse> {
+    if (!teacherUid || !sectionId) {
+        return { success: false, error: 'Invalid input.' };
+    }
+    try {
+        await updateDoc(doc(db, 'teachers', teacherUid, 'patrolSections', sectionId), { isActive });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message || 'Failed to update section state.' };
+    }
+}
