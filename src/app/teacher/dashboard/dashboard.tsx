@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -542,6 +541,19 @@ export default function Dashboard() {
     }
   }
 
+  const handleCloseWelcomeDialogs = async () => {
+    setShowWelcomeDialog(false);
+    setShowBetaWelcomeDialog(false);
+    if (teacher) {
+        // We only want to run this update once, so we check if the flag is actually set.
+        const teacherRef = doc(db, 'teachers', teacher.uid);
+        const teacherSnap = await getDoc(teacherRef);
+        if (teacherSnap.exists() && teacherSnap.data().isNewlyRegistered) {
+            await updateDoc(teacherRef, { isNewlyRegistered: false });
+        }
+    }
+  };
+
   const handleApproval = async (pendingStudent: PendingStudent, isApproved: boolean) => {
     if (!teacherUidToUse) return;
     const { uid } = pendingStudent;
@@ -888,14 +900,33 @@ export default function Dashboard() {
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                                 <AlertDialogAction onClick={() => {
-                                    setShowWelcomeDialog(false)
-                                    copyClassCode()
-                                    }}>
+                                    handleCloseWelcomeDialogs();
+                                    copyClassCode();
+                                }}>
                                     <Copy className="mr-2 h-4 w-4" /> Copy Code & Close
                                 </AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
+                    
+                     <AlertDialog open={showBetaWelcomeDialog} onOpenChange={setShowBetaWelcomeDialog}>
+                        <AlertDialogContent className="max-w-2xl">
+                            <AlertDialogHeader>
+                                <AlertDialogTitle className="text-3xl">Welcome to the Beta Test!</AlertDialogTitle>
+                                <AlertDialogDescription asChild>
+                                <div className="text-base text-black space-y-4">
+                                    <p>Thank you for joining the Beta Test for The Academy of Heroes. Your feedback is crucial for improving the platform.</p>
+                                    <p>You can report bugs or request features using the buttons in the header. We appreciate your participation!</p>
+                                    <p>Your Guild Code is: <strong className="font-mono text-xl bg-primary/10 px-2 py-1 rounded-md mx-1">{teacherData?.classCode}</strong></p>
+                                </div>
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogAction onClick={handleCloseWelcomeDialogs}>Okay!</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+
 
                     <Dialog open={isApprovalDialogOpen} onOpenChange={setIsApprovalDialogOpen}>
                         <DialogContent className="max-w-2xl">
