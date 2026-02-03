@@ -33,6 +33,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { PatrolLog } from '@/components/battle/patrol-log';
 
 
 export interface ActivePatrol {
@@ -523,153 +524,6 @@ function PatrolCombatUI({
             </AlertDialog>
             <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
             <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
-            <div className="w-full max-w-4xl space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                     <Card className="md:col-span-1 bg-card/80 backdrop-blur-sm text-center">
-                        <CardHeader>
-                            <CardTitle>{patrol.monster.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
-                            <div className="mt-4 space-y-2">
-                                <Label>Monster HP</Label>
-                                <Progress value={monsterHpPercentage} className="h-4" />
-                                <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
-                            </div>
-                            <Separator className="my-4"/>
-                            <div className="grid grid-cols-2 gap-4 text-center">
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger>
-                                            <div className="p-2 rounded-md bg-secondary">
-                                                <Label className="text-xs font-bold flex items-center justify-center gap-1"><Swords className="h-4 w-4" /> BASE DAMAGE</Label>
-                                                <p className="text-2xl font-bold">{patrol.monster.baseDamage}</p>
-                                            </div>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>The damage you take if your answer is 0% correct.</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger>
-                                            <div className="p-2 rounded-md bg-secondary">
-                                                <Label className="text-xs font-bold flex items-center justify-center gap-1"><Shield className="h-4 w-4" /> VULNERABILITY</Label>
-                                                <p className="text-2xl font-bold">{patrol.monster.vulnerability}%</p>
-                                            </div>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>The percentage of damage the monster takes from correct answers.</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            </div>
-                             {enabledPowers.length > 0 && (
-                                <>
-                                <Separator className="my-4" />
-                                <Accordion type="single" collapsible className="w-full text-left">
-                                    <AccordionItem value="powers">
-                                        <AccordionTrigger>Special Powers</AccordionTrigger>
-                                        <AccordionContent>
-                                            <ul className="space-y-2 text-sm">
-                                                {enabledPowers.map(([key, power]) => (
-                                                    <li key={key} className="p-2 bg-secondary/50 rounded-md">
-                                                        <p className="font-bold">{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())} <span className="font-normal text-muted-foreground">({power.value}d3 | {power.chance}% chance)</span></p>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </AccordionContent>
-                                    </AccordionItem>
-                                </Accordion>
-                                </>
-                            )}
-                        </CardContent>
-                    </Card>
-                    <Card className="md:col-span-2 bg-card/80 backdrop-blur-sm min-h-[400px]">
-                        <CardHeader>
-                            <div className="flex justify-between items-center">
-                                <CardTitle>Question</CardTitle>
-                            </div>
-                             <CardDescription>{patrol.question.text}</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            {isSubmitting ? (
-                                 <div className="flex items-center justify-center h-48">
-                                    <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                                </div>
-                            ) : (
-                                <Textarea
-                                    value={answer}
-                                    onChange={(e) => setAnswer(e.target.value)}
-                                    onPaste={(e) => {
-                                        e.preventDefault();
-                                        toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
-                                    }}
-                                    placeholder="Type your answer here..."
-                                    rows={6}
-                                    className="text-base"
-                                    disabled={isSubmitting}
-                                />
-                            )}
-                        </CardContent>
-                        {!isSubmitting && (
-                             <CardFooter className="flex justify-between items-center">
-                                <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
-                                <Button size="lg" disabled={isSubmitting || !answer.trim()} onClick={() => handleSubmitAnswer()}>
-                                    {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
-                                    Submit Answer
-                                </Button>
-                            </CardFooter>
-                        )}
-                    </Card>
-                </div>
-                 <Card className="bg-card/80 backdrop-blur-sm">
-                    <CardHeader>
-                        <CardTitle className="text-center">{student.characterName}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-center">
-                        <div className="col-span-2 grid grid-cols-2 gap-4">
-                             <div className="space-y-2">
-                                <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
-                                <Progress value={studentHpPercentage} className="h-4" />
-                                <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
-                                <Progress value={studentMpPercentage} className="h-4" />
-                                <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
-                            </div>
-                        </div>
-                        <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                             <div className="space-y-2">
-                                <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
-                                 <p className="text-2xl font-bold">{student.level * 5}</p>
-                             </div>
-                             <div className="space-y-2">
-                                <Label className="flex items-center justify-center gap-2 text-yellow-500"><Shield/> Damage Buff</Label>
-                                 <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
-                             </div>
-                             <div className="space-y-2">
-                                <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
-                                 <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
-                             </div>
-                            <div className="space-y-2">
-                                <Label className={cn("flex items-center justify-center gap-2", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}><Shield/> Shield</Label>
-                                <p className={cn("text-2xl font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
-                            </div>
-                         </div>
-                    </CardContent>
-                     <CardFooter className="flex justify-center gap-4 pt-4">
-                        <Button variant="outline" onClick={() => setIsPowerUseOpen(true)} disabled={isSubmitting || hasUsedPowerThisRound}>
-                            <Sparkles className="mr-2 h-4 w-4"/> Use Power
-                        </Button>
-                        <Button variant="outline" onClick={() => setIsItemUseOpen(true)} disabled={isSubmitting}>
-                            <Book className="mr-2 h-4 w-4"/> Use Item
-                        </Button>
-                    </CardFooter>
-                </Card>
-             </div>
         </>
     )
 }
@@ -684,7 +538,6 @@ function PatrolCombatContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     
-    // State for managing UI flow after a turn
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
     const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string; defeatText: string } | null>(null);
     const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
@@ -737,8 +590,9 @@ function PatrolCombatContent() {
 
                 const patrolRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
                 unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
-                    if (docSnap.exists()) setPatrol(docSnap.data() as ActivePatrol);
-                    else {
+                    if (docSnap.exists()) {
+                        setPatrol(docSnap.data() as ActivePatrol);
+                    } else {
                         if (!turnResult && !victorySummary && !defeatInfo) {
                            setError("Your patrol session could not be found. It may have ended.");
                         }
@@ -833,7 +687,7 @@ function PatrolCombatContent() {
             ) : defeatInfo ? (
                 <DefeatDisplay result={defeatInfo} monsterName={patrol!.monster.name} router={router} />
             ) : (
-                <TurnResultDisplay result={turnResult!} onContinue={handleContinue} onFlee={() => setIsFleeConfirmOpen(true)} />
+                <TurnResultDisplay result={turnResult!} onContinue={handleContinue} onFlee={() => { /* Handled by UI component */}} />
             )}
         </div>
     );
@@ -846,14 +700,3 @@ export default function Page() {
         </Suspense>
     )
 }
-    
-
-    
-
-
-
-
-    
-
-
-    

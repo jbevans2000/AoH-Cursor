@@ -6,6 +6,7 @@ import { db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { PatrolPower } from '@/lib/patrol-powers';
 import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
+import { logPatrolEvent } from '@/lib/patrol-log';
 
 interface UsePowerInput {
     teacherUid: string;
@@ -24,12 +25,11 @@ export async function usePatrolPower(input: UsePowerInput): Promise<ActionRespon
     if (!teacherUid || !studentUid || !powerName) {
         return { success: false, error: "Invalid input." };
     }
-
-    const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
-    const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
     
     try {
-        return await runTransaction(db, async (transaction) => {
+        const result = await runTransaction(db, async (transaction) => {
+            const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
+            const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
             const [studentSnap, patrolSnap, allPowerSettings] = await Promise.all([
                 transaction.get(studentRef),
                 transaction.get(patrolRef),
@@ -89,6 +89,13 @@ export async function usePatrolPower(input: UsePowerInput): Promise<ActionRespon
             
             return { success: true, message };
         });
+
+        if (result.success) {
+            await logPatrolEvent(teacherUid, studentUid, { message: result.message, isPlayerAction: true });
+        }
+
+        return result;
+
     } catch (error: any) {
         console.error("Error using patrol power:", error);
         return { success: false, error: error.message || 'Failed to use power.' };

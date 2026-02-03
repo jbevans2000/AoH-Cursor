@@ -6,6 +6,7 @@ import { db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { Boon } from '@/lib/boons';
 import { logAvatarEvent } from '@/lib/avatar-log';
+import { logPatrolEvent } from '@/lib/patrol-log';
 
 interface UseItemInput {
     teacherUid: string;
@@ -23,12 +24,12 @@ export async function usePatrolItem(input: UseItemInput): Promise<ActionResponse
     const { teacherUid, studentUid, boonId } = input;
     if (!teacherUid || !studentUid || !boonId) return { success: false, error: 'Invalid input.' };
     
-    const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
-    const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
-    const boonRef = doc(db, 'teachers', teacherUid, 'boons', boonId);
-
     try {
         const result = await runTransaction(db, async (transaction) => {
+            const studentRef = doc(db, 'teachers', teacherUid, 'students', studentUid);
+            const patrolRef = doc(studentRef, 'patrols', 'active_patrol');
+            const boonRef = doc(db, 'teachers', teacherUid, 'boons', boonId);
+            
             const [studentSnap, boonSnap, patrolSnap] = await Promise.all([
                 transaction.get(studentRef),
                 transaction.get(boonRef),
@@ -86,8 +87,9 @@ export async function usePatrolItem(input: UseItemInput): Promise<ActionResponse
             return { success: true, message, logEntry };
         });
 
-        if (result.success && result.logEntry) {
+        if (result.success) {
             await logAvatarEvent(teacherUid, studentUid, result.logEntry);
+            await logPatrolEvent(teacherUid, studentUid, { message: result.message, isPlayerAction: true });
         }
         
         return { success: result.success, message: result.message, error: result.error };
@@ -97,5 +99,3 @@ export async function usePatrolItem(input: UseItemInput): Promise<ActionResponse
         return { success: false, error: error.message || "Failed to use the item." };
     }
 }
-
-    
