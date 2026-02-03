@@ -150,6 +150,8 @@ export default function ManagePatrolsPage() {
     
     const [activeTab, setActiveTab] = useState<'Meadows' | 'Badlands' | 'Mountains'>('Meadows');
 
+    const [sectionName, setSectionName] = useState('');
+
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, user => {
             if (user) {
@@ -253,18 +255,18 @@ export default function ManagePatrolsPage() {
         }
     };
 
-    const handleSaveSection = async (name: string) => {
+    const handleSaveSection = async () => {
         if (!teacher) return;
-        if (!name.trim()) {
+        if (!sectionName.trim()) {
             toast({ variant: 'destructive', title: 'Name required' });
             return;
         }
         setIsSaving(true);
         try {
             if (editingSection) {
-                await updateDuelSection(teacher.uid, editingSection.id, name);
+                await updatePatrolSection(teacher.uid, editingSection.id, sectionName);
             } else if (newSectionForDifficulty) {
-                await createPatrolSection(teacher.uid, name, newSectionForDifficulty);
+                await createPatrolSection(teacher.uid, sectionName, newSectionForDifficulty);
             }
             toast({ title: 'Section saved' });
             setIsSectionDialogOpen(false);
@@ -293,7 +295,7 @@ export default function ManagePatrolsPage() {
         if (!teacher) return;
         setIsSaving(true);
         try {
-            await toggleDuelSectionActive(teacher.uid, section.id, !section.isActive);
+            await togglePatrolSectionActive(teacher.uid, section.id, !section.isActive);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         } finally {
@@ -446,12 +448,13 @@ export default function ManagePatrolsPage() {
                     </DialogHeader>
                     <div className="py-4">
                         <Label htmlFor="section-name">Section Name</Label>
-                        <Input id="section-name" value={editingSection?.name || ''} onChange={(e) => setEditingSection(prev => prev ? {...prev, name: e.target.value} : null)} />
+                        <Input id="section-name" value={sectionName} onChange={(e) => setSectionName(e.target.value)} placeholder="e.g., Unit 3: Ecosystems"/>
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsSectionDialogOpen(false)}>Cancel</Button>
-                        <Button onClick={() => handleSaveSection(editingSection!.name)} disabled={isSaving}>
-                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>} Save
+                        <Button onClick={handleSaveSection} disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                            Save
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -584,7 +587,7 @@ export default function ManagePatrolsPage() {
                                     </TabsList>
                                     {(['Meadows', 'Badlands', 'Mountains'] as const).map(difficulty => (
                                         <TabsContent key={difficulty} value={difficulty} className="mt-4 space-y-4">
-                                            <Button onClick={() => { setNewSectionForDifficulty(difficulty); setIsSectionDialogOpen(true); }}>
+                                            <Button onClick={() => { setNewSectionForDifficulty(difficulty); setEditingSection(null); setSectionName(''); setIsSectionDialogOpen(true); }}>
                                                 <PlusCircle className="mr-2 h-4 w-4" /> Add Section to {difficulty}
                                             </Button>
                                             <Accordion type="multiple" className="w-full">
@@ -600,7 +603,7 @@ export default function ManagePatrolsPage() {
                                                             <div className="flex items-center gap-2 pr-4">
                                                                 <span className="text-sm font-semibold">{section.isActive ? 'Active' : 'Inactive'}</span>
                                                                 <Switch checked={section.isActive} onCheckedChange={() => handleToggleSectionActive(section)} disabled={isSaving}/>
-                                                                <Button size="icon" variant="ghost" onClick={() => { setEditingSection(section); setIsSectionDialogOpen(true); }}><Edit className="h-4 w-4"/></Button>
+                                                                <Button size="icon" variant="ghost" onClick={() => { setEditingSection(section); setSectionName(section.name); setIsSectionDialogOpen(true); }}><Edit className="h-4 w-4"/></Button>
                                                                 <Button size="icon" variant="ghost" onClick={() => setSectionToDelete(section)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
                                                             </div>
                                                         </div>
