@@ -229,6 +229,60 @@ function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioR
     );
 }
 
+const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstInteraction, hasInteracted }: {
+    musicUrl: string | undefined | null;
+    victorySummary: PatrolTurnResult | null;
+    defeatInfo: { summaryId: string, defeatText: string } | null;
+    audioRef: React.RefObject<HTMLAudioElement>;
+    onFirstInteraction: () => void;
+    hasInteracted: boolean;
+}) => {
+    const lastMusicUrlRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        const audio = audioRef.current;
+        if (!audio) return;
+
+        const shouldPlay = hasInteracted && musicUrl && !victorySummary && !defeatInfo;
+
+        if (shouldPlay) {
+            if (musicUrl !== lastMusicUrlRef.current) {
+                audio.src = musicUrl;
+                lastMusicUrlRef.current = musicUrl;
+            }
+            if (audio.paused) {
+                audio.play().catch(e => console.error("Audio play failed:", e));
+            }
+        } else {
+            if (!audio.paused) {
+                audio.pause();
+            }
+            if (!musicUrl) { // Patrol ended
+                lastMusicUrlRef.current = null;
+            }
+        }
+    }, [musicUrl, hasInteracted, victorySummary, defeatInfo, audioRef]);
+    
+    // Cleanup audio on component unmount
+    useEffect(() => {
+        const audio = audioRef.current;
+        return () => {
+            if(audio) {
+                audio.pause();
+                audio.src = '';
+            }
+        }
+    }, [audioRef]);
+
+    return (
+        <>
+            <audio ref={audioRef} loop />
+            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />}
+        </>
+    );
+}
+
+
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
     <div className="text-center p-4 space-y-4 animate-in fade-in-50">
         <h3 className="text-2xl font-bold">Round Result</h3>
@@ -318,47 +372,11 @@ function PatrolCombatContent() {
     const onFirstInteraction = useCallback(() => {
         if (!hasInteracted) {
             setHasInteracted(true);
-            const audio = audioRef.current;
-            if (audio && audio.paused) {
-                audio.volume = 0.2; // Start at a reasonable volume
-                audio.play().catch(e => console.error("Audio play failed on interaction:", e));
-            }
         }
     }, [hasInteracted]);
     
     const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
-
-    useEffect(() => {
-        const audio = audioRef.current;
-        if (!audio) return;
-        
-        const shouldPlay = hasInteracted && musicUrl && !victorySummary && !defeatInfo;
-
-        if (shouldPlay) {
-            if (audio.src !== musicUrl) {
-                audio.src = musicUrl;
-            }
-            if (audio.paused) {
-                audio.play().catch(e => console.error("Audio play failed:", e));
-            }
-        } else {
-            if (!audio.paused) {
-                audio.pause();
-            }
-        }
-    }, [musicUrl, hasInteracted, victorySummary, defeatInfo, audioRef]);
     
-    // Cleanup audio on component unmount
-    useEffect(() => {
-        const audio = audioRef.current;
-        return () => {
-            if(audio) {
-                audio.pause();
-                audio.src = '';
-            }
-        }
-    }, []);
-
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
@@ -377,8 +395,8 @@ function PatrolCombatContent() {
     
     useEffect(() => {
         if (!teacherUid || !user) return;
-        let unsubStudent: (() => void) | undefined;
-        let unsubPatrol: (() => void) | undefined;
+        let unsubStudent: () => void;
+        let unsubPatrol: () => void;
 
         const setupListeners = async () => {
             setIsLoading(true);
@@ -603,9 +621,14 @@ function PatrolCombatContent() {
             onKeyDown={onFirstInteraction}
             tabIndex={-1}
         >
-            <audio ref={audioRef} loop />
-            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />}
-            
+            <AudioPlayer 
+                musicUrl={musicUrl}
+                victorySummary={victorySummary}
+                defeatInfo={defeatInfo}
+                audioRef={audioRef} 
+                onFirstInteraction={onFirstInteraction} 
+                hasInteracted={hasInteracted} 
+            />
             {powerUseMessage && (
                 <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 rounded-lg bg-purple-600 text-white font-bold shadow-lg animate-in fade-in-20 slide-in-from-top-10">
                     <Sparkles className="inline-block mr-2" />
@@ -729,7 +752,6 @@ function PatrolCombatContent() {
         </>
     );
 }
-
 
 export default function Page() {
     return (
