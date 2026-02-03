@@ -457,10 +457,7 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
     const studentHpPercentage = (student.hp / student.maxHp) * 100;
     const studentMpPercentage = (student.mp / student.maxMp) * 100;
 
-    const monsterPowers = patrol.monster.powers;
-    const enabledPowers = monsterPowers
-        ? Object.entries(monsterPowers).filter(([, power]) => power?.isEnabled)
-        : [];
+    const enabledPowers = patrol.monster.powers ? Object.entries(patrol.monster.powers).filter(([, power]) => power?.isEnabled) : [];
     
     return (
          <>
@@ -483,53 +480,53 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
             </AlertDialog>
             <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
             <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
-             <div className="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2">
-                    <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
-                        <CardHeader>
-                            <CardTitle>Question</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex-grow flex flex-col gap-4">
-                            <div className="flex-grow flex items-center justify-center p-4 bg-secondary/30 rounded-md min-h-[200px]">
-                                <p className="text-2xl font-semibold text-center">{patrol.question.text}</p>
-                            </div>
-                            <div>
-                                <Textarea
-                                    value={answer}
-                                    onChange={(e) => setAnswer(e.target.value)}
-                                    onPaste={(e) => {
-                                        e.preventDefault();
-                                        toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
-                                    }}
-                                    placeholder="Type your answer here..."
-                                    rows={4}
-                                    className="text-base"
-                                    disabled={isSubmitting}
-                                />
-                            </div>
-                        </CardContent>
-                        <CardFooter className="flex justify-between items-center">
-                            <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
-                            <Button size="lg" disabled={isSubmitting} onClick={handleSubmitAnswer}>
-                                {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
-                                Submit Answer
-                            </Button>
-                        </CardFooter>
-                    </Card>
-                </div>
-                <div className="lg:col-span-1 flex flex-col gap-6">
-                     <Card className="bg-card/80 backdrop-blur-sm text-center">
-                        <CardHeader>
-                            <CardTitle>{patrol.monster.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
-                            <div className="mt-4 space-y-2">
-                                <Label>Monster HP</Label>
-                                <Progress value={monsterHpPercentage} className="h-4" />
-                                <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
-                            </div>
-                            <div className="mt-4 space-y-2 text-left">
+             <div className="w-full max-w-7xl mx-auto flex flex-col gap-6 h-full">
+                <div className="flex-grow grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0">
+                    <div className="lg:col-span-2 min-h-0">
+                        <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
+                            <CardHeader>
+                                <CardTitle>Question</CardTitle>
+                            </CardHeader>
+                            <CardContent className="flex-grow flex flex-col gap-4">
+                                <div className="flex-1 flex items-center justify-center p-4 bg-secondary/30 rounded-md">
+                                    <p className="text-4xl font-semibold text-center">{patrol.question.text}</p>
+                                </div>
+                                <div className="flex-1 flex">
+                                    <Textarea
+                                        value={answer}
+                                        onChange={(e) => setAnswer(e.target.value)}
+                                        onPaste={(e) => {
+                                            e.preventDefault();
+                                            toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
+                                        }}
+                                        placeholder="Type your answer here..."
+                                        className="text-base w-full h-full resize-none"
+                                        disabled={isSubmitting}
+                                    />
+                                </div>
+                            </CardContent>
+                            <CardFooter className="flex justify-between items-center">
+                                <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
+                                <Button size="lg" disabled={isSubmitting} onClick={handleSubmitAnswer}>
+                                    {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
+                                    Submit Answer
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    </div>
+                    <div className="lg:col-span-1 flex flex-col gap-6">
+                        <Card className="bg-card/80 backdrop-blur-sm text-center">
+                            <CardHeader>
+                                <CardTitle>{patrol.monster.name}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
+                                <div className="mt-4 space-y-2">
+                                    <Label>Monster HP</Label>
+                                    <Progress value={monsterHpPercentage} className="h-4" />
+                                    <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
+                                </div>
+                                <div className="mt-4 space-y-2 text-left">
                                 <Accordion type="single" collapsible>
                                     <AccordionItem value="item-1">
                                         <AccordionTrigger>View Monster Stats</AccordionTrigger>
@@ -543,7 +540,7 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
                                             <div className="flex justify-between text-sm">
                                                  <TooltipProvider><Tooltip><TooltipTrigger>
                                                     <span className="font-semibold flex items-center gap-1"><Shield className="h-4 w-4"/> Vulnerability</span>
-                                                 </TooltipTrigger><TooltipContent><p>% of damage taken from correct answers.</p></TooltipContent></Tooltip></TooltipProvider>
+                                                 </TooltipTrigger><TooltipContent><p>% of damage taken from correct answers and powers.</p></TooltipContent></Tooltip></TooltipProvider>
                                                 <span>{patrol.monster.vulnerability}%</span>
                                             </div>
                                             {enabledPowers.length > 0 && (
@@ -562,10 +559,13 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
                                     </AccordionItem>
                                 </Accordion>
                             </div>
-                        </CardContent>
-                    </Card>
-                    <PatrolLog teacherUid={teacherUid} studentUid={user.uid} />
-                     <Card className="bg-card/80 backdrop-blur-sm">
+                            </CardContent>
+                        </Card>
+                        <PatrolLog teacherUid={teacherUid} studentUid={user.uid} />
+                    </div>
+                </div>
+                 <div className="flex-shrink-0">
+                    <Card className="bg-card/80 backdrop-blur-sm">
                         <CardHeader>
                             <CardTitle className="text-center">{student.characterName}</CardTitle>
                         </CardHeader>
@@ -680,7 +680,7 @@ function PatrolCombatContent() {
                 unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
                     if (docSnap.exists()) {
                         setPatrol(docSnap.data() as ActivePatrol);
-                    } else if (!victorySummary && !defeatInfo) {
+                    } else if (!isSubmitting && !victorySummary && !defeatInfo) {
                        setError("Your patrol session could not be found. It may have ended.");
                     }
                 });
@@ -696,8 +696,11 @@ function PatrolCombatContent() {
             if (unsubStudent) unsubStudent();
             if (unsubPatrol) unsubPatrol();
         };
+    // This dependency array now includes isSubmitting
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [teacherUid, user, victorySummary, defeatInfo]);
 
+    const isSubmitting = turnResult === null && !victorySummary && !defeatInfo;
 
     const handleContinue = () => {
         setTurnResult(null);
