@@ -266,191 +266,107 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasIntera
     );
 }
 
-
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
-    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
-        <h3 className="text-2xl font-bold">Round Result</h3>
-        <p>Your answer was <span className="font-bold">{(result.score || 0) * 100}% correct</span>.</p>
-        <p className="text-lg">{result.feedback}</p>
-        <div className="grid grid-cols-2 gap-4 text-center">
-            <div className="p-2 bg-green-900/50 rounded">
-                <p className="text-sm">Damage Dealt</p>
-                <p className="text-2xl font-bold">{result.damageDealt || 0}</p>
+    <Card className="text-center p-4 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
+        <CardHeader>
+            <CardTitle>Round Result</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+            <p>Your answer was <span className="font-bold">{(result.score || 0) * 100}% correct</span>.</p>
+            <p className="text-lg">{result.feedback}</p>
+            <div className="grid grid-cols-2 gap-4 text-center">
+                <div className="p-2 bg-green-900/50 rounded">
+                    <p className="text-sm">Damage Dealt</p>
+                    <p className="text-2xl font-bold">{result.damageDealt || 0}</p>
+                </div>
+                <div className="p-2 bg-red-900/50 rounded">
+                    <p className="text-sm">Damage Taken</p>
+                    <p className="text-2xl font-bold">{result.damageTaken || 0}</p>
+                </div>
             </div>
-            <div className="p-2 bg-red-900/50 rounded">
-                <p className="text-sm">Damage Taken</p>
-                <p className="text-2xl font-bold">{result.damageTaken || 0}</p>
-            </div>
-        </div>
-        {result.monsterPowerUsed && (
-            <div className="p-2 bg-purple-900/50 rounded">
-                <p className="font-bold text-purple-300">{result.monsterPowerUsed.name}</p>
-                <p className="text-sm">{result.monsterPowerUsed.description}</p>
-            </div>
-        )}
-        <div className="flex justify-center gap-4 pt-4">
+            {result.monsterPowerUsed && (
+                <div className="p-2 bg-purple-900/50 rounded">
+                    <p className="font-bold text-purple-300">{result.monsterPowerUsed.name}</p>
+                    <p className="text-sm">{result.monsterPowerUsed.description}</p>
+                </div>
+            )}
+        </CardContent>
+        <CardFooter className="flex justify-center gap-4">
             <Button onClick={onContinue}>Continue</Button>
             <Button variant="destructive" onClick={onFlee}>Flee</Button>
-        </div>
-    </div>
+        </CardFooter>
+    </Card>
 );
 
 const VictoryDisplay = ({ result, router }: { result: PatrolTurnResult, router: any }) => (
-    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
-        <Trophy className="h-16 w-16 text-yellow-400 mx-auto"/>
-        <h3 className="text-4xl font-headline">Victory!</h3>
-        <p>You have defeated the {result.monsterName}!</p>
-        <div className="p-4 rounded-lg bg-green-100 dark:bg-green-900/50 text-center">
-            <h4 className="font-semibold">Rewards</h4>
-            <div className="flex justify-center gap-6 text-xl font-bold mt-2">
-                <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{result.xpGained || 0} XP</span>
-                <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{result.goldGained || 0} Gold</span>
+    <Card className="text-center p-4 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
+        <CardHeader>
+            <Trophy className="h-16 w-16 text-yellow-400 mx-auto"/>
+            <CardTitle className="text-4xl font-headline">Victory!</CardTitle>
+            <CardDescription>You have defeated the {result.monsterName}!</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <div className="p-4 rounded-lg bg-green-100 dark:bg-green-900/50 text-center">
+                <h4 className="font-semibold">Rewards</h4>
+                <div className="flex justify-center gap-6 text-xl font-bold mt-2">
+                    <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{result.xpGained || 0} XP</span>
+                    <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{result.goldGained || 0} Gold</span>
+                </div>
             </div>
-        </div>
-        <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
-    </div>
+        </CardContent>
+        <CardFooter>
+            <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
+        </CardFooter>
+    </Card>
 );
 
 const DefeatDisplay = ({ result, monsterName, router }: { result: { summaryId?: string; defeatText?: string }, monsterName: string, router: any }) => (
-    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
-        <Skull className="h-16 w-16 text-destructive mx-auto"/>
-        <h3 className="text-4xl font-headline">Defeated!</h3>
-        <p>You were overcome by the {monsterName}.</p>
-        {result.defeatText && (
-            <blockquote className="p-4 bg-secondary border-l-4 border-muted-foreground italic">
-                "{result.defeatText}"
-            </blockquote>
-        )}
-        <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>
-            View Summary
-        </Button>
-    </div>
+    <Card className="text-center p-4 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
+        <CardHeader>
+            <Skull className="h-16 w-16 text-destructive mx-auto"/>
+            <CardTitle className="text-4xl font-headline">Defeated!</CardTitle>
+            <CardDescription>You were overcome by the {monsterName}.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            {result.defeatText && (
+                <blockquote className="p-4 bg-secondary border-l-4 border-muted-foreground italic">
+                    "{result.defeatText}"
+                </blockquote>
+            )}
+        </CardContent>
+        <CardFooter>
+            <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>
+                View Summary
+            </Button>
+        </CardFooter>
+    </Card>
 );
 
-function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, onFleeing, teacherUid, user }: { 
+// This is now the "dumb" UI component
+function PatrolCombatUI({ 
+    student,
+    patrol,
+    answer,
+    setAnswer,
+    isSubmitting,
+    handleSubmitAnswer,
+    onFleeClick,
+    onItemClick,
+    onPowerClick,
+    hasUsedPowerThisRound,
+}: { 
     student: Student;
     patrol: ActivePatrol;
-    onTurnResult: (result: PatrolTurnResult) => void;
-    onDefeat: (info: { summaryId: string, defeatText: string }) => void;
-    onVictory: (result: PatrolTurnResult) => void;
-    onFleeing: () => void;
-    teacherUid: string;
-    user: User;
+    answer: string;
+    setAnswer: (value: string) => void;
+    isSubmitting: boolean;
+    handleSubmitAnswer: () => void;
+    onFleeClick: () => void;
+    onItemClick: () => void;
+    onPowerClick: () => void;
+    hasUsedPowerThisRound: boolean;
 }) {
     const { toast } = useToast();
-    const [answer, setAnswer] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isItemUseOpen, setIsItemUseOpen] = useState(false);
-    const [isPowerUseOpen, setIsPowerUseOpen] = useState(false);
-    const [isFleeConfirmOpen, setIsFleeConfirmOpen] = useState(false);
-    const [isFleeing, setIsFleeing] = useState(false);
-    const [powerUseMessage, setPowerUseMessage] = useState<string | null>(null);
-
-    const handleSubmitAnswer = useCallback(async () => {
-        if (!answer.trim() || !teacherUid || !user) {
-            toast({
-                variant: 'destructive',
-                title: 'No Answer',
-                description: 'Please provide an answer to the question.',
-            });
-            return;
-        }
-
-        setIsSubmitting(true);
-
-        try {
-            const result = await handlePatrolTurn({
-                teacherUid,
-                studentUid: user.uid,
-                answer,
-            });
-            
-            setAnswer('');
-
-            if (result.success) {
-                if (result.isDefeated && result.summaryId && result.defeatText) {
-                    onDefeat({ summaryId: result.summaryId, defeatText: result.defeatText });
-                } else if (result.monsterDefeated) {
-                    onVictory(result);
-                } else {
-                    onTurnResult(result);
-                }
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
-            setIsSubmitting(false); // Re-enable button on failure
-        }
-    }, [answer, toast, teacherUid, user, onTurnResult, onDefeat, onVictory]);
-
-    const handleUseItem = async (itemId: string) => {
-        if (!teacherUid || !user) return;
-        setIsSubmitting(true);
-        try {
-            const result = await usePatrolItem({
-                teacherUid,
-                studentUid: user.uid,
-                boonId: itemId,
-            });
-             if (result.success) {
-                toast({ title: "Item Used!", description: result.message });
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-             toast({ variant: 'destructive', title: 'Could not use item', description: error.message });
-        } finally {
-            setIsSubmitting(false);
-            setIsItemUseOpen(false);
-        }
-    };
-    
-    const handleUsePower = async (power: PatrolPower) => {
-        if (!teacherUid || !user) return;
-        setIsSubmitting(true);
-        try {
-            const result = await usePatrolPower({
-                teacherUid,
-                studentUid: user.uid,
-                powerName: power.name,
-            });
-            if (result.success) {
-                setPowerUseMessage(result.message || `Used ${power.name}!`);
-                setTimeout(() => setPowerUseMessage(null), 4000);
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Could not use power', description: error.message });
-        } finally {
-            setIsSubmitting(false);
-            setIsPowerUseOpen(false);
-        }
-    };
-    
-    const handleFlee = async () => {
-        if (!teacherUid || !user) return;
-        setIsFleeing(true);
-        try {
-            const result = await fleePatrol(teacherUid, user.uid);
-            if (result.success) {
-                onFleeing();
-            } else {
-                throw new Error(result.error);
-            }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Could not flee', description: error.message });
-            setIsFleeing(false);
-        }
-        setIsFleeConfirmOpen(false);
-    };
-
-    const hasUsedPowerThisRound = useMemo(() => {
-        if (!patrol?.powerUsersThisRound || !user) return false;
-        return patrol.powerUsersThisRound.includes(user.uid);
-    }, [patrol, user]);
-
     const monsterHpPercentage = (patrol.monsterCurrentHp / patrol.monster.maxHp) * 100;
     const studentHpPercentage = (student.hp / student.maxHp) * 100;
     const studentMpPercentage = (student.mp / student.maxMp) * 100;
@@ -458,73 +374,53 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
     const enabledPowers = patrol.monster.powers ? Object.entries(patrol.monster.powers).filter(([, power]) => power?.isEnabled) : [];
     
     return (
-         <>
-            <AlertDialog open={isFleeConfirmOpen} onOpenChange={setIsFleeConfirmOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure you want to flee?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            You will escape the battle, but you may lose some gold in your haste! You will not receive any rewards for this patrol.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isFleeing}>Stay and Fight</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleFlee} disabled={isFleeing} className="bg-destructive hover:bg-destructive/90">
-                            {isFleeing && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                            Flee Battle
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-            <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
-            <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
-             <div className="w-full h-full flex flex-col gap-6">
-                <div className="flex-grow grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0">
-                    <div className="lg:col-span-2 min-h-0 flex flex-col">
-                        <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
-                            <CardHeader>
-                                <CardTitle>Question</CardTitle>
-                            </CardHeader>
-                            <CardContent className="flex-grow flex flex-col gap-4">
-                                <div className="flex-1 flex items-center justify-center p-4 bg-secondary/30 rounded-md">
-                                    <p className="text-4xl font-semibold text-center">{patrol.question.text}</p>
-                                </div>
-                                <div className="flex-1 flex">
-                                    <Textarea
-                                        value={answer}
-                                        onChange={(e) => setAnswer(e.target.value)}
-                                        onPaste={(e) => {
-                                            e.preventDefault();
-                                            toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
-                                        }}
-                                        placeholder="Type your answer here..."
-                                        className="text-base w-full h-full resize-none"
-                                        disabled={isSubmitting}
-                                    />
-                                </div>
-                            </CardContent>
-                            <CardFooter className="flex justify-between items-center">
-                                <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
-                                <Button size="lg" disabled={isSubmitting} onClick={handleSubmitAnswer}>
-                                    {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
-                                    Submit Answer
-                                </Button>
-                            </CardFooter>
-                        </Card>
-                    </div>
-                    <div className="lg:col-span-1 flex flex-col gap-6">
-                        <Card className="bg-card/80 backdrop-blur-sm text-center">
-                            <CardHeader>
-                                <CardTitle>{patrol.monster.name}</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
-                                <div className="mt-4 space-y-2">
-                                    <Label>Monster HP</Label>
-                                    <Progress value={monsterHpPercentage} className="h-4" />
-                                    <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
-                                </div>
-                                <div className="mt-4 space-y-2 text-left">
+         <div className="w-full h-full flex flex-col gap-6">
+            <div className="flex-grow grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0">
+                <div className="lg:col-span-2 min-h-0 flex flex-col">
+                    <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
+                        <CardHeader>
+                            <CardTitle>Question</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex-grow flex flex-col gap-4">
+                            <div className="flex-1 flex items-center justify-center p-4 bg-secondary/30 rounded-md">
+                                <p className="text-4xl font-semibold text-center">{patrol.question.text}</p>
+                            </div>
+                            <div className="flex-1 flex">
+                                <Textarea
+                                    value={answer}
+                                    onChange={(e) => setAnswer(e.target.value)}
+                                    onPaste={(e) => {
+                                        e.preventDefault();
+                                        toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
+                                    }}
+                                    placeholder="Type your answer here..."
+                                    className="text-base w-full h-full resize-none"
+                                    disabled={isSubmitting}
+                                />
+                            </div>
+                        </CardContent>
+                        <CardFooter className="flex justify-between items-center">
+                            <Button variant="destructive" onClick={onFleeClick} className="bg-red-800/80">Flee</Button>
+                            <Button size="lg" disabled={isSubmitting} onClick={handleSubmitAnswer}>
+                                {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
+                                Submit Answer
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                </div>
+                <div className="lg:col-span-1 flex flex-col gap-6">
+                    <Card className="bg-card/80 backdrop-blur-sm text-center">
+                        <CardHeader>
+                            <CardTitle>{patrol.monster.name}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
+                            <div className="mt-4 space-y-2">
+                                <Label>Monster HP</Label>
+                                <Progress value={monsterHpPercentage} className="h-4" />
+                                <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
+                            </div>
+                             <div className="mt-4 space-y-2 text-left">
                                 <Accordion type="single" collapsible>
                                     <AccordionItem value="item-1">
                                         <AccordionTrigger>View Monster Stats</AccordionTrigger>
@@ -547,7 +443,7 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
                                                     <ul className="space-y-1 text-xs text-muted-foreground">
                                                         {enabledPowers.map(([key, power]) => (
                                                             <li key={key}>
-                                                                <p><strong>{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}</strong>: {power.chance}% chance, {power.value}d3 effect</p>
+                                                                <p><strong>{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}</strong>: {power!.chance}% chance, {power!.value}d3 effect</p>
                                                             </li>
                                                         ))}
                                                     </ul>
@@ -557,65 +453,67 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
                                     </AccordionItem>
                                 </Accordion>
                             </div>
-                            </CardContent>
-                        </Card>
-                        <PatrolLog teacherUid={teacherUid} studentUid={user.uid} />
-                    </div>
-                </div>
-                 <div className="flex-shrink-0">
-                    <Card className="bg-card/80 backdrop-blur-sm">
-                        <CardHeader>
-                            <CardTitle className="text-center">{student.characterName}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-center">
-                            <div className="col-span-2 grid grid-cols-2 gap-4">
-                                 <div className="space-y-2">
-                                    <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
-                                    <Progress value={studentHpPercentage} className="h-4" />
-                                    <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
-                                    <Progress value={studentMpPercentage} className="h-4" />
-                                    <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
-                                </div>
-                            </div>
-                            <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                                 <div className="space-y-2">
-                                    <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
-                                     <p className="text-2xl font-bold">{student.level * 5}</p>
-                                 </div>
-                                 <div className="space-y-2">
-                                    <Label className="flex items-center justify-center gap-2 text-yellow-500"><Shield/> Damage Buff</Label>
-                                     <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
-                                 </div>
-                                 <div className="space-y-2">
-                                    <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
-                                     <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
-                                 </div>
-                                <div className="space-y-2">
-                                    <Label className={cn("flex items-center justify-center gap-2", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}><Shield/> Shield</Label>
-                                    <p className={cn("text-2xl font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
-                                </div>
-                             </div>
                         </CardContent>
-                         <CardFooter className="justify-center gap-4 pt-4 border-t">
-                            <Button variant="outline" onClick={() => setIsPowerUseOpen(true)} disabled={isSubmitting || hasUsedPowerThisRound}>
-                                <Sparkles className="mr-2 h-4 w-4"/> Use Power
-                            </Button>
-                            <Button variant="outline" onClick={() => setIsItemUseOpen(true)} disabled={isSubmitting}>
-                                <Book className="mr-2 h-4 w-4"/> Use Item
-                            </Button>
-                        </CardFooter>
                     </Card>
+                    <PatrolLog teacherUid={teacherUid} studentUid={student.uid} />
                 </div>
             </div>
-        </>
+             <div className="flex-shrink-0">
+                <Card className="bg-card/80 backdrop-blur-sm">
+                    <CardHeader>
+                        <CardTitle className="text-center">{student.characterName}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-center">
+                        <div className="col-span-2 grid grid-cols-2 gap-4">
+                             <div className="space-y-2">
+                                <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
+                                <Progress value={studentHpPercentage} className="h-4" />
+                                <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
+                                <Progress value={studentMpPercentage} className="h-4" />
+                                <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
+                            </div>
+                        </div>
+                        <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                             <div className="space-y-2">
+                                <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
+                                 <p className="text-2xl font-bold">{student.level * 5}</p>
+                             </div>
+                             <div className="space-y-2">
+                                <Label className="flex items-center justify-center gap-2 text-yellow-500"><Shield/> Damage Buff</Label>
+                                 <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
+                             </div>
+                             <div className="space-y-2">
+                                <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
+                                 <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
+                             </div>
+                            <div className="space-y-2">
+                                <Label className={cn("flex items-center justify-center gap-2", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}><Shield/> Shield</Label>
+                                <p className={cn("text-2xl font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
+                            </div>
+                         </div>
+                    </CardContent>
+                     <CardFooter className="justify-center gap-4 pt-4">
+                        <Button variant="outline" onClick={onPowerClick} disabled={isSubmitting || hasUsedPowerThisRound}>
+                            <Sparkles className="mr-2 h-4 w-4"/> Use Power
+                        </Button>
+                        <Button variant="outline" onClick={onItemClick} disabled={isSubmitting}>
+                            <Book className="mr-2 h-4 w-4"/> Use Item
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
+        </div>
+    </>
     );
 }
 
+
 function PatrolCombatContent() {
     const router = useRouter();
+    const { toast } = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
@@ -624,9 +522,12 @@ function PatrolCombatContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     
+    // UI State
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
     const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string, defeatText: string } | null>(null);
     const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
+    const [answer, setAnswer] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
     
     const audioRef = useRef<HTMLAudioElement>(null);
     const [hasInteracted, setHasInteracted] = useState(false);
@@ -678,7 +579,7 @@ function PatrolCombatContent() {
                 unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
                     if (docSnap.exists()) {
                         setPatrol(docSnap.data() as ActivePatrol);
-                    } else if (!victorySummary && !defeatInfo) {
+                    } else if (!isSubmitting && !victorySummary && !defeatInfo) {
                        setError("Your patrol session could not be found. It may have ended.");
                     }
                 });
@@ -691,18 +592,65 @@ function PatrolCombatContent() {
 
         setupListeners();
         return () => {
-            if (unsubStudent) unsubStudent();
-            if (unsubPatrol) unsubPatrol();
+            unsubStudent?.();
+            unsubPatrol?.();
         };
-    }, [teacherUid, user, victorySummary, defeatInfo]);
+    }, [teacherUid, user, toast, isSubmitting, victorySummary, defeatInfo]);
 
 
+    const handleSubmitAnswer = async () => {
+        if (!answer.trim() || !teacherUid || !user) {
+            toast({ variant: 'destructive', title: 'No Answer', description: 'Please provide an answer to the question.' });
+            return;
+        }
+        onFirstInteraction();
+        setIsSubmitting(true);
+        setTurnResult(null);
+
+        try {
+            const result = await handlePatrolTurn({ teacherUid, studentUid: user.uid, answer });
+            setAnswer('');
+
+            if (result.success) {
+                if (result.isDefeated && result.summaryId && result.defeatText) {
+                    setDefeatInfo({ summaryId: result.summaryId, defeatText: result.defeatText });
+                } else if (result.monsterDefeated) {
+                    setVictorySummary(result);
+                } else {
+                    setTurnResult(result);
+                }
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
+            setIsSubmitting(false); // Only reset on error
+        }
+    };
+    
     const handleContinue = () => {
         setTurnResult(null);
+        setIsSubmitting(false);
     };
 
-    const handleFleeing = () => {
-        router.push('/dashboard/patrols');
+    const handleFleeing = async () => {
+        if (!teacherUid || !user) return;
+        setIsSubmitting(true); // Reuse submitting state
+        try {
+            const result = await fleePatrol(teacherUid, user.uid);
+            if (result.success) {
+                toast({
+                    title: 'Fled from Battle',
+                    description: result.goldLost > 0 ? `In your haste, you dropped ${result.goldLost} Gold!` : 'You escaped safely!',
+                });
+                router.push('/dashboard/patrols');
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Could not flee', description: error.message });
+            setIsSubmitting(false);
+        }
     };
     
     if (isLoading) {
@@ -757,10 +705,14 @@ function PatrolCombatContent() {
                     patrol={patrol}
                     teacherUid={teacherUid!}
                     user={user!}
-                    onTurnResult={setTurnResult}
-                    onDefeat={setDefeatInfo}
-                    onVictory={setVictorySummary}
-                    onFleeing={handleFleeing}
+                    answer={answer}
+                    setAnswer={setAnswer}
+                    isSubmitting={isSubmitting}
+                    handleSubmitAnswer={handleSubmitAnswer}
+                    onFleeClick={() => setIsFleeConfirmOpen(true)}
+                    onItemClick={() => setIsItemUseOpen(true)}
+                    onPowerClick={() => setIsPowerUseOpen(true)}
+                    hasUsedPowerThisRound={!!patrol.powerUsersThisRound?.includes(user!.uid)}
                  />
             ) : victorySummary ? (
                 <VictoryDisplay result={victorySummary} router={router} />
@@ -781,14 +733,4 @@ export default function Page() {
         </Suspense>
     )
 }
-    
-
-    
-
-
-
-
-    
-
-
     

@@ -1,10 +1,10 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, getDocs, writeBatch } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { Monster, PatrolQuestion, PatrolSettings } from '@/lib/patrols';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Loader2, ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import Image from 'next/image';
+import { getPatrolSettings } from '@/ai/flows/manage-patrols';
 
 interface EncounterData {
     monster: Monster;
@@ -49,6 +50,7 @@ function PatrolStartContent() {
     const [user, setUser] = useState<User | null>(null);
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [student, setStudent] = useState<Student | null>(null);
+    const gearingUpTextFetched = useRef(false);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -79,27 +81,21 @@ function PatrolStartContent() {
     }, [router]);
 
     useEffect(() => {
-        if (!difficulty || !teacherUid || !user || !student) return;
-        
+        if (!difficulty || gearingUpTextFetched.current || !teacherUid || !user || !student) return;
+        gearingUpTextFetched.current = true;
+
         const fetchGearingUpText = async () => {
             try {
-                // Authoritative check before starting patrol
-                const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
-                const studentSnap = await getDoc(studentRef);
-                if (!studentSnap.exists()) throw new Error("Your hero's data could not be found.");
-                
-                const currentStudentData = studentSnap.data() as Student;
                 const settings = await getPatrolSettings(teacherUid);
                 
-                if ((currentStudentData.dailyPatrols || 0) >= (settings.dailyPatrolLimit || 5)) {
+                if ((student.dailyPatrols || 0) >= (settings.dailyPatrolLimit || 5)) {
                     throw new Error(`You have already completed your daily limit of ${settings.dailyPatrolLimit || 5} patrols.`);
                 }
                 
-                if (currentStudentData.hp <= 0) {
+                if (student.hp <= 0) {
                     throw new Error("You are too injured to go on patrol. You must be healed first.");
                 }
 
-                // If checks pass, proceed
                 const locationName = locationData[difficulty]?.name || 'the wilderness';
                 const text = await generateGearingUpText({ difficulty: locationName });
                 setFlavorText(text);
@@ -133,16 +129,38 @@ function PatrolStartContent() {
         }
     };
     
+    const deleteSubcollection = async (docRef: any, subcollectionName: string) => {
+        const subcollectionRef = collection(docRef, subcollectionName);
+        const snapshot = await getDocs(subcollectionRef);
+        if (snapshot.empty) return;
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+    };
+
     const handleBeginCombat = async () => {
         if (!teacherUid || !user || !encounterData) return;
         setStep('loading');
         try {
-            const patrolDocRef = doc(db, 'teachers', teacherUid, 'students', user.uid, 'patrols', 'active_patrol');
+            const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
+            const patrolDocRef = doc(studentRef, 'patrols', 'active_patrol');
+
+            const oldPatrolSnap = await getDoc(patrolDocRef);
+            if (oldPatrolSnap.exists()) {
+                await deleteSubcollection(patrolDocRef, 'log');
+            }
+
             await setDoc(patrolDocRef, {
                 ...encounterData,
                 monsterCurrentHp: encounterData.monster.maxHp,
                 startedAt: new Date(),
                 usedQuestionIds: [encounterData.question.id],
+                history: [],
+                damageBuff: 0,
+                defenseBuff: 0,
+                shieldAmount: 0,
+                powerUsersThisRound: [],
+                queuedDamage: 0,
             });
             router.push('/dashboard/patrols/combat');
         } catch (err: any) {
