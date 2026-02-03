@@ -152,13 +152,20 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                                     monsterPowerResult = { name: 'Increased Attack', description: `The ${patrol.monster.name}'s rage grows, permanently increasing its attack power by ${powerValue}!` };
                                     break;
                                 case 'decreaseVulnerability':
-                                    const newVulnerability = Math.max(0, patrol.monster.vulnerability - powerValue);
-                                    patrol.monster.vulnerability = newVulnerability;
-                                    
-                                    maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5)) + damageBuff;
-                                    if (score > 0) damageDealt = Math.ceil(maxDamage * score);
+                                    const oldVulnerability = patrol.monster.vulnerability;
+                                    if (oldVulnerability > 10) { // Only attempt to decrease if above the floor
+                                        const newVulnerability = Math.max(10, oldVulnerability - powerValue);
+                                        const reductionAmount = oldVulnerability - newVulnerability;
 
-                                    monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, permanently reducing its vulnerability by ${powerValue}!` };
+                                        if (reductionAmount > 0) { // Only update if a change actually occurred
+                                            patrol.monster.vulnerability = newVulnerability;
+                                            
+                                            maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5)) + damageBuff;
+                                            if (score > 0) damageDealt = Math.ceil(maxDamage * score);
+
+                                            monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, permanently reducing its vulnerability by ${reductionAmount}!` };
+                                        }
+                                    }
                                     break;
                             }
                         }
