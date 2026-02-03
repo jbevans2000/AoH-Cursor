@@ -357,7 +357,6 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
         }
 
         setIsSubmitting(true);
-        onTurnResult({ success: false }); // Indicate a new turn is processing
 
         try {
             const result = await handlePatrolTurn({
@@ -381,8 +380,7 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
             }
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
-        } finally {
-            setIsSubmitting(false);
+            setIsSubmitting(false); // Re-enable button on failure
         }
     }, [answer, toast, teacherUid, user, onTurnResult, onDefeat, onVictory]);
 
@@ -480,9 +478,9 @@ function PatrolCombatUI({ student, patrol, onTurnResult, onDefeat, onVictory, on
             </AlertDialog>
             <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} onUseItem={handleUseItem} />
             <PowerUseDialog isOpen={isPowerUseOpen} onOpenChange={setIsPowerUseOpen} student={student} onUsePower={handleUsePower} hasUsedPowerThisRound={hasUsedPowerThisRound} />
-             <div className="w-full max-w-7xl mx-auto flex flex-col gap-6 h-full">
+             <div className="w-full h-full flex flex-col gap-6">
                 <div className="flex-grow grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0">
-                    <div className="lg:col-span-2 min-h-0">
+                    <div className="lg:col-span-2 min-h-0 flex flex-col">
                         <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
                             <CardHeader>
                                 <CardTitle>Question</CardTitle>
@@ -680,7 +678,7 @@ function PatrolCombatContent() {
                 unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
                     if (docSnap.exists()) {
                         setPatrol(docSnap.data() as ActivePatrol);
-                    } else if (!isSubmitting && !victorySummary && !defeatInfo) {
+                    } else if (!victorySummary && !defeatInfo) {
                        setError("Your patrol session could not be found. It may have ended.");
                     }
                 });
@@ -696,11 +694,8 @@ function PatrolCombatContent() {
             if (unsubStudent) unsubStudent();
             if (unsubPatrol) unsubPatrol();
         };
-    // This dependency array now includes isSubmitting
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [teacherUid, user, victorySummary, defeatInfo]);
 
-    const isSubmitting = turnResult === null && !victorySummary && !defeatInfo;
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -747,15 +742,13 @@ function PatrolCombatContent() {
             onKeyDown={onFirstInteraction}
         >
             <AudioPlayer patrol={patrol} settings={settings} audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />
-            {locationInfo && (
-                <Image
-                    src={locationInfo.bg}
-                    alt={`${patrol.monster.difficulty} background`}
-                    fill
-                    className="object-cover -z-10"
-                    priority
-                />
-            )}
+            <Image
+                src={locationInfo.bg}
+                alt={`${patrol.monster.difficulty} background`}
+                fill
+                className="object-cover -z-10"
+                priority
+            />
             <div className="absolute inset-0 bg-black/60 -z-10" />
 
             {turnResult === null && !victorySummary && !defeatInfo ? (
@@ -797,7 +790,5 @@ export default function Page() {
 
     
 
-
-    
 
     
