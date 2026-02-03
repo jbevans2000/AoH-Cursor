@@ -151,11 +151,20 @@ export default function ManagePatrolsPage() {
     const [activeTab, setActiveTab] = useState<'Meadows' | 'Badlands' | 'Mountains'>('Meadows');
 
     const [sectionName, setSectionName] = useState('');
+    const { activeGuild } = useGuild();
+    const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, user => {
+        const unsubscribe = onAuthStateChanged(auth, async user => {
             if (user) {
                 setTeacher(user);
+                const teacherDocRef = doc(db, 'teachers', user.uid);
+                const teacherDocSnap = await getDoc(teacherDocRef);
+                if (teacherDocSnap.exists() && teacherDocSnap.data().accountType === 'co-teacher') {
+                    setMainTeacherUid(teacherDocSnap.data().mainTeacherUid);
+                } else {
+                    setMainTeacherUid(user.uid);
+                }
             } else {
                 router.push('/teacher/login');
             }
@@ -164,16 +173,16 @@ export default function ManagePatrolsPage() {
     }, [router]);
 
     useEffect(() => {
-        if (!teacher) return;
+        if (!mainTeacherUid) return;
         
-        getPatrolSettings(teacher.uid).then(setSettings).finally(() => setIsLoading(false));
+        getPatrolSettings(mainTeacherUid).then(setSettings).finally(() => setIsLoading(false));
         
-        const qSections = query(collection(db, 'teachers', teacher.uid, 'patrolSections'), orderBy('name', 'asc'));
+        const qSections = query(collection(db, 'teachers', mainTeacherUid, 'patrolSections'), orderBy('name', 'asc'));
         const unsubSections = onSnapshot(qSections, (snapshot) => {
             setSections(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolSection)));
         });
 
-        const qQuestions = query(collection(db, 'teachers', teacher.uid, 'patrolQuestions'));
+        const qQuestions = query(collection(db, 'teachers', mainTeacherUid, 'patrolQuestions'));
         const unsubQuestions = onSnapshot(qQuestions, (snapshot) => {
             setQuestions(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatrolQuestion)));
         });
@@ -182,7 +191,7 @@ export default function ManagePatrolsPage() {
             unsubSections();
             unsubQuestions();
         }
-    }, [teacher]);
+    }, [mainTeacherUid]);
     
     const handleSettingsChange = (field: keyof PatrolSettings, value: any) => {
         if (!settings) return;
@@ -199,7 +208,7 @@ export default function ManagePatrolsPage() {
                 (deepClone.loot as any)[value.key as keyof PatrolSettings['loot']] = value.value;
             }
         } else if (field === 'music') {
-             if (!deepClone.music) deepClone.music = {};
+             if (!deepClone.music) deepClone.music = { meadows: '', badlands: '', mountains: '' };
             (deepClone.music as any)[value.key] = value.value;
         } else if (field === 'scoreBonuses') {
              if (!deepClone.scoreBonuses) deepClone.scoreBonuses = { isEnabled: false, bonus60to70: 0, bonus70to80: 0, bonus80to90: 0, bonus90to99: 0, bonus100: 0 };
@@ -212,9 +221,9 @@ export default function ManagePatrolsPage() {
     };
 
     const handleSaveSettings = async () => {
-        if (!teacher || !settings) return;
+        if (!mainTeacherUid || !settings) return;
         setIsSaving(true);
-        const result = await updatePatrolSettings(teacher.uid, settings);
+        const result = await updatePatrolSettings(mainTeacherUid, settings);
         if (result.success) {
             toast({ title: 'Settings Saved' });
         } else {
@@ -224,13 +233,13 @@ export default function ManagePatrolsPage() {
     };
     
     const handleSaveQuestion = async (questionData: Partial<PatrolQuestion>) => {
-        if (!teacher) return;
+        if (!mainTeacherUid) return;
         setIsSaving(true);
         try {
             if (questionData.id) {
-                await updatePatrolQuestion(teacher.uid, questionData as PatrolQuestion);
+                await updatePatrolQuestion(mainTeacherUid, questionData as PatrolQuestion);
             } else {
-                await addPatrolQuestion(teacher.uid, questionData as Omit<PatrolQuestion, 'id'>);
+                await addPatrolQuestion(mainTeacherUid, questionData as Omit<PatrolQuestion, 'id'>);
             }
             toast({ title: 'Question Saved' });
             setIsQuestionEditorOpen(false);
@@ -242,10 +251,10 @@ export default function ManagePatrolsPage() {
     };
     
     const handleDeleteQuestion = async () => {
-        if (!teacher || !questionToDelete) return;
+        if (!mainTeacherUid || !questionToDelete) return;
         setIsSaving(true);
         try {
-            await deletePatrolQuestion(teacher.uid, questionToDelete.id, questionToDelete.sectionId);
+            await deletePatrolQuestion(mainTeacherUid, questionToDelete.id, questionToDelete.sectionId);
             toast({ title: 'Question Deleted' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
@@ -256,7 +265,7 @@ export default function ManagePatrolsPage() {
     };
 
     const handleSaveSection = async () => {
-        if (!teacher) return;
+        if (!mainTeacherUid || !activeGuild) return;
         if (!sectionName.trim()) {
             toast({ variant: 'destructive', title: 'Name required' });
             return;
@@ -264,9 +273,9 @@ export default function ManagePatrolsPage() {
         setIsSaving(true);
         try {
             if (editingSection) {
-                await updatePatrolSection(teacher.uid, editingSection.id, sectionName);
+                await updatePatrolSection(mainTeacherUid, editingSection.id, sectionName);
             } else if (newSectionForDifficulty) {
-                await createPatrolSection(teacher.uid, sectionName, newSectionForDifficulty);
+                await createPatrolSection(mainTeacherUid, sectionName, newSectionForDifficulty);
             }
             toast({ title: 'Section saved' });
             setIsSectionDialogOpen(false);
@@ -278,10 +287,10 @@ export default function ManagePatrolsPage() {
     };
     
     const handleDeleteSection = async () => {
-        if (!teacher || !sectionToDelete) return;
+        if (!mainTeacherUid || !sectionToDelete) return;
         setIsSaving(true);
         try {
-            await deletePatrolSection(teacher.uid, sectionToDelete.id);
+            await deletePatrolSection(mainTeacherUid, sectionToDelete.id);
             toast({ title: 'Section deleted' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
@@ -292,10 +301,10 @@ export default function ManagePatrolsPage() {
     };
 
     const handleToggleSectionActive = async (section: PatrolSection) => {
-        if (!teacher) return;
+        if (!mainTeacherUid) return;
         setIsSaving(true);
         try {
-            await togglePatrolSectionActive(teacher.uid, section.id, !section.isActive);
+            await togglePatrolSectionActive(mainTeacherUid, section.id, !section.isActive);
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         } finally {
@@ -491,8 +500,7 @@ export default function ManagePatrolsPage() {
                                     <Switch id="patrol-enabled" checked={settings.isPatrolsEnabled} onCheckedChange={(val) => handleSettingsChange('isPatrolsEnabled', val)} />
                                     <Label htmlFor="patrol-enabled" className="text-base font-semibold">Patrols are {settings.isPatrolsEnabled ? 'Enabled' : 'Disabled'}</Label>
                                 </div>
-                                {/* Other settings from previous implementation... */}
-                                 <div className="flex items-end gap-4">
+                                <div className="flex items-end gap-4">
                                     <div className="space-y-2 max-w-xs flex-grow">
                                         <Label htmlFor="daily-limit">Daily Patrol Limit</Label>
                                         <Input id="daily-limit" type="number" value={settings.dailyPatrolLimit || ''} onChange={e => handleSettingsChange('dailyPatrolLimit', Number(e.target.value))} />
@@ -502,11 +510,87 @@ export default function ManagePatrolsPage() {
                                         Reset All Patrol Counts
                                     </Button>
                                 </div>
+                                 <Card>
+                                    <CardHeader><CardTitle>Rewards & Music</CardTitle></CardHeader>
+                                    <CardContent>
+                                        <Tabs defaultValue="meadows">
+                                            <TabsList className="grid w-full grid-cols-3">
+                                                <TabsTrigger value="meadows">Meadows</TabsTrigger>
+                                                <TabsTrigger value="badlands">Badlands</TabsTrigger>
+                                                <TabsTrigger value="mountains">Mountains</TabsTrigger>
+                                            </TabsList>
+                                            {(['meadows', 'badlands', 'mountains'] as const).map(diff => (
+                                                <TabsContent key={diff} value={diff} className="mt-4 space-y-4">
+                                                    <div className="grid grid-cols-2 gap-4">
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor={`${diff}-xp`}>XP Reward</Label>
+                                                            <Input id={`${diff}-xp`} type="number" value={settings.rewards[diff]?.xp || ''} onChange={e => handleSettingsChange('rewards', { key: `${diff}.xp`, value: Number(e.target.value) })} />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label htmlFor={`${diff}-gold`}>Gold Reward</Label>
+                                                            <Input id={`${diff}-gold`} type="number" value={settings.rewards[diff]?.gold || ''} onChange={e => handleSettingsChange('rewards', { key: `${diff}.gold`, value: Number(e.target.value) })} />
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label htmlFor={`${diff}-music`}>Music URL (Optional)</Label>
+                                                        <Input id={`${diff}-music`} placeholder="e.g., https://example.com/music.mp3" value={settings.music?.[diff] || ''} onChange={e => handleSettingsChange('music', { key: diff, value: e.target.value })} />
+                                                    </div>
+                                                </TabsContent>
+                                            ))}
+                                        </Tabs>
+                                    </CardContent>
+                                </Card>
+
+                                <Card>
+                                    <CardHeader><CardTitle>Loot Drop Settings</CardTitle></CardHeader>
+                                    <CardContent className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="loot-chance">Drop Chance (%)</Label>
+                                            <Input id="loot-chance" type="number" value={settings.loot.dropChance} onChange={e => handleSettingsChange('loot', { key: 'dropChance', value: Number(e.target.value) })} />
+                                        </div>
+                                        <div />
+                                        <div className="space-y-1">
+                                            <Label htmlFor="loot-gold-min">Min Gold Bonus (%)</Label>
+                                            <Input id="loot-gold-min" type="number" value={settings.loot.goldBonusMin} onChange={e => handleSettingsChange('loot', { key: 'goldBonusMin', value: Number(e.target.value) })} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="loot-gold-max">Max Gold Bonus (%)</Label>
+                                            <Input id="loot-gold-max" type="number" value={settings.loot.goldBonusMax} onChange={e => handleSettingsChange('loot', { key: 'goldBonusMax', value: Number(e.target.value) })} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="loot-xp-min">Min XP Bonus (%)</Label>
+                                            <Input id="loot-xp-min" type="number" value={settings.loot.xpBonusMin} onChange={e => handleSettingsChange('loot', { key: 'xpBonusMin', value: Number(e.target.value) })} />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="loot-xp-max">Max XP Bonus (%)</Label>
+                                            <Input id="loot-xp-max" type="number" value={settings.loot.xpBonusMax} onChange={e => handleSettingsChange('loot', { key: 'xpBonusMax', value: Number(e.target.value) })} />
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Performance Score Bonuses</CardTitle>
+                                        <div className="flex items-center space-x-2 pt-2">
+                                            <Switch id="score-bonus-enabled" checked={settings.scoreBonuses?.isEnabled} onCheckedChange={(val) => handleSettingsChange('scoreBonuses', { key: 'isEnabled', value: val })} />
+                                            <Label htmlFor="score-bonus-enabled">Enable Score Bonuses</Label>
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                                        {(['bonus60to70', 'bonus70to80', 'bonus80to90', 'bonus90to99', 'bonus100'] as const).map(key => (
+                                            <div key={key} className="space-y-1">
+                                                <Label htmlFor={key}>{key.replace('bonus', '').replace('to', '-')} Bonus (%)</Label>
+                                                <Input id={key} type="number" value={settings.scoreBonuses?.[key] || ''} onChange={e => handleSettingsChange('scoreBonuses', { key, value: Number(e.target.value)})} disabled={!settings.scoreBonuses?.isEnabled} />
+                                            </div>
+                                        ))}
+                                    </CardContent>
+                                </Card>
+
                             </CardContent>
-                             <CardFooter>
+                            <CardFooter>
                                 <Button onClick={handleSaveSettings} disabled={isSaving}>
                                     {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                                    Save Settings
+                                    Save All Settings
                                 </Button>
                             </CardFooter>
                         </Card>
@@ -516,7 +600,6 @@ export default function ManagePatrolsPage() {
                                 <CardDescription>Manage the questions students will encounter on patrol.</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                {/* AI and CSV imports remain here, but will target a section */}
                                 <Card className="p-6 bg-background/30 mb-6">
                                   <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Sparkles className="text-primary" /> Generate Questions with the Oracle</h3>
                                    <div className="space-y-4">
@@ -637,3 +720,5 @@ export default function ManagePatrolsPage() {
         </>
     );
 }
+
+    
