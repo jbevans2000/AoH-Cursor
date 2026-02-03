@@ -4,12 +4,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { TeacherHeader } from '@/components/teacher/teacher-header';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music, RefreshCcw } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music, RefreshCcw, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, db, app } from '@/lib/firebase';
@@ -56,7 +56,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { cn } from '@/lib/utils';
 import Papa from 'papaparse';
-import { buttonVariants } from '@/components/ui/button';
 import { useGuild } from '@/context/GuildContext';
 
 
@@ -154,6 +153,14 @@ export default function ManagePatrolsPage() {
     const { activeGuild } = useGuild();
     const [mainTeacherUid, setMainTeacherUid] = useState<string | null>(null);
 
+    // Music state
+    const [musicFiles, setMusicFiles] = useState<{ [key: string]: File | null }>({
+        meadows: null,
+        badlands: null,
+        mountains: null,
+    });
+    const [isUploadingMusic, setIsUploadingMusic] = useState<string | null>(null);
+
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async user => {
             if (user) {
@@ -218,6 +225,41 @@ export default function ManagePatrolsPage() {
             (deepClone as any)[field] = value;
         }
         setSettings(deepClone);
+    };
+
+    const handleMusicUpload = async (difficulty: 'meadows' | 'badlands' | 'mountains') => {
+        const file = musicFiles[difficulty];
+        if (!file || !mainTeacherUid) {
+            toast({ variant: 'destructive', title: 'No File Selected' });
+            return;
+        }
+
+        setIsUploadingMusic(difficulty);
+        try {
+            const storage = getStorage(app);
+            const musicId = uuidv4();
+            const storageRef = ref(storage, `patrol-music/${mainTeacherUid}/${musicId}`);
+            
+            await uploadBytes(storageRef, file);
+            const downloadUrl = await getDownloadURL(storageRef);
+
+            const newMusicSettings = {
+                ...settings?.music,
+                [difficulty]: downloadUrl
+            };
+
+            const result = await updatePatrolSettings(mainTeacherUid, { music: newMusicSettings });
+            if (!result.success) throw new Error(result.error);
+
+            toast({ title: 'Upload Successful!', description: `${difficulty} music has been updated.` });
+            
+            setMusicFiles(prev => ({ ...prev, [difficulty]: null }));
+        } catch (error: any) {
+            console.error("Error uploading music:", error);
+            toast({ variant: 'destructive', title: 'Upload Failed', description: error.message });
+        } finally {
+            setIsUploadingMusic(null);
+        }
     };
 
     const handleSaveSettings = async () => {
@@ -415,7 +457,7 @@ export default function ManagePatrolsPage() {
         }
     };
     
-    const sectionsForTab = useMemo(() => sections.filter(s => s.difficulty === activeTab), [sections, activeTab]);
+    const sectionsForTab = useMemo(() => sections.filter(s => s.difficulty === activeTab && s.guildId === activeGuild?.id), [sections, activeTab, activeGuild]);
 
     if (isLoading || !settings) {
         return (
@@ -531,9 +573,46 @@ export default function ManagePatrolsPage() {
                                                             <Input id={`${diff}-gold`} type="number" value={settings.rewards[diff]?.gold || ''} onChange={e => handleSettingsChange('rewards', { key: `${diff}.gold`, value: Number(e.target.value) })} />
                                                         </div>
                                                     </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor={`${diff}-music`}>Music URL (Optional)</Label>
-                                                        <Input id={`${diff}-music`} placeholder="e.g., https://example.com/music.mp3" value={settings.music?.[diff] || ''} onChange={e => handleSettingsChange('music', { key: diff, value: e.target.value })} />
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor={`${diff}-music`}>Music (Optional)</Label>
+                                                        <div className="p-4 border rounded-md space-y-2">
+                                                            <div className="flex items-center gap-2">
+                                                                <Label htmlFor={`${diff}-music-upload`} className={cn(buttonVariants({ variant: 'secondary' }), "cursor-pointer")}>
+                                                                    <Upload className="mr-2 h-4 w-4" />
+                                                                    Choose File
+                                                                </Label>
+                                                                <Input 
+                                                                    id={`${diff}-music-upload`} 
+                                                                    type="file" accept="audio/mpeg, audio/wav" 
+                                                                    className="hidden" 
+                                                                    disabled={isUploadingMusic === diff}
+                                                                    onChange={(e) => {
+                                                                        if (e.target.files && e.target.files[0]) {
+                                                                            setMusicFiles(prev => ({ ...prev, [diff]: e.target.files![0] }));
+                                                                        }
+                                                                    }}
+                                                                />
+                                                                {musicFiles[diff] && (
+                                                                    <>
+                                                                        <Button onClick={() => handleMusicUpload(diff)} disabled={!musicFiles[diff] || !!isUploadingMusic}>
+                                                                            {isUploadingMusic === diff ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                                                            Upload
+                                                                        </Button>
+                                                                        <Button variant="ghost" size="icon" onClick={() => setMusicFiles(prev => ({ ...prev, [diff]: null }))}>
+                                                                            <X className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                            {musicFiles[diff] && <p className="text-sm text-muted-foreground">Selected: {musicFiles[diff]?.name}</p>}
+
+                                                            {settings.music?.[diff] && (
+                                                                <div className="pt-2">
+                                                                    <Label className="text-xs">Current Music</Label>
+                                                                    <audio src={settings.music[diff]} controls className="w-full mt-1 h-10"></audio>
+                                                                </div>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 </TabsContent>
                                             ))}
@@ -596,7 +675,7 @@ export default function ManagePatrolsPage() {
                         </Card>
                          <Card>
                             <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank</CardTitle>
+                                <CardTitle className="flex items-center gap-2"><Dna /> Patrol Question Bank for {activeGuild?.name}</CardTitle>
                                 <CardDescription>Manage the questions students will encounter on patrol.</CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -720,5 +799,3 @@ export default function ManagePatrolsPage() {
         </>
     );
 }
-
-    
