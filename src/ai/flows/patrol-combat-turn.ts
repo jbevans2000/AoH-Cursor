@@ -1,5 +1,5 @@
 
-      'use server';
+'use server';
 
 import { doc, getDoc, runTransaction, increment, deleteDoc, collection, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -99,15 +99,18 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             });
 
             const score = gradingResult.score;
-            let damageDealt = 0;
-            const damageBuff = patrol.damageBuff || 0;
-            let maxDamage = Math.ceil(patrol.monster.vulnerability / 100 * (student.level * 5)) + damageBuff;
+            const vulnerabilityModifier = patrol.monster.vulnerability / 100;
 
-            if (score > 0) {
-                damageDealt = Math.ceil(maxDamage * score);
-            }
+            // Damage from answering the question (includes attack buffs)
+            const baseAnswerDamage = student.level * 5;
+            const answerDamageBuff = patrol.damageBuff || 0;
+            const totalAnswerDamage = score > 0 ? Math.ceil((baseAnswerDamage + answerDamageBuff) * vulnerabilityModifier * score) : 0;
             
-            damageDealt += patrol.queuedDamage || 0;
+            // Damage from direct-damage powers
+            const powerBaseDamage = patrol.queuedDamage || 0;
+            const totalPowerDamage = Math.ceil(powerBaseDamage * vulnerabilityModifier);
+            
+            let damageDealt = totalAnswerDamage + totalPowerDamage;
             
             const isPotentiallyDefeated = (patrol.monsterCurrentHp - damageDealt) <= 0;
             let totalDamageTakenFromPowers = 0;
@@ -160,8 +163,11 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                                         if (reductionAmount > 0) { // Only update if a change actually occurred
                                             patrol.monster.vulnerability = newVulnerability;
                                             
-                                            maxDamage = Math.ceil(newVulnerability / 100 * (student.level * 5)) + damageBuff;
-                                            if (score > 0) damageDealt = Math.ceil(maxDamage * score);
+                                            // Recalculate damageDealt with new vulnerability
+                                            const newVulnerabilityModifier = newVulnerability / 100;
+                                            const newTotalAnswerDamage = score > 0 ? Math.ceil((baseAnswerDamage + answerDamageBuff) * newVulnerabilityModifier * score) : 0;
+                                            const newTotalPowerDamage = Math.ceil(powerBaseDamage * newVulnerabilityModifier);
+                                            damageDealt = newTotalAnswerDamage + newTotalPowerDamage;
 
                                             monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, permanently reducing its vulnerability by ${reductionAmount}!` };
                                         }
@@ -294,7 +300,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
 
-                turnResult = { outcome: 'continue', score: gradingResult.score, maxDamage, damageDealt, damageTaken: finalDamageTaken, feedback: gradingResult.feedback, monsterPowerUsed: monsterPowerResult };
+                turnResult = { outcome: 'continue', score: gradingResult.score, maxDamage: 0, damageDealt, damageTaken: finalDamageTaken, feedback: gradingResult.feedback, monsterPowerUsed: monsterPowerResult };
             }
         });
 
