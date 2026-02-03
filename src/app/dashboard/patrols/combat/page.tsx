@@ -258,13 +258,12 @@ const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstIn
             if (!audio.paused) {
                 audio.pause();
             }
-            if (!musicUrl) { // Patrol ended
+            if (!musicUrl) {
                 lastMusicUrlRef.current = null;
             }
         }
     }, [musicUrl, hasInteracted, victorySummary, defeatInfo, isSubmitting, audioRef]);
     
-    // Cleanup audio on component unmount
     useEffect(() => {
         const audio = audioRef.current;
         return () => {
@@ -282,7 +281,6 @@ const AudioPlayer = ({ musicUrl, victorySummary, defeatInfo, audioRef, onFirstIn
         </>
     );
 }
-
 
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
     <div className="text-center p-4 space-y-4 animate-in fade-in-50">
@@ -394,8 +392,8 @@ function PatrolCombatContent() {
     
     useEffect(() => {
         if (!teacherUid || !user) return;
-        let unsubStudent: () => void;
-        let unsubPatrol: () => void;
+        let unsubStudent: (() => void) | undefined;
+        let unsubPatrol: (() => void) | undefined;
 
         const setupListeners = async () => {
             setIsLoading(true);
@@ -554,6 +552,8 @@ function PatrolCombatContent() {
         return patrol.powerUsersThisRound.includes(user.uid);
     }, [patrol, user]);
 
+    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
+    
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -621,11 +621,13 @@ function PatrolCombatContent() {
             tabIndex={-1}
         >
             <AudioPlayer 
-                patrol={patrol} 
-                settings={settings} 
+                musicUrl={musicUrl}
+                victorySummary={victorySummary}
+                defeatInfo={defeatInfo}
                 audioRef={audioRef} 
                 onFirstInteraction={onFirstInteraction} 
                 hasInteracted={hasInteracted} 
+                isSubmitting={isSubmitting}
             />
             {powerUseMessage && (
                 <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 p-3 rounded-lg bg-purple-600 text-white font-bold shadow-lg animate-in fade-in-20 slide-in-from-top-10">
