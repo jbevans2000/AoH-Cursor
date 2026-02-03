@@ -195,40 +195,7 @@ function PowerUseDialog({ isOpen, onOpenChange, student, onUsePower, hasUsedPowe
     );
 }
 
-const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasInteracted }: {
-    patrol: ActivePatrol | null;
-    settings: PatrolSettings | null;
-    audioRef: React.RefObject<HTMLAudioElement>;
-    onFirstInteraction: () => void;
-    hasInteracted: boolean;
-}) => {
-    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
-    
-     useEffect(() => {
-        const audio = audioRef.current;
-        if (!audio) return;
-
-        if (musicUrl) {
-            if (audio.src !== musicUrl) {
-                audio.src = musicUrl;
-            }
-            if (hasInteracted && audio.paused) {
-                audio.play().catch(e => console.error("Audio play failed:", e));
-            }
-        } else {
-            audio.pause();
-        }
-        
-        return () => {
-             // This cleanup will run when the component unmounts, e.g., when the user leaves the page.
-             // It will NOT run on every re-render of the parent.
-            if (audio) {
-                audio.pause();
-                audio.src = '';
-            }
-        };
-    }, [musicUrl, audioRef, hasInteracted]);
-    
+function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioRef: React.RefObject<HTMLAudioElement>; onFirstInteraction: () => void; hasInteracted: boolean; }) {
     const [volume, setVolume] = useState(hasInteracted ? 20 : 0); 
 
     const handleVolumeChange = (value: number[]) => {
@@ -245,24 +212,62 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasIntera
         if (volume <= 50) return <Volume1 className="h-6 w-6" />;
         return <VolumeIcon className="h-6 w-6" />;
     };
+
+    return (
+        <div className="fixed bottom-4 right-4 z-50 w-48 p-4 rounded-lg bg-black/50 backdrop-blur-sm text-white">
+            <p className="text-xs text-center mb-1">Volume</p>
+            <div className="flex items-center gap-2">
+                {getVolumeIcon()}
+                <Slider
+                    value={[volume]}
+                    onValueChange={handleVolumeChange}
+                    max={100}
+                    step={1}
+                />
+            </div>
+        </div>
+    );
+}
+
+const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasInteracted }: {
+    patrol: ActivePatrol | null;
+    settings: PatrolSettings | null;
+    audioRef: React.RefObject<HTMLAudioElement>;
+    onFirstInteraction: () => void;
+    hasInteracted: boolean;
+}) => {
+    const musicUrl = patrol && settings?.music?.[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.music];
     
+    useEffect(() => {
+        const audio = audioRef.current;
+        if (!audio) return;
+    
+        if (musicUrl && audio.src !== musicUrl) {
+            audio.src = musicUrl;
+        }
+    
+        if (hasInteracted && musicUrl && audio.paused) {
+            audio.play().catch(e => {});
+        } else if (!musicUrl && !audio.paused) {
+            audio.pause();
+        }
+    
+        return () => {
+            // No automatic pause on re-render
+        };
+    }, [musicUrl, hasInteracted, audioRef]);
+    
+    useEffect(() => {
+        const audio = audioRef.current;
+        return () => {
+            if(audio) audio.pause();
+        }
+    }, [audioRef])
+
     return (
         <>
             <audio ref={audioRef} loop />
-            {musicUrl && (
-                <div className="fixed bottom-4 right-4 z-50 w-48 p-4 rounded-lg bg-black/50 backdrop-blur-sm text-white">
-                    <p className="text-xs text-center mb-1">Volume</p>
-                    <div className="flex items-center gap-2">
-                        {getVolumeIcon()}
-                        <Slider
-                            value={[volume]}
-                            onValueChange={handleVolumeChange}
-                            max={100}
-                            step={1}
-                        />
-                    </div>
-                </div>
-            )}
+            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />}
         </>
     );
 };
@@ -358,9 +363,9 @@ function PatrolCombatContent() {
         if (!hasInteracted) {
             setHasInteracted(true);
             const audio = audioRef.current;
-            if (audio && audio.paused) {
-                audio.volume = 0.2;
-                audio.play().catch(e => {});
+            if (audio) {
+                audio.volume = 0.2; // Start at a reasonable volume
+                audio.play().catch(e => console.error("Audio play failed on interaction:", e));
             }
         }
     }, [hasInteracted]);
@@ -383,8 +388,8 @@ function PatrolCombatContent() {
     
     useEffect(() => {
         if (!teacherUid || !user) return;
-        let unsubStudent: () => void;
-        let unsubPatrol: () => void;
+        let unsubStudent: (() => void) | undefined;
+        let unsubPatrol: (() => void) | undefined;
 
         const setupListeners = async () => {
             setIsLoading(true);
@@ -733,11 +738,11 @@ function PatrolCombatContent() {
     );
 }
 
+
 export default function Page() {
     return (
         <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>}>
             <PatrolCombatContent />
         </Suspense>
-    )
+    );
 }
-```
