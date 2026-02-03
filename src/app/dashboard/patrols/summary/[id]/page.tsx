@@ -17,12 +17,19 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import jsPDF from 'jspdf';
+import { Separator } from '@/components/ui/separator';
 
 
 interface PatrolSummary extends ActivePatrol {
     result: 'victory' | 'defeat';
     xpGained?: number;
     goldGained?: number;
+    baseXp?: number;
+    baseGold?: number;
+    scoreBonusXp?: number;
+    scoreBonusGold?: number;
+    lootBonusXp?: number;
+    lootBonusGold?: number;
     endedAt: any;
     defeatText?: string;
     averageScore?: number;
@@ -112,9 +119,9 @@ export default function PatrolSummaryPage() {
         if (summary.result === 'victory') {
             addText(`Result: VICTORY!`, margin, yPos);
             yPos += 5;
-            addText(`XP Gained: ${summary.xpGained || 0}`, margin, yPos);
+            addText(`Total XP Gained: ${summary.xpGained || 0}`, margin, yPos);
             yPos += 5;
-            addText(`Gold Gained: ${summary.goldGained || 0}`, margin, yPos);
+            addText(`Total Gold Gained: ${summary.goldGained || 0}`, margin, yPos);
         } else {
             addText(`Result: DEFEAT`, margin, yPos);
         }
@@ -185,26 +192,34 @@ export default function PatrolSummaryPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                      {isVictory ? (
-                        <div className="space-y-4">
-                            {summary.averageScore !== undefined && (
-                                <div className="p-4 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-center">
-                                    <h4 className="font-semibold">Performance Summary</h4>
-                                    <p>Average Score: <span className="font-bold">{summary.averageScore.toFixed(1)}%</span></p>
-                                    {summary.scoreBonusPercent ? (
-                                        <p>Performance Bonus: <span className="font-bold text-green-500">+{summary.scoreBonusPercent}%</span></p>
-                                    ) : (
-                                        <p className="text-xs text-muted-foreground">You didn't qualify for a score bonus this time.</p>
-                                    )}
+                        <Card className="bg-card/80">
+                            <CardHeader>
+                                <CardTitle className="text-2xl text-center">Rewards Breakdown</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-3">
+                                <div className="flex justify-between items-center p-2 bg-secondary rounded-md">
+                                    <span>Base Reward</span>
+                                    <span className="font-semibold">{summary.baseXp || 0} XP, {summary.baseGold || 0} Gold</span>
                                 </div>
-                            )}
-                            <div className="p-4 rounded-lg bg-green-100 dark:bg-green-900/50 text-center">
-                                <h3 className="font-semibold">Total Rewards</h3>
-                                <div className="flex justify-center gap-6 text-xl font-bold mt-2">
-                                    <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{summary.xpGained || 0} XP</span>
-                                    <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{summary.goldGained || 0} Gold</span>
+                                {summary.scoreBonusXp > 0 && (
+                                    <div className="flex justify-between items-center p-2 bg-secondary rounded-md">
+                                        <span>Performance Bonus ({summary.averageScore?.toFixed(1)}% score)</span>
+                                        <span className="font-semibold text-green-500">+{summary.scoreBonusXp} XP, +{summary.scoreBonusGold} Gold</span>
+                                    </div>
+                                )}
+                                {summary.lootBonusXp > 0 && (
+                                    <div className="flex justify-between items-center p-2 bg-secondary rounded-md">
+                                        <span>Loot Drop Bonus!</span>
+                                        <span className="font-semibold text-yellow-500">+{summary.lootBonusXp} XP, +{summary.lootBonusGold} Gold</span>
+                                    </div>
+                                )}
+                                <Separator />
+                                <div className="flex justify-between items-center p-2">
+                                    <span className="font-bold text-lg">Total</span>
+                                    <span className="font-bold text-lg">{summary.xpGained || 0} XP, {summary.goldGained || 0} Gold</span>
                                 </div>
-                            </div>
-                        </div>
+                            </CardContent>
+                        </Card>
                      ) : (
                          <div className="p-4 rounded-lg bg-red-100 dark:bg-red-900/50 text-center">
                             <p className="font-semibold">{summary.defeatText || "Better luck next time, hero."}</p>

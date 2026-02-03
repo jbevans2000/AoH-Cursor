@@ -188,8 +188,8 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             
             if (monsterCurrentHp <= 0) { // VICTORY
                 const baseRewards = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
-                let xpGained = baseRewards?.xp || 0;
-                let goldGained = baseRewards?.gold || 0;
+                let baseXp = baseRewards?.xp || 0;
+                let baseGold = baseRewards?.gold || 0;
 
                 // Score-based bonus
                 let scoreBonusXp = 0;
@@ -206,8 +206,8 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                     else if (averageScore >= 60) scoreBonusPercent = bonuses.bonus60to70 || 0;
                     
                     if (scoreBonusPercent > 0) {
-                        scoreBonusXp = Math.ceil(xpGained * (scoreBonusPercent / 100));
-                        scoreBonusGold = Math.ceil(goldGained * (scoreBonusPercent / 100));
+                        scoreBonusXp = Math.ceil(baseXp * (scoreBonusPercent / 100));
+                        scoreBonusGold = Math.ceil(baseGold * (scoreBonusPercent / 100));
                     }
                 }
                 
@@ -218,12 +218,12 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 if (lootRoll <= (settings.loot.dropChance || 10)) {
                     const goldBonusPercent = Math.random() * (settings.loot.goldBonusMax - settings.loot.goldBonusMin) + settings.loot.goldBonusMin;
                     const xpBonusPercent = Math.random() * (settings.loot.xpBonusMax - settings.loot.xpBonusMin) + settings.loot.xpBonusMin;
-                    lootBonusGold = Math.ceil(goldGained * (goldBonusPercent / 100));
-                    lootBonusXp = Math.ceil(xpGained * (xpBonusPercent / 100));
+                    lootBonusGold = Math.ceil(baseGold * (goldBonusPercent / 100));
+                    lootBonusXp = Math.ceil(baseXp * (xpBonusPercent / 100));
                 }
 
-                const totalXpGained = xpGained + scoreBonusXp + lootBonusXp;
-                const totalGoldGained = goldGained + scoreBonusGold + lootBonusGold;
+                const totalXpGained = baseXp + scoreBonusXp + lootBonusXp;
+                const totalGoldGained = baseGold + scoreBonusGold + lootBonusGold;
 
                 const summaryRef = doc(collection(db, 'teachers', teacherUid, 'students', studentUid, 'patrolSummaries'));
                 transaction.set(summaryRef, { 
@@ -231,8 +231,17 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                     history: newHistory, 
                     monsterCurrentHp: 0, 
                     result: 'victory', 
+                    // Totals for display
                     xpGained: totalXpGained, 
                     goldGained: totalGoldGained,
+                    // Breakdown for detailed summary
+                    baseXp,
+                    baseGold,
+                    scoreBonusXp,
+                    scoreBonusGold,
+                    lootBonusXp,
+                    lootBonusGold,
+                    // Score info
                     averageScore,
                     scoreBonusPercent,
                     endedAt: serverTimestamp() 
