@@ -135,23 +135,16 @@ function PatrolStartContent() {
         try {
             const studentRef = doc(db, 'teachers', teacherUid, 'students', user.uid);
             const patrolDocRef = doc(studentRef, 'patrols', 'active_patrol');
-
-            // --- MORE ROBUST CLEANUP ---
-            const oldPatrolSnap = await getDoc(patrolDocRef);
-            if (oldPatrolSnap.exists()) {
-                // Delete the log subcollection first
-                const logRef = collection(patrolDocRef, 'log');
-                const logSnapshot = await getDocs(logRef);
-                const batch = writeBatch(db);
-                logSnapshot.forEach(logDoc => batch.delete(logDoc.ref));
-                await batch.commit(); // Commit deletions of subcollection
-                
-                // Now delete the main document
-                await deleteDoc(patrolDocRef);
+    
+            // Clear the log subcollection of any existing patrol
+            const logRef = collection(patrolDocRef, 'log');
+            const logSnapshot = await getDocs(logRef);
+            if (!logSnapshot.empty) {
+                const deletePromises = logSnapshot.docs.map(logDoc => deleteDoc(logDoc.ref));
+                await Promise.all(deletePromises);
             }
-            // --- END CLEANUP ---
-
-            // Recreate the document with fresh data
+    
+            // Now, set the new patrol data, overwriting the existing document
             await setDoc(patrolDocRef, {
                 ...encounterData,
                 monsterCurrentHp: encounterData.monster.maxHp,
@@ -164,12 +157,14 @@ function PatrolStartContent() {
                 powerUsersThisRound: [],
                 queuedDamage: 0,
             });
+            
             router.push('/dashboard/patrols/combat');
         } catch (err: any) {
             setErrorMessage(err.message || "Could not start combat session.");
             setStep('error');
         }
     };
+
 
     const locationInfo = locationData[difficulty];
 
