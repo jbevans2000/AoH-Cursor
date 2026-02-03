@@ -575,7 +575,7 @@ function PatrolCombatUI({
                                             <ul className="space-y-2 text-sm">
                                                 {enabledPowers.map(([key, power]) => (
                                                     <li key={key} className="p-2 bg-secondary/50 rounded-md">
-                                                        <p className="font-bold">{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())} <span className="font-normal text-muted-foreground">({power.chance}% chance)</span></p>
+                                                        <p className="font-bold">{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())} <span className="font-normal text-muted-foreground">({power.value}d3 | {power.chance}% chance)</span></p>
                                                     </li>
                                                 ))}
                                             </ul>
@@ -616,7 +616,7 @@ function PatrolCombatUI({
                         {!isSubmitting && (
                              <CardFooter className="flex justify-between items-center">
                                 <Button variant="destructive" onClick={() => setIsFleeConfirmOpen(true)} className="bg-red-800/80">Flee</Button>
-                                <Button size="lg" disabled={isSubmitting || !answer.trim()} onClick={handleSubmitAnswer}>
+                                <Button size="lg" disabled={isSubmitting || !answer.trim()} onClick={() => handleSubmitAnswer()}>
                                     {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
                                     Submit Answer
                                 </Button>
@@ -686,7 +686,7 @@ function PatrolCombatContent() {
     
     // State for managing UI flow after a turn
     const [turnResult, setTurnResult] = useState<PatrolTurnResult | null>(null);
-    const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string, defeatText: string } | null>(null);
+    const [defeatInfo, setDefeatInfo] = useState<{ summaryId: string; defeatText: string } | null>(null);
     const [victorySummary, setVictorySummary] = useState<PatrolTurnResult | null>(null);
     
     const audioRef = useRef<HTMLAudioElement>(null);
@@ -739,7 +739,9 @@ function PatrolCombatContent() {
                 unsubPatrol = onSnapshot(patrolRef, (docSnap) => {
                     if (docSnap.exists()) setPatrol(docSnap.data() as ActivePatrol);
                     else {
-                        if (!victorySummary && !defeatInfo) setError("Your patrol session seems to have ended.");
+                        if (!turnResult && !victorySummary && !defeatInfo) {
+                           setError("Your patrol session could not be found. It may have ended.");
+                        }
                     }
                 });
             } catch (err: any) {
@@ -754,7 +756,8 @@ function PatrolCombatContent() {
             if (unsubStudent) unsubStudent();
             if (unsubPatrol) unsubPatrol();
         };
-    }, [teacherUid, user, victorySummary, defeatInfo]);
+    }, [teacherUid, user, victorySummary, defeatInfo, turnResult]);
+
 
     const handleContinue = () => {
         setTurnResult(null);
@@ -771,7 +774,7 @@ function PatrolCombatContent() {
             </div>
         )
     }
-
+    
     if (error) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -830,7 +833,7 @@ function PatrolCombatContent() {
             ) : defeatInfo ? (
                 <DefeatDisplay result={defeatInfo} monsterName={patrol!.monster.name} router={router} />
             ) : (
-                <TurnResultDisplay result={turnResult!} onContinue={handleContinue} onFlee={handleFleeing} />
+                <TurnResultDisplay result={turnResult!} onContinue={handleContinue} onFlee={() => setIsFleeConfirmOpen(true)} />
             )}
         </div>
     );
@@ -852,7 +855,5 @@ export default function Page() {
 
     
 
-
-    
 
     
