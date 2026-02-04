@@ -73,8 +73,9 @@ export async function usePatrolPower(input: UsePowerInput): Promise<ActionRespon
                     message += ` Your defense is increased by ${power.buffAmount}.`;
                     break;
                 case 'damage':
-                    patrolUpdates.queuedDamage = increment(power.damageAmount || 0);
-                    message += ` You prepare to unleash ${power.damageAmount} extra damage.`;
+                    const damageAmount = power.damageAmount || 0;
+                    patrolUpdates.monsterCurrentHp = increment(-damageAmount);
+                    message += ` You unleash a blast, dealing ${damageAmount} damage.`;
                     break;
                 case 'shield':
                     patrolUpdates.shieldAmount = increment(power.shieldAmount || 0);

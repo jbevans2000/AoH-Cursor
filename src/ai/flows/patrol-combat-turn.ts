@@ -1,3 +1,4 @@
+
 'use server';
 
 import { doc, getDoc, runTransaction, increment, deleteDoc, collection, serverTimestamp, updateDoc, arrayUnion, writeBatch, getDocs } from 'firebase/firestore';
@@ -104,12 +105,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
 
             const baseAnswerDamage = student.level * 5;
             const answerDamageBuff = patrol.damageBuff || 0;
-            const totalAnswerDamage = score > 0 ? Math.ceil((baseAnswerDamage + answerDamageBuff) * vulnerabilityModifier * score) : 0;
-            
-            const powerBaseDamage = patrol.queuedDamage || 0;
-            const totalPowerDamage = Math.ceil(powerBaseDamage * vulnerabilityModifier);
-            
-            let damageDealt = totalAnswerDamage + totalPowerDamage;
+            const damageDealt = score > 0 ? Math.ceil((baseAnswerDamage + answerDamageBuff) * vulnerabilityModifier * score) : 0;
             
             const isPotentiallyDefeated = (patrol.monsterCurrentHp - damageDealt) <= 0;
             let totalDamageTakenFromPowers = 0;
@@ -161,7 +157,6 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                                         if (reductionAmount > 0) {
                                             patrol.monster.vulnerability = newVulnerability;
                                             const newVulnerabilityModifier = newVulnerability / 100;
-                                            damageDealt = Math.ceil(totalAnswerDamage * (newVulnerabilityModifier / vulnerabilityModifier) + totalPowerDamage * (newVulnerabilityModifier / vulnerabilityModifier));
                                             monsterPowerResult = { name: 'Hardened Defenses', description: `The ${patrol.monster.name}'s hide hardened, permanently reducing its vulnerability by ${reductionAmount}!` };
                                         }
                                     }
@@ -276,7 +271,6 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 patrolUpdates['history'] = newHistory;
                 patrolUpdates['shieldAmount'] = patrol.shieldAmount || 0;
                 patrolUpdates['powerUsersThisRound'] = [];
-                patrolUpdates['queuedDamage'] = 0;
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
 
