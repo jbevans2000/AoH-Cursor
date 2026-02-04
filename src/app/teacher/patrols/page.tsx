@@ -1,5 +1,4 @@
 
-      
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -550,36 +549,38 @@ export default function ManagePatrolsPage() {
                                 <CardDescription>Configure the rules for student patrols.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6">
-                                <div className="flex items-center space-x-2">
-                                    <Switch id="patrol-enabled" checked={settings.isPatrolsEnabled} onCheckedChange={(val) => handleSettingsChange('isPatrolsEnabled', val)} />
-                                    <Label htmlFor="patrol-enabled" className="text-base font-semibold">Patrols are {settings.isPatrolsEnabled ? 'Enabled' : 'Disabled'}</Label>
-                                </div>
-                                <div className="flex items-end gap-4">
-                                    <div className="space-y-2 max-w-xs flex-grow">
-                                        <Label htmlFor="daily-limit">Daily Patrol Limit</Label>
-                                        <Input id="daily-limit" type="number" value={settings.dailyPatrolLimit || ''} onChange={e => handleSettingsChange('dailyPatrolLimit', Number(e.target.value))} />
+                                <div className="space-y-4 p-4 border rounded-lg bg-background/50">
+                                    <div className="flex items-center space-x-2">
+                                        <Switch id="patrol-enabled" checked={settings.isPatrolsEnabled} onCheckedChange={(val) => handleSettingsChange('isPatrolsEnabled', val)} />
+                                        <Label htmlFor="patrol-enabled" className="text-base font-semibold">Patrols are {settings.isPatrolsEnabled ? 'Enabled' : 'Disabled'}</Label>
                                     </div>
-                                    <Button variant="secondary" onClick={handleResetPatrols} disabled={isResettingPatrols}>
-                                        {isResettingPatrols ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
-                                        Reset All Patrol Counts
-                                    </Button>
+                                    <div className="flex items-end gap-4">
+                                        <div className="space-y-2 max-w-xs flex-grow">
+                                            <Label htmlFor="daily-limit">Daily Patrol Limit</Label>
+                                            <Input id="daily-limit" type="number" value={settings.dailyPatrolLimit || ''} onChange={e => handleSettingsChange('dailyPatrolLimit', Number(e.target.value))} />
+                                        </div>
+                                        <Button variant="secondary" onClick={handleResetPatrols} disabled={isResettingPatrols}>
+                                            {isResettingPatrols ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />}
+                                            Reset All Patrol Counts
+                                        </Button>
+                                    </div>
+                                    <div className="space-y-2 max-w-xs">
+                                        <Label htmlFor="ai-sensitivity">AI Grading Sensitivity</Label>
+                                        <Select value={settings.aiGradingSensitivity || 'Standard'} onValueChange={(value) => handleSettingsChange('aiGradingSensitivity', value)}>
+                                            <SelectTrigger id="ai-sensitivity"><SelectValue/></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="Lenient">Lenient</SelectItem>
+                                                <SelectItem value="Standard">Standard</SelectItem>
+                                                <SelectItem value="Strict">Strict</SelectItem>
+                                                <SelectItem value="AI's Judgement">AI's Judgement</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <CardDescription className="pt-2 text-xs">
+                                            {sensitivityDescriptions[settings.aiGradingSensitivity as keyof typeof sensitivityDescriptions] || sensitivityDescriptions.Standard}
+                                        </CardDescription>
+                                    </div>
                                 </div>
-                                <div className="space-y-2 max-w-xs">
-                                    <Label htmlFor="ai-sensitivity">AI Grading Sensitivity</Label>
-                                    <Select value={settings.aiGradingSensitivity || 'Standard'} onValueChange={(value) => handleSettingsChange('aiGradingSensitivity', value)}>
-                                        <SelectTrigger id="ai-sensitivity"><SelectValue/></SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="Lenient">Lenient</SelectItem>
-                                            <SelectItem value="Standard">Standard</SelectItem>
-                                            <SelectItem value="Strict">Strict</SelectItem>
-                                            <SelectItem value="AI's Judgement">AI's Judgement</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <CardDescription className="pt-2 text-xs">
-                                        {sensitivityDescriptions[settings.aiGradingSensitivity as keyof typeof sensitivityDescriptions] || sensitivityDescriptions.Standard}
-                                    </CardDescription>
-                                </div>
-                                 <Card>
+                                <Card>
                                     <CardHeader><CardTitle>Rewards & Music</CardTitle></CardHeader>
                                     <CardContent>
                                         <Tabs defaultValue="meadows">
@@ -633,7 +634,7 @@ export default function ManagePatrolsPage() {
                                                             </div>
                                                             {musicFiles[diff] && <p className="text-sm text-muted-foreground">Selected: {musicFiles[diff]?.name}</p>}
 
-                                                            {settings.music?.[diff] && (
+                                                             {settings.music?.[diff] && (
                                                                 <div className="pt-2">
                                                                     <Label className="text-xs">Current Music</Label>
                                                                     <div className="flex items-center gap-2">
@@ -825,5 +826,3 @@ export default function ManagePatrolsPage() {
         </>
     );
 }
-    
-    
