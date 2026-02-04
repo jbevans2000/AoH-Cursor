@@ -7,7 +7,7 @@ import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music, RefreshCcw, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -62,9 +62,9 @@ import { useGuild } from '@/context/GuildContext';
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
 
 const sensitivityDescriptions = {
-  Lenient: "Be forgiving of typos and minor errors. The student should mention some of the key concepts from the ideal answer or keywords to get a good score.",
-  Standard: "Expect a reasonably well-formed answer that includes key concepts from the ideal answer and the provided keywords.",
-  Strict: "Expect a precise and well-articulated answer based only on the ideal answer and keywords. Penalize for significant errors or vagueness.",
+  Lenient: "The AI will be forgiving of typos and minor errors. The student should mention some of the key concepts from the ideal answer or keywords to get a good score.",
+  Standard: "The AI will expect a reasonably well-formed answer that includes key concepts from the ideal answer and the provided keywords.",
+  Strict: "The AI will expect a precise and well-articulated answer based only on the ideal answer and keywords. It will penalize for significant errors or vagueness.",
   Expert: "The AI will use its own expert knowledge to judge correctness. The 'Ideal Answer' is a guideline, but different, factually correct answers will be accepted."
 };
 
@@ -821,3 +821,4 @@ export default function ManagePatrolsPage() {
         </>
     );
 }
+
