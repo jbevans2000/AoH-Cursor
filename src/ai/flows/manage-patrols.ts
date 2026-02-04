@@ -125,14 +125,15 @@ export async function deletePatrolQuestion(teacherUid: string, questionId: strin
 
 // === SECTION MANAGEMENT ===
 
-export async function createPatrolSection(teacherUid: string, name: string, difficulty: PatrolSection['difficulty']): Promise<ActionResponse> {
-    if (!teacherUid || !name.trim()) {
+export async function createPatrolSection(teacherUid: string, name: string, difficulty: PatrolSection['difficulty'], guildId: string): Promise<ActionResponse> {
+    if (!teacherUid || !name.trim() || !guildId) {
         return { success: false, error: 'Invalid input.' };
     }
     try {
         await addDoc(collection(db, 'teachers', teacherUid, 'patrolSections'), {
             name,
             difficulty,
+            guildId,
             questionCount: 0,
             isActive: false,
         });

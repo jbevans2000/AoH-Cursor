@@ -324,7 +324,7 @@ export default function ManagePatrolsPage() {
             if (editingSection) {
                 await updatePatrolSection(mainTeacherUid, editingSection.id, sectionName);
             } else if (newSectionForDifficulty) {
-                await createPatrolSection(mainTeacherUid, sectionName, newSectionForDifficulty);
+                await createPatrolSection(mainTeacherUid, sectionName, newSectionForDifficulty, activeGuild.id);
             }
             toast({ title: 'Section saved' });
             setIsSectionDialogOpen(false);
@@ -463,7 +463,7 @@ export default function ManagePatrolsPage() {
         }
     };
     
-    const sectionsForTab = useMemo(() => sections.filter(s => s.difficulty === activeTab && s.guildId === activeGuild?.id), [sections, activeTab, activeGuild]);
+    const sectionsForTab = useMemo(() => sections.filter(s => s.difficulty === activeTab && (s.guildId || 'primary') === activeGuild?.id), [sections, activeTab, activeGuild]);
 
     if (isLoading || !settings) {
         return (
