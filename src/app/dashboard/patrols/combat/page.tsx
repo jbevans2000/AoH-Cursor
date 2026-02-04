@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, Suspense, useRef, useMemo } from 'react';
@@ -31,6 +32,12 @@ import { usePatrolPower } from '@/ai/flows/use-patrol-power';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { PatrolLog } from '@/components/battle/patrol-log';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 
 export interface ActivePatrol {
@@ -196,162 +203,35 @@ function PowerUseDialog({ isOpen, onOpenChange, student, onUsePower, hasUsedPowe
     );
 }
 
-function PatrolCombatUI({ 
-    student,
-    patrol,
-    teacherUid,
-    user,
-    answer,
-    setAnswer,
-    isSubmitting,
-    handleSubmitAnswer,
-    onFleeClick,
-    onItemClick,
-    onPowerClick,
-    hasUsedPowerThisRound,
-}: { 
-    student: Student;
-    patrol: ActivePatrol;
-    teacherUid: string;
-    user: User;
-    answer: string;
-    setAnswer: (value: string) => void;
-    isSubmitting: boolean;
-    handleSubmitAnswer: () => void;
-    onFleeClick: () => void;
-    onItemClick: () => void;
-    onPowerClick: () => void;
-    hasUsedPowerThisRound: boolean;
-}) {
-    const { toast } = useToast();
-    const monsterHpPercentage = (patrol.monsterCurrentHp / patrol.monster.maxHp) * 100;
-    const studentHpPercentage = (student.hp / student.maxHp) * 100;
-    const studentMpPercentage = (student.mp / student.maxMp) * 100;
+function VolumeControl({ audioRef, onFirstInteraction, hasInteracted }: { audioRef: React.RefObject<HTMLAudioElement>; onFirstInteraction: () => void; hasInteracted: boolean; }) {
+    const [volume, setVolume] = useState(hasInteracted ? 20 : 0); 
 
-    const enabledPowers = patrol.monster.powers ? Object.entries(patrol.monster.powers).filter(([, power]) => power?.isEnabled) : [];
+    const handleVolumeChange = (value: number[]) => {
+        if (!hasInteracted) onFirstInteraction();
+        const newVolume = value[0];
+        setVolume(newVolume);
+        if (audioRef.current) {
+            audioRef.current.volume = newVolume / 100;
+        }
+    };
     
+    const getVolumeIcon = () => {
+        if (volume === 0) return <VolumeX className="h-6 w-6" />;
+        if (volume <= 50) return <Volume1 className="h-6 w-6" />;
+        return <VolumeIcon className="h-6 w-6" />;
+    };
+
     return (
-        <div className="w-full h-full flex flex-col gap-6">
-            <div className="flex-grow grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0">
-                <div className="lg:col-span-2 min-h-0 flex flex-col">
-                    <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
-                        <CardHeader className="flex-grow flex items-center justify-center p-6">
-                            <p className="text-4xl font-semibold text-center">{patrol.question.text}</p>
-                        </CardHeader>
-                        <CardContent>
-                            <Textarea
-                                value={answer}
-                                onChange={(e) => setAnswer(e.target.value)}
-                                onPaste={(e) => {
-                                    e.preventDefault();
-                                    toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
-                                }}
-                                placeholder="Type your answer here..."
-                                className="text-base w-full h-full resize-none min-h-[150px]"
-                                disabled={isSubmitting}
-                            />
-                        </CardContent>
-                        <CardFooter className="flex justify-between items-center">
-                            <Button variant="destructive" onClick={onFleeClick} className="bg-red-800/80">Flee</Button>
-                            <Button size="lg" disabled={isSubmitting} onClick={handleSubmitAnswer}>
-                                {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
-                                Submit Answer
-                            </Button>
-                        </CardFooter>
-                    </Card>
-                </div>
-                <div className="lg:col-span-1 flex flex-col gap-6">
-                    <Card className="bg-card/80 backdrop-blur-sm text-center">
-                        <CardHeader>
-                            <CardTitle>{patrol.monster.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
-                            <div className="mt-4 space-y-2">
-                                <Label>Monster HP</Label>
-                                <Progress value={monsterHpPercentage} className="h-4" />
-                                <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
-                            </div>
-                             <div className="mt-4 space-y-2 text-left">
-                                <Accordion type="single" collapsible>
-                                    <AccordionItem value="item-1">
-                                        <AccordionTrigger>View Monster Stats</AccordionTrigger>
-                                        <AccordionContent className="space-y-3 pt-2">
-                                            <div className="flex justify-between text-sm">
-                                                <Label className="font-semibold flex items-center gap-1"><Zap className="h-4 w-4"/> Base Damage</Label>
-                                                <span>{patrol.monster.baseDamage}</span>
-                                            </div>
-                                            <div className="flex justify-between text-sm">
-                                                 <Label className="font-semibold flex items-center gap-1"><Shield className="h-4 w-4"/> Vulnerability</Label>
-                                                <span>{patrol.monster.vulnerability}%</span>
-                                            </div>
-                                            {enabledPowers.length > 0 && (
-                                                <div className="space-y-2 pt-2 border-t">
-                                                    <h4 className="font-semibold text-sm">Special Powers</h4>
-                                                    <ul className="space-y-1 text-xs text-muted-foreground">
-                                                        {enabledPowers.map(([key, power]) => (
-                                                            <li key={key}>
-                                                                <p><strong>{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}</strong>: {power!.chance}% chance, {power!.value}d3 effect</p>
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                </div>
-                                            )}
-                                        </AccordionContent>
-                                    </AccordionItem>
-                                </Accordion>
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <PatrolLog teacherUid={teacherUid} studentUid={student.uid} />
-                </div>
-            </div>
-             <div className="flex-shrink-0">
-                <Card className="bg-card/80 backdrop-blur-sm">
-                    <CardHeader>
-                        <CardTitle className="text-center">{student.characterName}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-center">
-                        <div className="col-span-2 grid grid-cols-2 gap-4">
-                             <div className="space-y-2">
-                                <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
-                                <Progress value={studentHpPercentage} className="h-4" />
-                                <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
-                                <Progress value={studentMpPercentage} className="h-4" />
-                                <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
-                            </div>
-                        </div>
-                        <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                             <div className="space-y-2">
-                                <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
-                                 <p className="text-2xl font-bold">{student.level * 5}</p>
-                             </div>
-                             <div className="space-y-2">
-                                <Label className="flex items-center justify-center gap-2 text-yellow-500"><Shield/> Damage Buff</Label>
-                                 <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
-                             </div>
-                             <div className="space-y-2">
-                                <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
-                                 <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
-                             </div>
-                            <div className="space-y-2">
-                                <Label className={cn("flex items-center justify-center gap-2", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}><Shield/> Shield</Label>
-                                <p className={cn("text-2xl font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
-                            </div>
-                         </div>
-                    </CardContent>
-                     <CardFooter className="justify-center gap-4 pt-4">
-                        <Button variant="outline" onClick={() => onPowerClick()} disabled={isSubmitting || hasUsedPowerThisRound}>
-                            <Sparkles className="mr-2 h-4 w-4"/> Use Power
-                        </Button>
-                        <Button variant="outline" onClick={() => onItemClick()} disabled={isSubmitting}>
-                            <Book className="mr-2 h-4 w-4"/> Use Item
-                        </Button>
-                    </CardFooter>
-                </Card>
+        <div className="fixed bottom-4 right-4 z-50 w-48 p-4 rounded-lg bg-black/50 backdrop-blur-sm text-white">
+            <p className="text-xs text-center mb-1">Volume</p>
+            <div className="flex items-center gap-2">
+                {getVolumeIcon()}
+                <Slider
+                    value={[volume]}
+                    onValueChange={handleVolumeChange}
+                    max={100}
+                    step={1}
+                />
             </div>
         </div>
     );
@@ -387,43 +267,11 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasIntera
     return (
         <>
             <audio ref={audioRef} loop />
+            {musicUrl && <VolumeControl audioRef={audioRef} onFirstInteraction={onFirstInteraction} hasInteracted={hasInteracted} />}
         </>
     );
 }
 
-const VolumeControl = ({ audioRef, onFirstInteraction, hasInteracted }: { audioRef: React.RefObject<HTMLAudioElement>; onFirstInteraction: () => void; hasInteracted: boolean; }) => {
-    const [volume, setVolume] = useState(hasInteracted ? 20 : 0); 
-
-    const handleVolumeChange = (value: number[]) => {
-        if (!hasInteracted) onFirstInteraction();
-        const newVolume = value[0];
-        setVolume(newVolume);
-        if (audioRef.current) {
-            audioRef.current.volume = newVolume / 100;
-        }
-    };
-    
-    const getVolumeIcon = () => {
-        if (volume === 0) return <VolumeX className="h-6 w-6" />;
-        if (volume <= 50) return <Volume1 className="h-6 w-6" />;
-        return <VolumeIcon className="h-6 w-6" />;
-    };
-
-    return (
-        <div className="fixed bottom-4 right-4 z-50 w-48 p-4 rounded-lg bg-black/50 backdrop-blur-sm text-white">
-            <p className="text-xs text-center mb-1">Volume</p>
-            <div className="flex items-center gap-2">
-                {getVolumeIcon()}
-                <Slider
-                    value={[volume]}
-                    onValueChange={handleVolumeChange}
-                    max={100}
-                    step={1}
-                />
-            </div>
-        </div>
-    );
-}
 
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
     <div className="text-center p-4 space-y-4 animate-in fade-in-50">
@@ -506,6 +354,203 @@ const DrawDisplay = ({ result, router }: { result: PatrolTurnResult, router: any
         <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
     </div>
 );
+
+function PatrolCombatUI({ 
+    student,
+    patrol,
+    teacherUid,
+    user,
+    answer,
+    setAnswer,
+    isSubmitting,
+    handleSubmitAnswer,
+    onFleeClick,
+    onItemClick,
+    onPowerClick,
+    hasUsedPowerThisRound,
+}: { 
+    student: Student;
+    patrol: ActivePatrol;
+    teacherUid: string;
+    user: User;
+    answer: string;
+    setAnswer: (value: string) => void;
+    isSubmitting: boolean;
+    handleSubmitAnswer: () => void;
+    onFleeClick: () => void;
+    onItemClick: () => void;
+    onPowerClick: () => void;
+    hasUsedPowerThisRound: boolean;
+}) {
+    const { toast } = useToast();
+    const monsterHpPercentage = (patrol.monsterCurrentHp / patrol.monster.maxHp) * 100;
+    const studentHpPercentage = (student.hp / student.maxHp) * 100;
+    const studentMpPercentage = (student.mp / student.maxMp) * 100;
+
+    const enabledPowers = patrol.monster.powers ? Object.entries(patrol.monster.powers).filter(([, power]) => power?.isEnabled) : [];
+    
+    return (
+        <TooltipProvider>
+            <div className="w-full h-full flex flex-col gap-6">
+                <div className="flex-grow grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0">
+                    <div className="lg:col-span-2 min-h-0 flex flex-col">
+                        <Card className="bg-card/80 backdrop-blur-sm h-full flex flex-col">
+                            <CardHeader className="flex-grow flex items-center justify-center p-6">
+                                <p className="text-4xl font-semibold text-center">{patrol.question.text}</p>
+                            </CardHeader>
+                            <CardContent>
+                                <Textarea
+                                    value={answer}
+                                    onChange={(e) => setAnswer(e.target.value)}
+                                    onPaste={(e) => {
+                                        e.preventDefault();
+                                        toast({ variant: 'destructive', title: 'Action Not Allowed', description: 'Copy-pasting is disabled for patrols.' });
+                                    }}
+                                    placeholder="Type your answer here..."
+                                    className="text-base w-full h-full resize-none min-h-[150px]"
+                                    disabled={isSubmitting}
+                                />
+                            </CardContent>
+                            <CardFooter className="flex justify-between items-center">
+                                <Button variant="destructive" onClick={onFleeClick} className="bg-red-800/80">Flee</Button>
+                                <Button size="lg" disabled={isSubmitting} onClick={handleSubmitAnswer}>
+                                    {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Send className="mr-2 h-5 w-5"/>}
+                                    Submit Answer
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    </div>
+                    <div className="lg:col-span-1 flex flex-col gap-6">
+                        <Card className="bg-card/80 backdrop-blur-sm text-center">
+                            <CardHeader>
+                                <CardTitle>{patrol.monster.name}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <Image src={patrol.monster.imageUrl} alt={patrol.monster.name} width={300} height={300} className="mx-auto rounded-lg shadow-lg border" />
+                                <div className="mt-4 space-y-2">
+                                    <Label>Monster HP</Label>
+                                    <Progress value={monsterHpPercentage} className="h-4" />
+                                    <p className="font-mono text-sm">{patrol.monsterCurrentHp} / {patrol.monster.maxHp}</p>
+                                </div>
+                                <div className="mt-4 space-y-2 text-left">
+                                    <Accordion type="single" collapsible>
+                                        <AccordionItem value="item-1">
+                                            <AccordionTrigger>View Monster Stats</AccordionTrigger>
+                                            <AccordionContent className="space-y-3 pt-2">
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <div className="flex justify-between text-sm cursor-help">
+                                                            <Label className="font-semibold flex items-center gap-1"><Zap className="h-4 w-4"/> Base Damage</Label>
+                                                            <span>{patrol.monster.baseDamage}</span>
+                                                        </div>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        <p>The base damage the monster deals when you answer a question incorrectly.</p>
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <div className="flex justify-between text-sm cursor-help">
+                                                            <Label className="font-semibold flex items-center gap-1"><Shield className="h-4 w-4"/> Vulnerability</Label>
+                                                            <span>{patrol.monster.vulnerability}%</span>
+                                                        </div>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        <p>The percentage of your base answer damage that the monster takes when you answer correctly.</p>
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                                {enabledPowers.length > 0 && (
+                                                    <div className="space-y-2 pt-2 border-t">
+                                                        <h4 className="font-semibold text-sm">Special Powers</h4>
+                                                        <ul className="space-y-1 text-xs text-muted-foreground">
+                                                            {enabledPowers.map(([key, power]) => (
+                                                                <li key={key}>
+                                                                    <p><strong>{key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}</strong>: {power!.chance}% chance, {power!.value}d3 effect</p>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
+                                                )}
+                                            </AccordionContent>
+                                        </AccordionItem>
+                                    </Accordion>
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <PatrolLog teacherUid={teacherUid} studentUid={student.uid} />
+                    </div>
+                </div>
+                 <div className="flex-shrink-0">
+                    <Card className="bg-card/80 backdrop-blur-sm">
+                        <CardHeader>
+                            <CardTitle className="text-center">{student.characterName}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 items-center">
+                            <div className="col-span-2 grid grid-cols-2 gap-4">
+                                 <div className="space-y-2">
+                                    <Label className="flex items-center gap-2"><Heart className="text-red-500"/> HP</Label>
+                                    <Progress value={studentHpPercentage} className="h-4" />
+                                    <p className="font-mono text-center">{student.hp} / {student.maxHp}</p>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="flex items-center gap-2"><Zap className="text-blue-500"/> MP</Label>
+                                    <Progress value={studentMpPercentage} className="h-4" />
+                                    <p className="font-mono text-center">{student.mp} / {student.maxMp}</p>
+                                </div>
+                            </div>
+                            <div className="col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                                <Tooltip>
+                                    <TooltipTrigger className="space-y-2 cursor-help">
+                                        <Label className="flex items-center justify-center gap-2"><Swords className="text-gray-400"/> Base Attack</Label>
+                                        <p className="text-2xl font-bold">{student.level * 5}</p>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Your base damage dealt on a 100% correct answer. Calculated as: Your Level * 5.</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger className="space-y-2 cursor-help">
+                                        <Label className="flex items-center justify-center gap-2 text-yellow-500"><Shield/> Damage Buff</Label>
+                                        <p className="text-2xl font-bold">{patrol.damageBuff || 0}</p>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Temporary damage added to your attacks from powers or items.</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger className="space-y-2 cursor-help">
+                                        <Label className="flex items-center justify-center gap-2"><Shield className="text-gray-400"/> Defense Buff</Label>
+                                        <p className="text-2xl font-bold">{patrol.defenseBuff || 0}</p>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Temporary defense that reduces incoming damage from the monster.</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger className="space-y-2 cursor-help">
+                                        <Label className={cn("flex items-center justify-center gap-2", (patrol.shieldAmount || 0) > 0 && "text-sky-400")}><Shield/> Shield</Label>
+                                        <p className={cn("text-2xl font-bold", (patrol.shieldAmount || 0) > 0 && "animate-pulse text-sky-400")}>{patrol.shieldAmount || 0}</p>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>A temporary barrier that absorbs a set amount of damage before your HP is affected.</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                             </div>
+                        </CardContent>
+                         <CardFooter className="justify-center gap-4 pt-4">
+                            <Button variant="outline" onClick={() => onPowerClick()} disabled={isSubmitting || hasUsedPowerThisRound}>
+                                <Sparkles className="mr-2 h-4 w-4"/> Use Power
+                            </Button>
+                            <Button variant="outline" onClick={() => onItemClick()} disabled={isSubmitting}>
+                                <Book className="mr-2 h-4 w-4"/> Use Item
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                </div>
+            </div>
+        </TooltipProvider>
+    );
+}
 
 function PatrolCombatContent() {
     const router = useRouter();
@@ -596,8 +641,8 @@ function PatrolCombatContent() {
 
         setupListeners();
         return () => {
-            unsubStudent?.();
-            unsubPatrol?.();
+            if (unsubStudent) unsubStudent();
+            if (unsubPatrol) unsubPatrol();
         };
     }, [teacherUid, user, isSubmitting, victorySummary, defeatInfo, drawInfo]);
 
@@ -844,6 +889,3 @@ export default function Page() {
         </Suspense>
     )
 }
-    
-
-    
