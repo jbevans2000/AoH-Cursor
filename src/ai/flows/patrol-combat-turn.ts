@@ -1,3 +1,4 @@
+
 'use server';
 
 import { doc, getDoc, runTransaction, increment, deleteDoc, collection, serverTimestamp, updateDoc, arrayUnion, writeBatch, getDocs } from 'firebase/firestore';
@@ -197,7 +198,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 });
                 transaction.update(studentRef, { hp: 0, xp: increment(xpGained), gold: increment(goldGained), dailyPatrols: increment(1) });
                 
-                return { success: true, outcome: 'draw', summaryId: summaryRef.id, xpGained, goldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult };
+                return { success: true, outcome: 'draw', summaryId: summaryRef.id, xpGained, goldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback };
             
             } else if (monsterCurrentHp <= 0) { // VICTORY
                 const baseRewards = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
@@ -244,13 +245,13 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 });
                 transaction.update(studentRef, { hp: Math.max(0, studentCurrentHp), xp: increment(totalXpGained), gold: increment(totalGoldGained), dailyPatrols: increment(1) });
                 
-                return { success: true, outcome: 'victory', summaryId: summaryRef.id, xpGained: totalXpGained, goldGained: totalGoldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult };
+                return { success: true, outcome: 'victory', summaryId: summaryRef.id, xpGained: totalXpGained, goldGained: totalGoldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback };
             
             } else if (studentCurrentHp <= 0) { // DEFEAT
                 transaction.update(studentRef, { hp: 0 });
                 transaction.set(summaryRef, { ...patrol, history: newHistory, result: 'defeat', endedAt: serverTimestamp() });
 
-                return { success: true, outcome: 'defeat', summaryId: summaryRef.id, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult };
+                return { success: true, outcome: 'defeat', summaryId: summaryRef.id, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback };
 
             } else { // CONTINUE
                 const adminDb = getAdminDb();
