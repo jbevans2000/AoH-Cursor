@@ -7,7 +7,7 @@ import { TeacherHeader } from '@/components/teacher/teacher-header';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music, RefreshCcw, X } from 'lucide-react';
@@ -234,6 +234,11 @@ export default function ManagePatrolsPage() {
         setSettings(deepClone);
     };
 
+    const handleClearMusic = (difficulty: 'meadows' | 'badlands' | 'mountains') => {
+        handleSettingsChange('music', { key: difficulty, value: '' });
+        toast({ title: 'Music Track Cleared', description: `Music for ${difficulty} has been removed. Click "Save All Settings" to confirm.` });
+    };
+
     const handleMusicUpload = async (difficulty: 'meadows' | 'badlands' | 'mountains') => {
         const file = musicFiles[difficulty];
         if (!file || !mainTeacherUid) {
@@ -375,7 +380,7 @@ export default function ManagePatrolsPage() {
                 sensitivity: settings.aiGradingSensitivity || 'Standard',
                 difficulty: activeTab,
             });
-            const questionPromises = results.map(q => addPatrolQuestion(teacher!.uid, { ...q, difficulty: activeTab, sectionId: aiTargetSectionId }));
+            const questionPromises = results.map(q => addPatrolQuestion(mainTeacherUid!, { ...q, difficulty: activeTab, sectionId: aiTargetSectionId }));
             await Promise.all(questionPromises);
             toast({ title: 'Questions Generated!', description: `${results.length} questions have been added to the selected section.` });
         } catch (error: any) {
@@ -392,7 +397,7 @@ export default function ManagePatrolsPage() {
         }
         
         const file = event.target.files?.[0];
-        if (!file || !teacher) return;
+        if (!file || !mainTeacherUid) return;
 
         setIsUploadingCsv(true);
 
@@ -421,7 +426,7 @@ export default function ManagePatrolsPage() {
                     if (!questionText || !idealAnswer) continue;
                     
                     try {
-                        const result = await addPatrolQuestion(teacher.uid, {
+                        const result = await addPatrolQuestion(mainTeacherUid, {
                             text: questionText,
                             idealAnswer: idealAnswer,
                             keywords: row.Keywords?.trim() || '',
@@ -630,7 +635,12 @@ export default function ManagePatrolsPage() {
                                                             {settings.music?.[diff] && (
                                                                 <div className="pt-2">
                                                                     <Label className="text-xs">Current Music</Label>
-                                                                    <audio src={settings.music[diff]} controls className="w-full mt-1 h-10"></audio>
+                                                                    <div className="flex items-center gap-2">
+                                                                        <audio src={settings.music[diff]} controls className="w-full mt-1 h-10"></audio>
+                                                                        <Button variant="destructive" size="icon" onClick={() => handleClearMusic(diff)}>
+                                                                            <Trash2 className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </div>
                                                                 </div>
                                                             )}
                                                         </div>
