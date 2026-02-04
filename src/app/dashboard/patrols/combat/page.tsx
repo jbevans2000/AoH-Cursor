@@ -30,6 +30,7 @@ import type { PatrolPower, PatrolPowerType } from '@/lib/patrol-powers';
 import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
 import { usePatrolPower } from '@/ai/flows/use-patrol-power';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { PatrolLog } from '@/components/battle/patrol-log';
 
 
@@ -264,107 +265,85 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasIntera
 }
 
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
-    <Card className="text-center p-4 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
-        <CardHeader>
-            <CardTitle>Round Result</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-            <p>Your answer was <span className="font-bold">{(result.score || 0) * 100}% correct</span>.</p>
-            <p className="text-lg">{result.feedback}</p>
-            <div className="grid grid-cols-2 gap-4 text-center">
-                <div className="p-2 bg-green-900/50 rounded">
-                    <p className="text-sm">Damage Dealt</p>
-                    <p className="text-2xl font-bold">{result.damageDealt || 0}</p>
-                </div>
-                <div className="p-2 bg-red-900/50 rounded">
-                    <p className="text-sm">Damage Taken</p>
-                    <p className="text-2xl font-bold">{result.damageTaken || 0}</p>
-                </div>
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
+        <h3 className="text-2xl font-bold">Round Result</h3>
+        <p>Your answer was <span className="font-bold">{(result.score || 0) * 100}% correct</span>.</p>
+        <p className="text-lg">{result.feedback}</p>
+        <div className="grid grid-cols-2 gap-4 text-center">
+            <div className="p-2 bg-green-900/50 rounded">
+                <p className="text-sm">Damage Dealt</p>
+                <p className="text-2xl font-bold">{result.damageDealt || 0}</p>
             </div>
-            {result.monsterPowerUsed && (
-                <div className="p-2 bg-purple-900/50 rounded">
-                    <p className="font-bold text-purple-300">{result.monsterPowerUsed.name}</p>
-                    <p className="text-sm">{result.monsterPowerUsed.description}</p>
-                </div>
-            )}
-        </CardContent>
-        <CardFooter className="flex justify-center gap-4">
+            <div className="p-2 bg-red-900/50 rounded">
+                <p className="text-sm">Damage Taken</p>
+                <p className="text-2xl font-bold">{result.damageTaken || 0}</p>
+            </div>
+        </div>
+        {result.monsterPowerUsed && (
+            <div className="p-2 bg-purple-900/50 rounded">
+                <p className="font-bold text-purple-300">{result.monsterPowerUsed.name}</p>
+                <p className="text-sm">{result.monsterPowerUsed.description}</p>
+            </div>
+        )}
+        <div className="flex justify-center gap-4 pt-4">
             <Button onClick={onContinue}>Continue</Button>
             <Button variant="destructive" onClick={onFlee}>Flee</Button>
-        </CardFooter>
-    </Card>
+        </div>
+    </div>
 );
 
 const VictoryDisplay = ({ result, router }: { result: PatrolTurnResult, router: any }) => (
-    <Card className="text-center p-4 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
-        <CardHeader>
-            <Trophy className="h-16 w-16 text-yellow-400 mx-auto"/>
-            <CardTitle className="text-4xl font-headline">Victory!</CardTitle>
-            <CardDescription>You have defeated the {result.monsterName}!</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="p-4 rounded-lg bg-green-100 dark:bg-green-900/50 text-center">
-                <h4 className="font-semibold">Rewards</h4>
-                <div className="flex justify-center gap-6 text-xl font-bold mt-2">
-                    <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{result.xpGained || 0} XP</span>
-                    <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{result.goldGained || 0} Gold</span>
-                </div>
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
+        <Trophy className="h-16 w-16 text-yellow-400 mx-auto"/>
+        <h3 className="text-4xl font-headline">Victory!</h3>
+        <p>You have defeated the {result.monsterName}!</p>
+        <div className="p-4 rounded-lg bg-green-100 dark:bg-green-900/50 text-center">
+            <h4 className="font-semibold">Rewards</h4>
+            <div className="flex justify-center gap-6 text-xl font-bold mt-2">
+                <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{result.xpGained || 0} XP</span>
+                <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{result.goldGained || 0} Gold</span>
             </div>
-        </CardContent>
-        <CardFooter>
-            <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
-        </CardFooter>
-    </Card>
+        </div>
+        <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
+    </div>
 );
 
 const DefeatDisplay = ({ result, monsterName, router }: { result: { summaryId?: string; defeatText?: string }, monsterName: string, router: any }) => (
-    <Card className="text-center p-4 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm">
-        <CardHeader>
-            <Skull className="h-16 w-16 text-destructive mx-auto"/>
-            <CardTitle className="text-4xl font-headline">Defeated!</CardTitle>
-            <CardDescription>You were overcome by the {monsterName}.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            {result.defeatText && (
-                <blockquote className="p-4 bg-secondary border-l-4 border-muted-foreground italic">
-                    "{result.defeatText}"
-                </blockquote>
-            )}
-        </CardContent>
-        <CardFooter>
-            <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>
-                View Summary
-            </Button>
-        </CardFooter>
-    </Card>
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
+        <Skull className="h-16 w-16 text-destructive mx-auto"/>
+        <h3 className="text-4xl font-headline">Defeated!</h3>
+        <p>You were overcome by the {monsterName}.</p>
+        {result.defeatText && (
+            <blockquote className="p-4 bg-secondary border-l-4 border-muted-foreground italic">
+                "{result.defeatText}"
+            </blockquote>
+        )}
+        <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>
+            View Summary
+        </Button>
+    </div>
 );
 
 const DrawDisplay = ({ result, router }: { result: PatrolTurnResult, router: any }) => (
-    <Card className="text-center p-4 space-y-4 animate-in fade-in-50 bg-card/80 backdrop-blur-sm border-2 border-amber-500">
-        <CardHeader>
-            <div className="flex justify-center"><Swords className="h-16 w-16 text-amber-500"/></div>
-            <CardTitle className="text-4xl font-headline">A Valiant End!</CardTitle>
-            <CardDescription>You defeated the {result.monsterName}, but fell in the same moment.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            {result.defeatText && (
-                <blockquote className="p-4 bg-secondary border-l-4 border-muted-foreground italic">
-                    "{result.defeatText}"
-                </blockquote>
-            )}
-            <div className="mt-4 p-4 rounded-lg bg-yellow-100 dark:bg-yellow-900/50 text-center">
-                <h4 className="font-semibold">Rewards for your Sacrifice</h4>
-                <div className="flex justify-center gap-6 text-xl font-bold mt-2">
-                    <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{result.xpGained || 0} XP</span>
-                    <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{result.goldGained || 0} Gold</span>
-                </div>
-                 <p className="text-xs text-muted-foreground mt-2">(50% of the victor's prize)</p>
+    <div className="text-center p-4 space-y-4 animate-in fade-in-50">
+        <div className="flex justify-center"><Swords className="h-16 w-16 text-amber-500"/></div>
+        <h3 className="text-4xl font-headline">A Valiant End!</h3>
+        <p>You defeated the {result.monsterName}, but fell in the same moment.</p>
+        {result.defeatText && (
+            <blockquote className="p-4 bg-secondary border-l-4 border-muted-foreground italic">
+                "{result.defeatText}"
+            </blockquote>
+        )}
+        <div className="mt-4 p-4 rounded-lg bg-yellow-100 dark:bg-yellow-900/50 text-center">
+            <h4 className="font-semibold">Rewards for your Sacrifice</h4>
+            <div className="flex justify-center gap-6 text-xl font-bold mt-2">
+                <span className="flex items-center gap-2 text-yellow-500"><Star className="h-6 w-6"/> +{result.xpGained || 0} XP</span>
+                <span className="flex items-center gap-2 text-amber-600"><Coins className="h-6 w-6"/> +{result.goldGained || 0} Gold</span>
             </div>
-        </CardContent>
-        <CardFooter>
-            <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
-        </CardFooter>
-    </Card>
+                <p className="text-xs text-muted-foreground mt-2">(50% of the victor's prize)</p>
+        </div>
+        <Button onClick={() => router.push(`/dashboard/patrols/summary/${result.summaryId}`)}>View Summary</Button>
+    </div>
 );
 
 function PatrolCombatUI({ 
@@ -664,7 +643,7 @@ function PatrolCombatContent() {
             }
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Action Failed', description: err.message });
-            setIsSubmitting(false); // Only reset on error
+            setIsSubmitting(false);
         }
     }, [answer, toast, teacherUid, user, onFirstInteraction]);
 
@@ -816,25 +795,25 @@ function PatrolCombatContent() {
                 priority
             />
              <div className="absolute inset-0 bg-black/60 -z-10" />
-            <div className="relative w-full max-w-4xl space-y-4">
-                {turnResult === null && !victorySummary && !defeatInfo && !drawInfo ? (
-                 <PatrolCombatUI 
-                    student={student}
-                    patrol={patrol}
-                    teacherUid={teacherUid!}
-                    user={user!}
-                    answer={answer}
-                    setAnswer={setAnswer}
-                    isSubmitting={isSubmitting}
-                    handleSubmitAnswer={handleSubmitAnswer}
-                    onFleeClick={() => setIsFleeConfirmOpen(true)}
-                    onItemClick={() => setIsItemUseOpen(true)}
-                    onPowerClick={() => setIsPowerUseOpen(true)}
-                    hasUsedPowerThisRound={hasUsedPowerThisRound}
-                 />
-                ) : (
-                    <Card className="bg-card/80 backdrop-blur-sm">
-                        <CardContent className="p-6">
+            <Card className="bg-card/80 backdrop-blur-sm w-full max-w-6xl p-6">
+                <div className="relative w-full space-y-4">
+                    {turnResult === null && !victorySummary && !defeatInfo && !drawInfo ? (
+                    <PatrolCombatUI 
+                        student={student}
+                        patrol={patrol}
+                        teacherUid={teacherUid!}
+                        user={user!}
+                        answer={answer}
+                        setAnswer={setAnswer}
+                        isSubmitting={isSubmitting}
+                        handleSubmitAnswer={handleSubmitAnswer}
+                        onFleeClick={() => setIsFleeConfirmOpen(true)}
+                        onItemClick={() => setIsItemUseOpen(true)}
+                        onPowerClick={() => setIsPowerUseOpen(true)}
+                        hasUsedPowerThisRound={hasUsedPowerThisRound}
+                    />
+                    ) : (
+                        <div className="min-h-[60vh] flex items-center justify-center">
                             {victorySummary ? (
                                 <VictoryDisplay result={victorySummary} router={router} />
                             ) : defeatInfo ? (
@@ -844,10 +823,10 @@ function PatrolCombatContent() {
                             ) : (
                                 turnResult && <TurnResultDisplay result={turnResult} onContinue={handleContinue} onFlee={() => setIsFleeConfirmOpen(true)} />
                             )}
-                        </CardContent>
-                    </Card>
-                )}
-            </div>
+                        </div>
+                    )}
+                </div>
+            </Card>
         </div>
         </>
     );
@@ -860,3 +839,6 @@ export default function Page() {
         </Suspense>
     )
 }
+    
+
+    
