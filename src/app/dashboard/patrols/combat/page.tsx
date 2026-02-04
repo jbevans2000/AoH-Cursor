@@ -272,7 +272,6 @@ const AudioPlayer = ({ patrol, settings, audioRef, onFirstInteraction, hasIntera
     );
 }
 
-
 const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnResult, onContinue: () => void, onFlee: () => void }) => (
     <div className="text-center p-4 space-y-4 animate-in fade-in-50">
         <h3 className="text-2xl font-bold">Round Result</h3>
@@ -286,6 +285,28 @@ const TurnResultDisplay = ({ result, onContinue, onFlee }: { result: PatrolTurnR
             <div className="p-2 bg-red-900/50 rounded">
                 <p className="text-sm">Damage Taken</p>
                 <p className="text-2xl font-bold">{result.damageTaken || 0}</p>
+            </div>
+        </div>
+         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left text-sm mt-4">
+            {/* Damage Dealt Breakdown */}
+            <div className="space-y-1 rounded-md border p-3">
+                <h4 className="font-bold text-center">Damage Dealt Breakdown</h4>
+                <div className="flex justify-between"><span>Base Player Damage:</span> <span>{result.basePlayerDamage}</span></div>
+                <div className="flex justify-between"><span>Damage Buff:</span> <span>+ {result.playerDamageBuff}</span></div>
+                <div className="flex justify-between border-t pt-1"><strong>Subtotal:</strong> <strong>{(result.basePlayerDamage || 0) + (result.playerDamageBuff || 0)}</strong></div>
+                <div className="flex justify-between"><span>Monster Vulnerability:</span> <span>x {result.monsterVulnerability}%</span></div>
+                <div className="flex justify-between border-t pt-1 text-base"><strong>Final Damage Dealt:</strong> <strong className="text-green-400">{result.damageDealt}</strong></div>
+            </div>
+
+            {/* Damage Taken Breakdown */}
+            <div className="space-y-1 rounded-md border p-3">
+                <h4 className="font-bold text-center">Damage Taken Breakdown</h4>
+                <div className="flex justify-between"><span>Base Monster Damage:</span> <span>{result.baseMonsterDamage}</span></div>
+                <div className="flex justify-between"><span>Monster Power Damage:</span> <span>+ {result.monsterPowerDamage}</span></div>
+                <div className="flex justify-between border-t pt-1"><strong>Subtotal:</strong> <strong>{(result.baseMonsterDamage || 0) + (result.monsterPowerDamage || 0)}</strong></div>
+                <div className="flex justify-between"><span>Defense Buff:</span> <span>- {result.playerDefenseBuff}</span></div>
+                <div className="flex justify-between"><span>Damage Shielded:</span> <span>- {result.damageShielded}</span></div>
+                <div className="flex justify-between border-t pt-1 text-base"><strong>Final Damage Taken:</strong> <strong className="text-red-400">{result.damageTaken}</strong></div>
             </div>
         </div>
         {result.monsterPowerUsed && (
@@ -535,7 +556,7 @@ function PatrolCombatUI({
                                         <p>A temporary barrier that absorbs a set amount of damage before your HP is affected.</p>
                                     </TooltipContent>
                                 </Tooltip>
-                             </div>
+                            </div>
                         </CardContent>
                          <CardFooter className="justify-center gap-4 pt-4">
                             <Button variant="outline" onClick={() => onPowerClick()} disabled={isSubmitting || hasUsedPowerThisRound}>
@@ -882,6 +903,7 @@ function PatrolCombatContent() {
     );
 }
 
+
 export default function Page() {
     return (
         <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-16 w-16 animate-spin"/></div>}>
@@ -889,3 +911,4 @@ export default function Page() {
         </Suspense>
     )
 }
+    

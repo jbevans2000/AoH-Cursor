@@ -40,6 +40,13 @@ export interface PatrolTurnResult {
     monsterDifficulty?: string;
     defeatText?: string;
     outcome?: 'victory' | 'defeat' | 'continue' | 'draw';
+    basePlayerDamage?: number;
+    playerDamageBuff?: number;
+    monsterVulnerability?: number;
+    baseMonsterDamage?: number;
+    monsterPowerDamage?: number;
+    playerDefenseBuff?: number;
+    damageShielded?: number;
 }
 
 // Helper function with retry logic
@@ -198,7 +205,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 });
                 transaction.update(studentRef, { hp: 0, xp: increment(xpGained), gold: increment(goldGained), dailyPatrols: increment(1) });
                 
-                return { success: true, outcome: 'draw', summaryId: summaryRef.id, xpGained, goldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback };
+                return { success: true, outcome: 'draw', summaryId: summaryRef.id, xpGained, goldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage: baseAnswerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
             
             } else if (monsterCurrentHp <= 0) { // VICTORY
                 const baseRewards = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
@@ -245,13 +252,13 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 });
                 transaction.update(studentRef, { hp: Math.max(0, studentCurrentHp), xp: increment(totalXpGained), gold: increment(totalGoldGained), dailyPatrols: increment(1) });
                 
-                return { success: true, outcome: 'victory', summaryId: summaryRef.id, xpGained: totalXpGained, goldGained: totalGoldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback };
+                return { success: true, outcome: 'victory', summaryId: summaryRef.id, xpGained: totalXpGained, goldGained: totalGoldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage: baseAnswerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
             
             } else if (studentCurrentHp <= 0) { // DEFEAT
                 transaction.update(studentRef, { hp: 0 });
                 transaction.set(summaryRef, { ...patrol, history: newHistory, result: 'defeat', endedAt: serverTimestamp() });
 
-                return { success: true, outcome: 'defeat', summaryId: summaryRef.id, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback };
+                return { success: true, outcome: 'defeat', summaryId: summaryRef.id, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage: baseAnswerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
 
             } else { // CONTINUE
                 const adminDb = getAdminDb();
@@ -280,7 +287,23 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
 
-                return { success: true, outcome: 'continue', score: gradingResult.score, maxDamage: 0, damageDealt, damageTaken: finalDamageTaken, feedback: gradingResult.feedback, monsterPowerUsed: monsterPowerResult, monsterName: patrol.monster.name };
+                return {
+                    success: true,
+                    outcome: 'continue',
+                    score: gradingResult.score,
+                    feedback: gradingResult.feedback,
+                    damageDealt,
+                    damageTaken: finalDamageTaken,
+                    monsterPowerUsed: monsterPowerResult,
+                    monsterName: patrol.monster.name,
+                    basePlayerDamage: baseAnswerDamage,
+                    playerDamageBuff: patrol.damageBuff || 0,
+                    monsterVulnerability: patrol.monster.vulnerability,
+                    baseMonsterDamage: damageFromAnswer,
+                    monsterPowerDamage: totalDamageTakenFromPowers,
+                    playerDefenseBuff: patrol.defenseBuff || 0,
+                    damageShielded: totalRawDamage - finalDamageTaken,
+                };
             }
         });
 
