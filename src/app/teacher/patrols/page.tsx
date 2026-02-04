@@ -66,7 +66,7 @@ const sensitivityDescriptions = {
   Lenient: "The AI will be forgiving of typos and minor errors. The student should mention some of the key concepts from the ideal answer or keywords to get a good score.",
   Standard: "The AI will expect a reasonably well-formed answer that includes key concepts from the ideal answer and the provided keywords.",
   Strict: "The AI will expect a precise and well-articulated answer based only on the ideal answer and keywords. It will penalize for significant errors or vagueness.",
-  "AI's Judgement": "The AI will use its own expert knowledge to judge correctness. The 'Ideal Answer' is a guideline, but different, factually correct answers will be accepted."
+  Expert: "The AI will use its own expert knowledge to judge correctness. The 'Ideal Answer' is a guideline, but different, factually correct answers will be accepted."
 };
 
 
@@ -572,7 +572,7 @@ export default function ManagePatrolsPage() {
                                                 <SelectItem value="Lenient">Lenient</SelectItem>
                                                 <SelectItem value="Standard">Standard</SelectItem>
                                                 <SelectItem value="Strict">Strict</SelectItem>
-                                                <SelectItem value="AI's Judgement">AI's Judgement</SelectItem>
+                                                <SelectItem value="Expert">AI's Judgement</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <CardDescription className="pt-2 text-xs">
