@@ -552,6 +552,18 @@ export default function ManagePatrolsPage() {
                                         Reset All Patrol Counts
                                     </Button>
                                 </div>
+                                <div className="space-y-2 max-w-xs">
+                                    <Label htmlFor="ai-sensitivity">AI Grading Sensitivity</Label>
+                                    <Select value={settings.aiGradingSensitivity || 'Standard'} onValueChange={(value) => handleSettingsChange('aiGradingSensitivity', value)}>
+                                        <SelectTrigger id="ai-sensitivity"><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Lenient">Lenient</SelectItem>
+                                            <SelectItem value="Standard">Standard</SelectItem>
+                                            <SelectItem value="Strict">Strict</SelectItem>
+                                            <SelectItem value="Expert">Expert</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                                  <Card>
                                     <CardHeader><CardTitle>Rewards & Music</CardTitle></CardHeader>
                                     <CardContent>
