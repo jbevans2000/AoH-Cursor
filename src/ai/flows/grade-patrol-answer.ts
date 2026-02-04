@@ -3,12 +3,22 @@ import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 import type {PatrolSettings} from '@/lib/patrols';
 
+// The strict schema that the prompt expects
 const GradeAnswerInputSchema = z.object({
   studentAnswer: z.string().describe("The student's submitted answer."),
   idealAnswer: z.string().describe("The ideal correct answer for comparison."),
   keywords: z.string().optional().describe("A comma-separated list of keywords to look for."),
   sensitivity: z.enum(['Lenient', 'Standard', 'Strict', 'Expert']).describe('The grading sensitivity.'),
 });
+
+// A more permissive schema to accept the legacy "AI's Judgement" value
+const PermissiveGradeAnswerInputSchema = z.object({
+  studentAnswer: z.string().describe("The student's submitted answer."),
+  idealAnswer: z.string().describe("The ideal correct answer for comparison."),
+  keywords: z.string().optional().describe("A comma-separated list of keywords to look for."),
+  sensitivity: z.string().describe('The grading sensitivity.'),
+});
+
 
 const GradeAnswerOutputSchema = z.object({
   score: z.number().min(0).max(1).describe("A score from 0.0 to 1.0 indicating the correctness of the answer. 1.0 is fully correct, 0.0 is completely incorrect, and values in between represent partial credit."),
@@ -18,7 +28,7 @@ const GradeAnswerOutputSchema = z.object({
 const gradeAnswerPrompt = ai.definePrompt({
     name: 'gradePatrolAnswerPrompt',
     model: 'googleai/gemini-2.5-flash',
-    input: { schema: GradeAnswerInputSchema },
+    input: { schema: GradeAnswerInputSchema }, // Prompt uses the strict schema
     output: { schema: GradeAnswerOutputSchema },
     prompt: `You are an AI grading assistant for a classroom game. Your task is to evaluate a student's short-answer response and provide a score and feedback.
 
@@ -44,11 +54,18 @@ const gradeAnswerPrompt = ai.definePrompt({
 export const gradePatrolAnswerFlow = ai.defineFlow(
   {
     name: 'gradePatrolAnswerFlow',
-    inputSchema: GradeAnswerInputSchema,
+    inputSchema: PermissiveGradeAnswerInputSchema, // Flow accepts the permissive schema
     outputSchema: GradeAnswerOutputSchema,
   },
   async (input) => {
-    const { output } = await gradeAnswerPrompt(input);
+    // Normalize the input before passing it to the prompt
+    const normalizedInput = { ...input };
+    if (normalizedInput.sensitivity === "AI's Judgement") {
+        normalizedInput.sensitivity = "Expert";
+    }
+    
+    // The prompt call will implicitly validate against its own stricter schema
+    const { output } = await gradeAnswerPrompt(normalizedInput);
     if (!output) {
       throw new Error("The AI failed to grade the answer.");
     }

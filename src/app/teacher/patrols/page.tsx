@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -575,7 +576,7 @@ export default function ManagePatrolsPage() {
                                                 <SelectItem value="Expert">AI's Judgement</SelectItem>
                                             </SelectContent>
                                         </Select>
-                                        <CardDescription className="pt-2 text-xs">
+                                        <CardDescription className="pt-2 text-xs min-h-[60px]">
                                             {sensitivityDescriptions[settings.aiGradingSensitivity as keyof typeof sensitivityDescriptions] || sensitivityDescriptions.Standard}
                                         </CardDescription>
                                     </div>
