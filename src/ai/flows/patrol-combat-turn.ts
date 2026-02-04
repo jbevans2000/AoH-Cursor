@@ -280,7 +280,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 transaction.update(patrolRef, patrolUpdates);
                 transaction.update(studentRef, { hp: studentCurrentHp });
 
-                return { success: true, outcome: 'continue', score: gradingResult.score, maxDamage: 0, damageDealt, damageTaken: finalDamageTaken, feedback: gradingResult.feedback, monsterPowerUsed: monsterPowerResult };
+                return { success: true, outcome: 'continue', score: gradingResult.score, maxDamage: 0, damageDealt, damageTaken: finalDamageTaken, feedback: gradingResult.feedback, monsterPowerUsed: monsterPowerResult, monsterName: patrol.monster.name };
             }
         });
 
