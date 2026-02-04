@@ -567,7 +567,7 @@ export default function ManagePatrolsPage() {
                                             <SelectItem value="Lenient">Lenient</SelectItem>
                                             <SelectItem value="Standard">Standard</SelectItem>
                                             <SelectItem value="Strict">Strict</SelectItem>
-                                            <SelectItem value="Expert">Expert</SelectItem>
+                                            <SelectItem value="Expert">AI's Judgement</SelectItem>
                                         </SelectContent>
                                     </Select>
                                      <CardDescription className="pt-2 text-xs">
@@ -821,4 +821,3 @@ export default function ManagePatrolsPage() {
         </>
     );
 }
-
