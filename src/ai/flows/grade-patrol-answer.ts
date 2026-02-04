@@ -23,8 +23,8 @@ const gradeAnswerPrompt = ai.definePrompt({
     prompt: `You are an AI grading assistant for a classroom game. Your task is to evaluate a student's short-answer response and provide a score and feedback.
 
     Grading Sensitivity: {{{sensitivity}}}
-    - Lenient: Be forgiving of typos, minor grammatical errors, and incomplete sentences as long as the core concept is present.
-    - Standard: Expect a reasonably well-formed answer that includes key concepts. Some minor errors are acceptable.
+    - Lenient: Be forgiving of typos and minor errors. The student should mention some of the key concepts from the ideal answer or keywords to get a good score.
+    - Standard: Expect a reasonably well-formed answer that includes key concepts from the ideal answer and the provided keywords.
     - Strict: Expect a precise and well-articulated answer based *only* on the ideal answer and keywords. Penalize for significant errors or vagueness.
     - Expert: Use your own expert knowledge to judge the correctness of the student's answer. The "Ideal Answer" is a guideline, but if the student provides a different but also factually correct answer, you should mark it as correct.
 
