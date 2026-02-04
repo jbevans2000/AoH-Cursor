@@ -22,7 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
 import { clearGameLog } from '@/ai/flows/manage-student';
 import { ClientOnlyTime } from '@/components/client-only-time';
@@ -31,6 +31,7 @@ import type { Student } from '@/lib/data';
 import { Input } from '@/components/ui/input';
 import { AvatarLogDialog } from '@/components/dashboard/avatar-log-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import type { LogCategory } from '@/lib/gamelog';
 
 interface GameLogEntry {
   id: string;
@@ -38,7 +39,7 @@ interface GameLogEntry {
     seconds: number;
     nanoseconds: number;
   };
-  category: 'BOSS_BATTLE' | 'CHAPTER' | 'ACCOUNT' | 'GAMEMASTER' | 'DUEL';
+  category: LogCategory;
   description: string;
 }
 
@@ -236,10 +237,11 @@ export default function GameLogPage() {
                 </CardHeader>
                 <CardContent>
                     <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                        <TabsList className="grid w-full grid-cols-6">
+                        <TabsList className="grid w-full grid-cols-7">
                             <TabsTrigger value="all">All Events</TabsTrigger>
                             <TabsTrigger value="BOSS_BATTLE">Boss Battles</TabsTrigger>
                             <TabsTrigger value="DUEL">Duels</TabsTrigger>
+                            <TabsTrigger value="PATROL">Patrols</TabsTrigger>
                             <TabsTrigger value="CHAPTER">Chapters</TabsTrigger>
                             <TabsTrigger value="ACCOUNT">Account</TabsTrigger>
                             <TabsTrigger value="GAMEMASTER">Gamemaster</TabsTrigger>

@@ -4,7 +4,7 @@
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 
-export type LogCategory = 'BOSS_BATTLE' | 'CHAPTER' | 'ACCOUNT' | 'GAMEMASTER';
+export type LogCategory = 'BOSS_BATTLE' | 'CHAPTER' | 'ACCOUNT' | 'GAMEMASTER' | 'DUEL' | 'PATROL';
 
 /**
  * Records an event to the game log collection in Firestore.

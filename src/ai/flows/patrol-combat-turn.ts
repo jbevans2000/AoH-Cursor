@@ -12,6 +12,7 @@ import { generateDefeatText } from './generate-defeat-text';
 import { generateDrawText } from './generate-draw-text';
 import { logAvatarEvent } from '@/lib/avatar-log';
 import { logPatrolEvent } from '@/lib/patrol-log';
+import { logGameEvent } from '@/lib/gamelog';
 
 interface HandlePatrolTurnInput {
     studentUid: string;
@@ -205,7 +206,7 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 });
                 transaction.update(studentRef, { hp: 0, xp: increment(xpGained), gold: increment(goldGained), dailyPatrols: increment(1) });
                 
-                return { success: true, outcome: 'draw', summaryId: summaryRef.id, xpGained, goldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage: baseAnswerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
+                return { success: true, outcome: 'draw', summaryId: summaryRef.id, xpGained, goldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
             
             } else if (monsterCurrentHp <= 0) { // VICTORY
                 const baseRewards = settings.rewards[patrol.monster.difficulty.toLowerCase() as keyof typeof settings.rewards];
@@ -252,13 +253,13 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
                 });
                 transaction.update(studentRef, { hp: Math.max(0, studentCurrentHp), xp: increment(totalXpGained), gold: increment(totalGoldGained), dailyPatrols: increment(1) });
                 
-                return { success: true, outcome: 'victory', summaryId: summaryRef.id, xpGained: totalXpGained, goldGained: totalGoldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage: baseAnswerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
+                return { success: true, outcome: 'victory', summaryId: summaryRef.id, xpGained: totalXpGained, goldGained: totalGoldGained, monsterName: patrol.monster.name, monsterDifficulty: patrol.monster.difficulty, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
             
             } else if (studentCurrentHp <= 0) { // DEFEAT
                 transaction.update(studentRef, { hp: 0 });
                 transaction.set(summaryRef, { ...patrol, history: newHistory, result: 'defeat', endedAt: serverTimestamp() });
 
-                return { success: true, outcome: 'defeat', summaryId: summaryRef.id, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage: baseAnswerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
+                return { success: true, outcome: 'defeat', summaryId: summaryRef.id, damageDealt, damageTaken: finalDamageTaken, monsterPowerUsed: monsterPowerResult, score: gradingResult.score, feedback: gradingResult.feedback, basePlayerDamage, playerDamageBuff: patrol.damageBuff || 0, monsterVulnerability: patrol.monster.vulnerability, baseMonsterDamage: damageFromAnswer, monsterPowerDamage: totalDamageTakenFromPowers, playerDefenseBuff: patrol.defenseBuff || 0, damageShielded: totalRawDamage - finalDamageTaken };
 
             } else { // CONTINUE
                 const adminDb = getAdminDb();
@@ -312,6 +313,9 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
         }
         
         if (turnResult.outcome === 'victory' || turnResult.outcome === 'defeat' || turnResult.outcome === 'draw') {
+            const studentDoc = await getDoc(doc(db, 'teachers', teacherUid, 'students', studentUid));
+            const studentName = studentDoc.exists() ? studentDoc.data().characterName : 'A hero';
+
             const patrolRef = doc(db, 'teachers', teacherUid, 'students', studentUid, 'patrols', 'active_patrol');
             const logColRef = collection(patrolRef, 'log');
             const logSnapshot = await getDocs(logColRef);
@@ -321,16 +325,19 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
             await batch.commit();
 
             if (turnResult.outcome === 'victory') {
+                await logGameEvent(teacherUid, 'PATROL', `${studentName} was victorious against a ${turnResult.monsterName}.`);
                 await logAvatarEvent(teacherUid, studentUid, { source: 'Patrol Victory', xp: turnResult.xpGained, gold: turnResult.goldGained, reason: `Defeated a ${turnResult.monsterName} in the ${turnResult.monsterDifficulty}.` });
                 return { ...turnResult, monsterDefeated: true };
             }
             if (turnResult.outcome === 'defeat') {
+                await logGameEvent(teacherUid, 'PATROL', `${studentName} was defeated by a ${turnResult.monsterName}.`);
                 const defeatText = await generateDefeatText();
                 const summaryRef = doc(db, 'teachers', teacherUid, 'students', studentUid, 'patrolSummaries', turnResult.summaryId!);
                 await updateDoc(summaryRef, { defeatText });
                 return { ...turnResult, isDefeated: true, defeatText: defeatText };
             }
             if (turnResult.outcome === 'draw') {
+                 await logGameEvent(teacherUid, 'PATROL', `${studentName} had a draw with a ${turnResult.monsterName}.`);
                 const drawText = await generateDrawText();
                 const summaryRef = doc(db, 'teachers', teacherUid, 'students', studentUid, 'patrolSummaries', turnResult.summaryId!);
                 await updateDoc(summaryRef, { defeatText: drawText }); // Re-use defeatText field
@@ -382,17 +389,18 @@ export async function fleePatrol(teacherUid: string, studentUid: string): Promis
             await batch.commit();
         }
 
-        await runTransaction(db, async (transaction) => {
+        const studentData = await runTransaction(db, async (transaction) => {
             const studentSnap = await transaction.get(studentRef);
             if (!studentSnap.exists()) throw new Error('Student not found.');
+            const studentData = studentSnap.data() as Student;
 
             if (Math.random() <= 0.10) { 
-                const studentData = studentSnap.data() as Student;
                 goldLost = Math.floor(studentData.gold * 0.10);
                 if (goldLost > 0) {
                     transaction.update(studentRef, { gold: increment(-goldLost) });
                 }
             }
+            return studentData;
         });
         
         if (goldLost > 0) {
@@ -402,6 +410,8 @@ export async function fleePatrol(teacherUid: string, studentUid: string): Promis
                 reason: `Dropped ${goldLost} Gold while fleeing from ${monsterName}.`
             });
         }
+        
+        await logGameEvent(teacherUid, 'PATROL', `${studentData.characterName} fled from ${monsterName}.`);
 
         return { success: true, goldLost };
     } catch (error: any) {

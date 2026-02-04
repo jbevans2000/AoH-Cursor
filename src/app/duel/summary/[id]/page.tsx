@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, Suspense, useMemo } from 'react';
@@ -93,21 +92,6 @@ function DuelSummaryPageComponent() {
                 if(challengerSnap.exists()) setChallenger(challengerSnap.data() as Student);
                 if(opponentSnap.exists()) setOpponent(opponentSnap.data() as Student);
                 
-                const hasLogged = localStorage.getItem(`duel_${duelId}_logged`);
-                if (!hasLogged) {
-                    if (summaryData.isDraw && !summaryData.forfeiterUid) {
-                        // In case of a draw, both get full rewards and are logged as 'winners'
-                        await logDuelResult({ teacherUid, studentUid: user.uid, xpGained: settings.rewardXp, goldGained: settings.rewardGold, isWinner: true });
-                    } else if (user?.uid === summaryData.winnerUid && !summaryData.forfeiterUid) {
-                        await logDuelResult({ teacherUid, studentUid: user.uid, xpGained: settings.rewardXp, goldGained: settings.rewardGold, isWinner: true });
-                    } else if (user?.uid === summaryData.loserUid && !summaryData.forfeiterUid) {
-                        const xpGained = Math.floor(settings.rewardXp / 2);
-                        const goldGained = Math.floor(settings.rewardGold / 2);
-                        await logDuelResult({ teacherUid, studentUid: user.uid, xpGained, goldGained, isWinner: false });
-                    }
-                    localStorage.setItem(`duel_${duelId}_logged`, 'true');
-                }
-                
             } catch (error) {
                 console.error("Error fetching duel summary:", error);
                 toast({ variant: 'destructive', title: 'Error loading summary.' });
@@ -118,6 +102,34 @@ function DuelSummaryPageComponent() {
 
         fetchDuelSummary();
     }, [user, teacherUid, duelId, router, toast]);
+
+    useEffect(() => {
+        if (!summary || !user || !teacherUid || !duelSettings || !challenger || !opponent) return;
+        
+        const hasLogged = localStorage.getItem(`duel_${duelId}_logged`);
+        if (hasLogged) return;
+
+        const currentUserStudent = user.uid === challenger.uid ? challenger : opponent;
+        if (!currentUserStudent) return;
+        
+        const characterNameForLog = currentUserStudent.characterName;
+
+        const logIt = async () => {
+            if (summary.isDraw && !summary.forfeiterUid) {
+                await logDuelResult({ teacherUid, studentUid: user.uid, characterName: characterNameForLog, xpGained: duelSettings.rewardXp, goldGained: duelSettings.rewardGold, isWinner: true });
+            } else if (user.uid === summary.winnerUid && !summary.forfeiterUid) {
+                await logDuelResult({ teacherUid, studentUid: user.uid, characterName: characterNameForLog, xpGained: duelSettings.rewardXp, goldGained: duelSettings.rewardGold, isWinner: true });
+            } else if (user.uid === summary.loserUid && !summary.forfeiterUid) {
+                const xpGained = Math.floor(duelSettings.rewardXp / 2);
+                const goldGained = Math.floor(duelSettings.rewardGold / 2);
+                await logDuelResult({ teacherUid, studentUid: user.uid, characterName: characterNameForLog, xpGained, goldGained, isWinner: false });
+            }
+            localStorage.setItem(`duel_${duelId}_logged`, 'true');
+        }
+
+        logIt();
+
+    }, [summary, user, teacherUid, duelId, duelSettings, challenger, opponent]);
 
     if (isLoading || !summary || !user || !challenger || !opponent || !duelSettings) {
         return <div className="flex h-screen items-center justify-center bg-gray-900"><Loader2 className="h-16 w-16 animate-spin text-primary" /></div>;
@@ -225,7 +237,3 @@ export default function Page() {
         </Suspense>
     )
 }
-
-    
-
-  
