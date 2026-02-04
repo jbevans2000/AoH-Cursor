@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ArrowLeft, PlusCircle, Trash2, Edit, Loader2, Save, Sparkles, Upload, Dna, Settings, ShieldAlert, Star, Coins, Music, RefreshCcw, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { onAuthStateChanged, type User } from 'firebase/auth';
@@ -65,7 +66,7 @@ const sensitivityDescriptions = {
   Lenient: "The AI will be forgiving of typos and minor errors. The student should mention some of the key concepts from the ideal answer or keywords to get a good score.",
   Standard: "The AI will expect a reasonably well-formed answer that includes key concepts from the ideal answer and the provided keywords.",
   Strict: "The AI will expect a precise and well-articulated answer based only on the ideal answer and keywords. It will penalize for significant errors or vagueness.",
-  Expert: "The AI will use its own expert knowledge to judge correctness. The 'Ideal Answer' is a guideline, but different, factually correct answers will be accepted."
+  "AI's Judgement": "The AI will use its own expert knowledge to judge correctness. The 'Ideal Answer' is a guideline, but different, factually correct answers will be accepted."
 };
 
 
@@ -148,8 +149,7 @@ export default function ManagePatrolsPage() {
     const [aiNumQuestions, setAiNumQuestions] = useState<number | string>(3);
     const [aiTargetSectionId, setAiTargetSectionId] = useState('');
     const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
-
-    const [csvTargetSectionId, setCsvTargetSectionId] = useState('');
+    
     const [isUploadingCsv, setIsUploadingCsv] = useState(false);
     
     const [isResettingPatrols, setIsResettingPatrols] = useState(false);
@@ -385,13 +385,12 @@ export default function ManagePatrolsPage() {
         }
     }
     
-    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-        if (!csvTargetSectionId) {
-            toast({ variant: 'destructive', title: 'No Section Selected', description: 'Please choose a target section for the CSV import.' });
-            event.target.value = '';
+    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>, sectionId: string) => {
+        if (!sectionId) {
+            toast({ variant: 'destructive', title: 'No Section Selected', description: 'This is a bug. Section ID is missing.' });
             return;
         }
-
+        
         const file = event.target.files?.[0];
         if (!file || !teacher) return;
 
@@ -427,7 +426,7 @@ export default function ManagePatrolsPage() {
                             idealAnswer: idealAnswer,
                             keywords: row.Keywords?.trim() || '',
                             difficulty: activeTab,
-                            sectionId: csvTargetSectionId,
+                            sectionId: sectionId,
                         });
                         if (result.success) questionsAdded++;
                     } catch (e) { /* ignore individual failures */ }
@@ -567,10 +566,10 @@ export default function ManagePatrolsPage() {
                                             <SelectItem value="Lenient">Lenient</SelectItem>
                                             <SelectItem value="Standard">Standard</SelectItem>
                                             <SelectItem value="Strict">Strict</SelectItem>
-                                            <SelectItem value="Expert">AI's Judgement</SelectItem>
+                                            <SelectItem value="AI's Judgement">AI's Judgement</SelectItem>
                                         </SelectContent>
                                     </Select>
-                                     <CardDescription className="pt-2 text-xs">
+                                    <CardDescription className="pt-2 text-xs">
                                         {sensitivityDescriptions[settings.aiGradingSensitivity as keyof typeof sensitivityDescriptions] || sensitivityDescriptions.Standard}
                                     </CardDescription>
                                 </div>
@@ -707,7 +706,7 @@ export default function ManagePatrolsPage() {
                                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                           <div className="space-y-2">
                                               <Label>Target Section</Label>
-                                              <Select value={aiTargetSectionId} onValueChange={setAiTargetSectionId}>
+                                                <Select key={activeTab} value={aiTargetSectionId} onValueChange={setAiTargetSectionId}>
                                                   <SelectTrigger><SelectValue placeholder="Select a section..." /></SelectTrigger>
                                                   <SelectContent>
                                                       {sectionsForTab.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
@@ -738,32 +737,7 @@ export default function ManagePatrolsPage() {
                                       </Button>
                                   </div>
                                 </Card>
-                                <Card className="p-6 bg-background/30 mb-6">
-                                  <h3 className="text-xl font-semibold flex items-center gap-2 mb-4"><Upload className="text-primary" /> Upload Questions via CSV</h3>
-                                  <div className="space-y-4">
-                                       <div className="space-y-2 max-w-sm">
-                                          <Label>Target Section</Label>
-                                          <Select value={csvTargetSectionId} onValueChange={setCsvTargetSectionId}>
-                                              <SelectTrigger><SelectValue placeholder="Select a section..." /></SelectTrigger>
-                                              <SelectContent>
-                                                  {sectionsForTab.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                                              </SelectContent>
-                                          </Select>
-                                      </div>
-                                      <div className="flex items-center gap-2">
-                                          <Label htmlFor="csv-upload" className={cn(buttonVariants({ variant: 'default' }), "cursor-pointer")}>
-                                              <Upload className="mr-2 h-4 w-4" />
-                                              Upload CSV File
-                                          </Label>
-                                          <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileUpload} className="hidden" disabled={isUploadingCsv || !csvTargetSectionId}/>
-                                          <a href="/patrol-questions-template.csv" className={cn(buttonVariants({ variant: 'link' }))} download>
-                                              Download Template
-                                          </a>
-                                          {isUploadingCsv && <Loader2 className="h-5 w-5 animate-spin" />}
-                                      </div>
-                                  </div>
-                                </Card>
-                                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="mt-6">
+                                <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as any); setAiTargetSectionId(''); }} className="mt-6">
                                     <TabsList className="grid w-full grid-cols-3">
                                         <TabsTrigger value="Meadows">The Meadows</TabsTrigger>
                                         <TabsTrigger value="Badlands">The Badlands</TabsTrigger>
@@ -775,7 +749,7 @@ export default function ManagePatrolsPage() {
                                                 <PlusCircle className="mr-2 h-4 w-4" /> Add Section to {difficulty}
                                             </Button>
                                             <Accordion type="multiple" className="w-full">
-                                                {sections.filter(s => s.difficulty === difficulty).map(section => (
+                                                {sectionsForTab.map(section => (
                                                     <AccordionItem key={section.id} value={section.id}>
                                                         <div className="flex items-center w-full">
                                                             <AccordionTrigger className="text-lg flex-grow hover:no-underline">
@@ -792,7 +766,26 @@ export default function ManagePatrolsPage() {
                                                             </div>
                                                         </div>
                                                         <AccordionContent className="p-2 space-y-2">
-                                                            <Button size="sm" variant="outline" onClick={() => { setEditingQuestion({ sectionId: section.id, difficulty: section.difficulty }); setIsQuestionEditorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Question</Button>
+                                                            <div className="flex gap-2">
+                                                                <Button size="sm" variant="outline" onClick={() => { setEditingQuestion({ sectionId: section.id, difficulty: section.difficulty }); setIsQuestionEditorOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Add Question</Button>
+                                                                <div>
+                                                                    <Label htmlFor={`csv-upload-${section.id}`} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), "cursor-pointer")}>
+                                                                        <Upload className="mr-2 h-4 w-4" />
+                                                                        Upload CSV
+                                                                    </Label>
+                                                                    <Input 
+                                                                        id={`csv-upload-${section.id}`} 
+                                                                        type="file" 
+                                                                        accept=".csv" 
+                                                                        className="hidden" 
+                                                                        onChange={(e) => handleFileUpload(e, section.id)}
+                                                                        disabled={isUploadingCsv}
+                                                                    />
+                                                                </div>
+                                                                 <a href="/patrol-questions-template.csv" className={cn(buttonVariants({ variant: 'link', size: 'sm' }))} download>
+                                                                    Download Template
+                                                                </a>
+                                                            </div>
                                                             <Table>
                                                                 <TableBody>
                                                                     {questions.filter(q => q.sectionId === section.id).map(q => (
