@@ -37,7 +37,10 @@ export async function GET(request: Request) {
 
     for (const teacherDoc of teachersSnapshot.docs) {
       const teacherUid = teacherDoc.id;
-      const teacherName = teacherDoc.data().name || teacherUid;
+      const teacherData = teacherDoc.data();
+      const teacherName = teacherData.name || teacherUid;
+      const regenPercent = teacherData.dailyRegenPercentage;
+
       try {
         const studentsRef = collection(adminDb, `teachers/${teacherUid}/students`);
         const studentsSnapshot = await getDocs(studentsRef);
@@ -51,6 +54,7 @@ export async function GET(request: Request) {
 
         studentsSnapshot.forEach(studentDoc => {
           const studentRef = studentDoc.ref;
+          const studentData = studentDoc.data();
           const updates: { [key: string]: any } = {};
 
           if (settings.resetDuels) {
@@ -62,6 +66,21 @@ export async function GET(request: Request) {
           if (settings.resetTraining) updates.lastDailyTraining = FieldValue.delete();
           if (settings.resetChapters) updates.dailyChaptersCompleted = 0;
           
+          // Daily Regeneration Logic
+          if (regenPercent && regenPercent > 0) {
+              const missingHp = (studentData.maxHp || 0) - (studentData.hp || 0);
+              const missingMp = (studentData.maxMp || 0) - (studentData.mp || 0);
+
+              if (missingHp > 0) {
+                  const hpToRestore = Math.ceil(missingHp * (regenPercent / 100));
+                  updates.hp = FieldValue.increment(hpToRestore);
+              }
+              if (missingMp > 0) {
+                  const mpToRestore = Math.ceil(missingMp * (regenPercent / 100));
+                  updates.mp = FieldValue.increment(mpToRestore);
+              }
+          }
+
           if (Object.keys(updates).length > 0) {
             batch.update(studentRef, updates);
           }
