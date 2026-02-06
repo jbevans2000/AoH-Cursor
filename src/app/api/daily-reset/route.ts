@@ -1,7 +1,7 @@
 
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/firebase'; // Use the client-side SDK instance
-import { collection, writeBatch, getDocs, doc, deleteField } from 'firebase/firestore'; // Use client-side functions
+import { getAdminDb } from '@/lib/firebaseAdmin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { getDailyResetSettings, logDailyResetEvent } from '@/ai/flows/manage-daily-reset';
 
 export async function GET(request: Request) {
@@ -18,13 +18,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, message });
   }
 
+  const adminDb = getAdminDb();
   let totalStudentsReset = 0;
   let totalTeachersProcessed = 0;
   let failedTeacherInfo: string[] = [];
 
   try {
-    // Use the client-side `db` instance from '@/lib/firebase'
-    const teachersSnapshot = await getDocs(collection(db, 'teachers'));
+    const teachersSnapshot = await adminDb.collection('teachers').get();
 
     if (teachersSnapshot.empty) {
       const message = "Daily Reset: No teachers found.";
@@ -40,23 +40,21 @@ export async function GET(request: Request) {
       const regenPercent = teacherData.dailyRegenPercentage;
 
       try {
-        const studentsRef = collection(db, `teachers/${teacherUid}/students`);
-        const studentsSnapshot = await getDocs(studentsRef);
+        const studentsRef = adminDb.collection(`teachers/${teacherUid}/students`);
+        const studentsSnapshot = await studentsRef.get();
         
         if (studentsSnapshot.empty) {
           totalTeachersProcessed++;
           continue;
         }
         
-        // Firestore client SDK batches have a limit of 500 operations.
-        // We'll process in chunks if a class is larger than 500.
         const chunks = [];
         for (let i = 0; i < studentsSnapshot.docs.length; i += 500) {
             chunks.push(studentsSnapshot.docs.slice(i, i + 500));
         }
 
         for (const chunk of chunks) {
-            const batch = writeBatch(db);
+            const batch = adminDb.batch();
             chunk.forEach(studentDoc => {
               const studentRef = studentDoc.ref;
               const studentData = studentDoc.data();
@@ -68,7 +66,7 @@ export async function GET(request: Request) {
               }
               if (settings.resetWheel) updates.dailyWheelSpins = 0;
               if (settings.resetPatrols) updates.dailyPatrols = 0;
-              if (settings.resetTraining) updates.lastDailyTraining = deleteField();
+              if (settings.resetTraining) updates.lastDailyTraining = FieldValue.delete();
               if (settings.resetChapters) updates.dailyChaptersCompleted = 0;
               
               // Daily Regeneration Logic
