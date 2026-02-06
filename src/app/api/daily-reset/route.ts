@@ -68,16 +68,16 @@ export async function GET(request: Request) {
           
           // Daily Regeneration Logic
           if (regenPercent && regenPercent > 0) {
-              const missingHp = (studentData.maxHp || 0) - (studentData.hp || 0);
-              const missingMp = (studentData.maxMp || 0) - (studentData.mp || 0);
-
-              if (missingHp > 0) {
-                  const hpToRestore = Math.ceil(missingHp * (regenPercent / 100));
-                  updates.hp = FieldValue.increment(hpToRestore);
+              const hpToRestore = Math.ceil((studentData.maxHp || 0) * (regenPercent / 100));
+              if (hpToRestore > 0 && studentData.hp < studentData.maxHp) {
+                  const newHp = Math.min(studentData.maxHp, studentData.hp + hpToRestore);
+                  updates.hp = newHp;
               }
-              if (missingMp > 0) {
-                  const mpToRestore = Math.ceil(missingMp * (regenPercent / 100));
-                  updates.mp = FieldValue.increment(mpToRestore);
+              
+              const mpToRestore = Math.ceil((studentData.maxMp || 0) * (regenPercent / 100));
+              if (mpToRestore > 0 && studentData.mp < studentData.maxMp) {
+                  const newMp = Math.min(studentData.maxMp, studentData.mp + mpToRestore);
+                  updates.mp = newMp;
               }
           }
 
