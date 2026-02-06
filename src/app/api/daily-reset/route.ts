@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDailyResetSettings, logDailyResetEvent } from '@/ai/flows/manage-daily-reset';
+import { logGameEvent } from '@/lib/gamelog';
 
 export async function GET(request: Request) {
   // Security check: Only allow requests from the App Hosting scheduler
@@ -38,59 +39,66 @@ export async function GET(request: Request) {
       const teacherData = teacherDoc.data();
       const teacherName = teacherData.name || teacherUid;
       const regenPercent = teacherData.dailyRegenPercentage;
+      let studentsProcessedCount = 0;
 
       try {
         const studentsRef = adminDb.collection(`teachers/${teacherUid}/students`);
         const studentsSnapshot = await studentsRef.get();
+        studentsProcessedCount = studentsSnapshot.size;
         
-        if (studentsSnapshot.empty) {
-          totalTeachersProcessed++;
-          continue;
-        }
-        
-        const chunks = [];
-        for (let i = 0; i < studentsSnapshot.docs.length; i += 500) {
-            chunks.push(studentsSnapshot.docs.slice(i, i + 500));
-        }
+        if (!studentsSnapshot.empty) {
+            const chunks = [];
+            for (let i = 0; i < studentsSnapshot.docs.length; i += 500) {
+                chunks.push(studentsSnapshot.docs.slice(i, i + 500));
+            }
 
-        for (const chunk of chunks) {
-            const batch = adminDb.batch();
-            chunk.forEach(studentDoc => {
-              const studentRef = studentDoc.ref;
-              const studentData = studentDoc.data();
-              const updates: { [key: string]: any } = {};
-    
-              if (settings.resetDuels) {
-                updates.dailyDuelCount = 0;
-                updates.inDuel = false;
-              }
-              if (settings.resetWheel) updates.dailyWheelSpins = 0;
-              if (settings.resetPatrols) updates.dailyPatrols = 0;
-              if (settings.resetTraining) updates.lastDailyTraining = FieldValue.delete();
-              if (settings.resetChapters) updates.dailyChaptersCompleted = 0;
-              
-              // Daily Regeneration Logic
-              if (regenPercent && regenPercent > 0) {
-                  const hpToRestore = Math.ceil((studentData.maxHp || 0) * (regenPercent / 100));
-                  if (hpToRestore > 0 && studentData.hp < studentData.maxHp) {
-                      updates.hp = Math.min(studentData.maxHp, studentData.hp + hpToRestore);
+            for (const chunk of chunks) {
+                const batch = adminDb.batch();
+                chunk.forEach(studentDoc => {
+                  const studentRef = studentDoc.ref;
+                  const studentData = studentDoc.data();
+                  const updates: { [key: string]: any } = {};
+        
+                  if (settings.resetDuels) {
+                    updates.dailyDuelCount = 0;
+                    updates.inDuel = false;
                   }
+                  if (settings.resetWheel) updates.dailyWheelSpins = 0;
+                  if (settings.resetPatrols) updates.dailyPatrols = 0;
+                  if (settings.resetTraining) updates.lastDailyTraining = FieldValue.delete();
+                  if (settings.resetChapters) updates.dailyChaptersCompleted = 0;
                   
-                  const mpToRestore = Math.ceil((studentData.maxMp || 0) * (regenPercent / 100));
-                  if (mpToRestore > 0 && studentData.mp < studentData.maxMp) {
-                      updates.mp = Math.min(studentData.maxMp, studentData.mp + mpToRestore);
+                  // Daily Regeneration Logic
+                  if (regenPercent && regenPercent > 0) {
+                      const hpToRestore = Math.ceil((studentData.maxHp || 0) * (regenPercent / 100));
+                      if (hpToRestore > 0 && studentData.hp < studentData.maxHp) {
+                          updates.hp = Math.min(studentData.maxHp, studentData.hp + hpToRestore);
+                      }
+                      
+                      const mpToRestore = Math.ceil((studentData.maxMp || 0) * (regenPercent / 100));
+                      if (mpToRestore > 0 && studentData.mp < studentData.maxMp) {
+                          updates.mp = Math.min(studentData.maxMp, studentData.mp + mpToRestore);
+                      }
                   }
-              }
-    
-              if (Object.keys(updates).length > 0) {
-                batch.update(studentRef, updates);
-              }
-            });
-            await batch.commit();
+        
+                  if (Object.keys(updates).length > 0) {
+                    batch.update(studentRef, updates);
+                  }
+                });
+                await batch.commit();
+            }
+
+            totalStudentsReset += studentsSnapshot.size;
         }
 
-        totalStudentsReset += studentsSnapshot.size;
         totalTeachersProcessed++;
+        // Log event for this specific teacher
+        await logGameEvent(
+            teacherUid,
+            'GAMEMASTER',
+            `The daily reset has run. ${studentsProcessedCount} hero(es) had their daily activities and stats regenerated.`
+        );
+
       } catch (teacherError: any) {
           console.error(`Daily Reset: Failed to process teacher ${teacherName} (${teacherUid}). Error: ${teacherError.message}`);
           failedTeacherInfo.push(`${teacherName} (${teacherUid})`);
