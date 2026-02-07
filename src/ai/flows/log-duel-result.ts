@@ -4,34 +4,56 @@
 import { logAvatarEvent } from "@/lib/avatar-log";
 import { logGameEvent } from "@/lib/gamelog";
 
-interface LogDuelInput {
-    teacherUid: string;
-    studentUid: string;
-    characterName: string;
+interface DuelParticipant {
+    uid: string;
+    name: string;
     xpGained: number;
     goldGained: number;
-    isWinner: boolean;
 }
 
-export async function logDuelResult(input: LogDuelInput) {
-    const { teacherUid, studentUid, characterName, xpGained, goldGained, isWinner } = input;
+interface LogDuelResultInput {
+    teacherUid: string;
+    winner: DuelParticipant;
+    loser: DuelParticipant;
+    isDraw: boolean;
+}
+
+export async function logDuelResult(input: LogDuelResultInput) {
+    const { teacherUid, winner, loser, isDraw } = input;
     
-    if (!teacherUid || !studentUid) {
-        console.error("Missing UID for duel logging");
-        return;
+    if (!teacherUid || !winner || !loser) {
+        console.error("Missing required data for duel logging");
+        return { success: false, error: "Missing required data."};
     }
     
-    // Log the detailed result to the student's personal avatar log
-    await logAvatarEvent(teacherUid, studentUid, {
-        source: isWinner ? 'Duel Victory' : 'Duel Defeat',
-        xp: xpGained,
-        gold: goldGained,
-        reason: isWinner ? 'Emerged victorious from the Training Grounds.' : 'Defeated in a training duel.',
-    });
+    try {
+        // Log winner's rewards
+        await logAvatarEvent(teacherUid, winner.uid, {
+            source: isDraw ? 'Duel Draw' : 'Duel Victory',
+            xp: winner.xpGained,
+            gold: winner.goldGained,
+            reason: isDraw ? `Fought to a draw against ${loser.name}.` : `Emerged victorious against ${loser.name}.`,
+        });
 
-    // Also log a summary event to the main teacher game log
-    const description = isWinner 
-        ? `${characterName} was victorious in a duel.`
-        : `${characterName} was defeated in a duel.`;
-    await logGameEvent(teacherUid, 'DUEL', description);
+        // Log loser's rewards
+        await logAvatarEvent(teacherUid, loser.uid, {
+            source: isDraw ? 'Duel Draw' : 'Duel Defeat',
+            xp: loser.xpGained,
+            gold: loser.goldGained,
+            reason: isDraw ? `Fought to a draw against ${winner.name}.` : `Was defeated by ${winner.name} in a duel.`,
+        });
+
+        // Log a single, clear summary event to the main teacher game log
+        const description = isDraw
+            ? `${winner.name} and ${loser.name} fought to a draw in the Training Grounds.`
+            : `${winner.name} was victorious against ${loser.name} in a duel.`;
+            
+        await logGameEvent(teacherUid, 'DUEL', description);
+
+        return { success: true };
+
+    } catch (error: any) {
+        console.error("Error logging duel result:", error);
+        return { success: false, error: error.message };
+    }
 }

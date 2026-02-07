@@ -104,32 +104,83 @@ function DuelSummaryPageComponent() {
     }, [user, teacherUid, duelId, router, toast]);
 
     useEffect(() => {
+        // This effect runs once to log the duel result.
+        // It prevents duplicate logging by using localStorage and only allowing the challenger to log.
         if (!summary || !user || !teacherUid || !duelSettings || !challenger || !opponent) return;
         
         const hasLogged = localStorage.getItem(`duel_${duelId}_logged`);
         if (hasLogged) return;
 
-        const currentUserStudent = user.uid === challenger.uid ? challenger : opponent;
-        if (!currentUserStudent) return;
+        // Only the challenger should initiate the log to prevent duplicates.
+        if (user.uid !== summary.challengerUid) return;
         
-        const characterNameForLog = currentUserStudent.characterName;
-
         const logIt = async () => {
-            if (summary.isDraw && !summary.forfeiterUid) {
-                await logDuelResult({ teacherUid, studentUid: user.uid, characterName: characterNameForLog, xpGained: duelSettings.rewardXp, goldGained: duelSettings.rewardGold, isWinner: true });
-            } else if (user.uid === summary.winnerUid && !summary.forfeiterUid) {
-                await logDuelResult({ teacherUid, studentUid: user.uid, characterName: characterNameForLog, xpGained: duelSettings.rewardXp, goldGained: duelSettings.rewardGold, isWinner: true });
-            } else if (user.uid === summary.loserUid && !summary.forfeiterUid) {
-                const xpGained = Math.floor(duelSettings.rewardXp / 2);
-                const goldGained = Math.floor(duelSettings.rewardGold / 2);
-                await logDuelResult({ teacherUid, studentUid: user.uid, characterName: characterNameForLog, xpGained, goldGained, isWinner: false });
+            let winner, loser;
+            
+            const challengerParticipant = {
+                uid: challenger.uid,
+                name: challenger.characterName,
+                xpGained: 0,
+                goldGained: 0
+            };
+            const opponentParticipant = {
+                uid: opponent.uid,
+                name: opponent.characterName,
+                xpGained: 0,
+                goldGained: 0,
+            };
+
+            if (summary.isDraw) {
+                winner = challengerParticipant;
+                loser = opponentParticipant;
+                winner.xpGained = duelSettings.rewardXp;
+                winner.goldGained = duelSettings.rewardGold;
+                loser.xpGained = duelSettings.rewardXp; // Full rewards for a draw
+                loser.goldGained = duelSettings.rewardGold;
+            } else if (summary.winnerUid) {
+                if (summary.winnerUid === challenger.uid) {
+                    winner = challengerParticipant;
+                    loser = opponentParticipant;
+                } else {
+                    winner = opponentParticipant;
+                    loser = challengerParticipant;
+                }
+                winner.xpGained = duelSettings.rewardXp;
+                winner.goldGained = duelSettings.rewardGold;
+                
+                // Loser gets half rewards, but not if they forfeited
+                if (!summary.forfeiterUid) {
+                    loser.xpGained = Math.floor(duelSettings.rewardXp / 2);
+                    loser.goldGained = Math.floor(duelSettings.rewardGold / 2);
+                }
+            } else {
+                // This could be a forfeit scenario where there is no winner but there is a loser
+                if (summary.forfeiterUid === challenger.uid) {
+                     winner = opponentParticipant;
+                     loser = challengerParticipant;
+                } else {
+                     winner = challengerParticipant;
+                     loser = opponentParticipant;
+                }
+                 // Winner of a forfeit gets nothing
+                 winner.xpGained = 0;
+                 winner.goldGained = 0;
+                 loser.xpGained = 0;
+                 loser.goldGained = 0;
             }
+
+            await logDuelResult({ 
+                teacherUid, 
+                winner, 
+                loser, 
+                isDraw: summary.isDraw ?? false 
+            });
             localStorage.setItem(`duel_${duelId}_logged`, 'true');
         }
 
         logIt();
 
-    }, [summary, user, teacherUid, duelId, duelSettings, challenger, opponent]);
+    }, [summary, user, teacherUid, duelId, duelSettings, challenger, opponent]); // Dependencies for the logging effect
 
     if (isLoading || !summary || !user || !challenger || !opponent || !duelSettings) {
         return <div className="flex h-screen items-center justify-center bg-gray-900"><Loader2 className="h-16 w-16 animate-spin text-primary" /></div>;
