@@ -10,8 +10,8 @@ import serviceAccount from '../../lib/firebase-admin-creds.json';
 interface LogEntry {
     timestamp: string;
     severity: 'ERROR' | 'WARNING' | 'INFO' | 'DEBUG' | 'NOTICE' | 'CRITICAL' | 'ALERT' | 'EMERGENCY' | 'DEFAULT';
-    message: string;
     source: 'Cloud Run' | 'Daily Reset';
+    message: string;
 }
 
 const logging = new Logging({
@@ -26,15 +26,16 @@ async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'
     const threeDaysAgo = new Date();
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
 
-    const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com%2Fstdout"`;
+    const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com/stdout"`;
     const resourceType = 'resource.type="cloud_run_revision"';
     
-    let severityFilter = '(severity=ERROR OR severity=WARNING)'; // Default filter
-    if (severities && severities.length > 0) {
-        severityFilter = `(${severities.map(s => `severity=${s}`).join(' OR ')})`;
-    } else if (severities === null) { // Pass null to get all severities
+    let severityFilter = '(severity=ERROR OR severity=WARNING OR severity=CRITICAL)'; // Default filter for 'Errors & Warnings' tab
+    if (severities === null) { // Pass null to get all severities
         severityFilter = '';
+    } else if (severities && severities.length > 0) {
+        severityFilter = `(${severities.map(s => `severity=${s}`).join(' OR ')})`;
     }
+
 
     const timestampFilter = `timestamp >= "${threeDaysAgo.toISOString()}"`;
 
@@ -43,7 +44,7 @@ async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'
     try {
         const entries = await logging.getEntries({
             filter: filter,
-            pageSize: 100, // Increased page size for "All Logs" view
+            pageSize: 100,
             orderBy: 'timestamp desc',
         });
 
@@ -58,6 +59,7 @@ async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'
         });
     } catch (error: any) {
         console.error("Failed to fetch Cloud Run logs:", error);
+        // Return a specific, useful error message to the UI
         return [{
             timestamp: new Date().toISOString(),
             severity: 'ERROR',
@@ -92,7 +94,6 @@ async function getDailyResetFailures(): Promise<LogEntry[]> {
 
 export async function getSystemLogs({ severities }: { severities?: Omit<LogEntry['severity'], 'DEFAULT'>[] | null }): Promise<{ success: boolean; logs: LogEntry[]; error?: string; }> {
     try {
-        // Only fetch Cloud Run logs for this function now, reset logs are separate
         const cloudLogs = await getCloudRunLogs(severities);
         const resetLogs = await getDailyResetFailures();
         
