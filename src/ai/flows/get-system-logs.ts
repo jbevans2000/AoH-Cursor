@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A server-side flow for fetching system health logs.
@@ -9,7 +8,7 @@ import serviceAccount from '../../lib/firebase-admin-creds.json';
 
 interface LogEntry {
     timestamp: string;
-    severity: 'ERROR' | 'WARNING' | 'INFO' | 'FAILURE';
+    severity: 'ERROR' | 'WARNING' | 'INFO' | 'FAILURE' | 'DEBUG' | 'NOTICE' | 'CRITICAL' | 'ALERT' | 'EMERGENCY' | 'DEFAULT';
     message: string;
     source: 'Cloud Run' | 'Daily Reset';
 }
@@ -22,21 +21,28 @@ const logging = new Logging({
     },
 });
 
-async function getCloudRunLogs(): Promise<LogEntry[]> {
+async function getCloudRunLogs(severities?: LogEntry['severity'][]): Promise<LogEntry[]> {
     const threeDaysAgo = new Date();
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
 
-    const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com/stdout"`;
+    const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com%2Fstdout"`;
     const resourceType = 'resource.type="cloud_run_revision"';
-    const severity = '(severity=ERROR OR severity=WARNING)';
+    
+    let severityFilter = '(severity=ERROR OR severity=WARNING)'; // Default filter
+    if (severities && severities.length > 0) {
+        severityFilter = `(${severities.map(s => `severity=${s}`).join(' OR ')})`;
+    } else if (severities === null) { // Pass null to get all severities
+        severityFilter = '';
+    }
+
     const timestampFilter = `timestamp >= "${threeDaysAgo.toISOString()}"`;
 
-    const filter = `${logName} AND ${resourceType} AND ${severity} AND ${timestampFilter}`;
+    const filter = [logName, resourceType, severityFilter, timestampFilter].filter(Boolean).join(' AND ');
 
     try {
         const entries = await logging.getEntries({
             filter: filter,
-            pageSize: 50,
+            pageSize: 100, // Increased page size for "All Logs" view
             orderBy: 'timestamp desc',
         });
 
@@ -44,14 +50,13 @@ async function getCloudRunLogs(): Promise<LogEntry[]> {
             const payload = entry.data.message || JSON.stringify(entry.data);
             return {
                 timestamp: entry.metadata.timestamp?.toString() || new Date().toISOString(),
-                severity: (entry.metadata.severity || 'INFO') as LogEntry['severity'],
+                severity: (entry.metadata.severity || 'DEFAULT') as LogEntry['severity'],
                 message: payload,
                 source: 'Cloud Run'
             };
         });
     } catch (error: any) {
         console.error("Failed to fetch Cloud Run logs:", error);
-        // Return a more specific error message
         return [{
             timestamp: new Date().toISOString(),
             severity: 'ERROR',
@@ -84,12 +89,11 @@ async function getDailyResetFailures(): Promise<LogEntry[]> {
     }
 }
 
-export async function getSystemLogs(): Promise<{ success: boolean; logs: LogEntry[]; error?: string; }> {
+export async function getSystemLogs({ severities }: { severities?: LogEntry['severity'][] | null }): Promise<{ success: boolean; logs: LogEntry[]; error?: string; }> {
     try {
-        const [cloudLogs, resetLogs] = await Promise.all([
-            getCloudRunLogs(),
-            getDailyResetFailures()
-        ]);
+        // Only fetch Cloud Run logs for this function now, reset logs are separate
+        const cloudLogs = await getCloudRunLogs(severities);
+        const resetLogs = await getDailyResetFailures();
         
         const allLogs = [...cloudLogs, ...resetLogs];
         
