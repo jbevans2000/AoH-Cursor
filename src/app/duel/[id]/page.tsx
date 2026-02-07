@@ -739,7 +739,7 @@ export default function DuelPage() {
                 <Card className="bg-card/80 backdrop-blur-sm">
                     <CardHeader className="text-center">
                         <CardTitle>{isSuddenDeath ? "Sudden Death!" : `Question ${questionIndexForDisplay + 1}`}</CardTitle>
-                        <h2 className="text-2xl font-bold text-white pt-2">{currentQuestion?.text}</h2>
+                        <h2 className="text-2xl font-bold text-black pt-2">{currentQuestion?.text}</h2>
                     </CardHeader>
                     <CardContent>
                         {hasAnswered ? (
