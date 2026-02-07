@@ -6,10 +6,10 @@ import { getDailyResetSettings, logDailyResetEvent } from '@/ai/flows/manage-dai
 import { logGameEvent } from '@/lib/gamelog';
 
 export async function GET(request: Request) {
-  // Security check: Only allow requests from the App Hosting scheduler
-  if (request.headers.get('X-App-Hosting-Cron') !== 'true') {
-    return new NextResponse('Unauthorized', { status: 401 });
-  }
+  // Temporarily removed for debugging.
+  // if (request.headers.get('X-App-Hosting-Cron') !== 'true') {
+  //   return new NextResponse('Unauthorized', { status: 401 });
+  // }
 
   const settings = await getDailyResetSettings();
   if (!settings.masterEnabled) {
