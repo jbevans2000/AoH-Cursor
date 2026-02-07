@@ -4,8 +4,7 @@
  * @fileOverview A server-side flow for fetching system health logs.
  */
 import { Logging } from '@google-cloud/logging';
-import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { getAdminDb } from '@/lib/firebaseAdmin';
 
 interface LogEntry {
     timestamp: string;
@@ -54,10 +53,11 @@ async function getCloudRunLogs(): Promise<LogEntry[]> {
 
 async function getDailyResetFailures(): Promise<LogEntry[]> {
     try {
-        const logCollectionRef = collection(db, 'settings', 'dailyReset', 'log');
-        const q = query(logCollectionRef, where('status', '==', 'Failure'), orderBy('timestamp', 'desc'), limit(20));
+        const adminDb = getAdminDb();
+        const logCollectionRef = adminDb.collection('settings/dailyReset/log');
+        const q = logCollectionRef.where('status', '==', 'Failure').orderBy('timestamp', 'desc').limit(20);
         
-        const snapshot = await getDocs(q);
+        const snapshot = await q.get();
 
         return snapshot.docs.map(doc => {
             const data = doc.data();
