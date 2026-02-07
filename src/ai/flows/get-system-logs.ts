@@ -18,7 +18,7 @@ const logging = new Logging({
 });
 
 async function getCloudRunLogs(): Promise<LogEntry[]> {
-    const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com%2Fstdout"`;
+    const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com/stdout"`;
     const resourceType = 'resource.type="cloud_run_revision"';
     const severity = '(severity=ERROR OR severity=WARNING)';
     const filter = `${logName} AND ${resourceType} AND ${severity}`;
@@ -39,13 +39,13 @@ async function getCloudRunLogs(): Promise<LogEntry[]> {
                 source: 'Cloud Run'
             };
         });
-    } catch (error) {
+    } catch (error: any) {
         console.error("Failed to fetch Cloud Run logs:", error);
-        // Return an empty array or a specific error entry if preferred
+        // Return a more specific error message
         return [{
             timestamp: new Date().toISOString(),
             severity: 'ERROR',
-            message: 'Failed to fetch Cloud Run logs. Check service account permissions for "Logs Viewer".',
+            message: `Failed to fetch Cloud Run logs. Error: ${error.message}`,
             source: 'Cloud Run'
         }];
     }
