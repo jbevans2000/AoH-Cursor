@@ -5,6 +5,7 @@
  */
 import { Logging } from '@google-cloud/logging';
 import { getAdminDb } from '@/lib/firebaseAdmin';
+import serviceAccount from '../../lib/firebase-admin-creds.json';
 
 interface LogEntry {
     timestamp: string;
@@ -13,7 +14,13 @@ interface LogEntry {
     source: 'Cloud Run' | 'Daily Reset';
 }
 
-const logging = new Logging();
+const logging = new Logging({
+    projectId: serviceAccount.project_id,
+    credentials: {
+        client_email: serviceAccount.client_email,
+        private_key: serviceAccount.private_key,
+    },
+});
 
 async function getCloudRunLogs(): Promise<LogEntry[]> {
     const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com/stdout"`;
