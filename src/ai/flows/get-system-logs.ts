@@ -13,9 +13,7 @@ interface LogEntry {
     source: 'Cloud Run' | 'Daily Reset';
 }
 
-const logging = new Logging({
-    projectId: process.env.GOOGLE_CLOUD_PROJECT,
-});
+const logging = new Logging();
 
 async function getCloudRunLogs(): Promise<LogEntry[]> {
     const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com/stdout"`;
