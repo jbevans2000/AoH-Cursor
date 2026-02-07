@@ -164,9 +164,9 @@ export const classPowers: ClassPowers = {
     },
     {
       name: 'Lesser Heal',
-      description: 'You call upon the powers of life to soothe your party’s wounds! Restore 2d6 + Level split between up to 2 targets',
+      description: 'You call upon the powers of life to soothe your party’s wounds! Restore 2d6 + (Level) to 2 targets',
       level: 2,
-      mpCost: 3,
+      mpCost: 6,
       type: 'healing',
       target: 'ally',
       targetCount: 2,

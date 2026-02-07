@@ -1122,7 +1122,7 @@ export default function TeacherLiveBattlePage() {
                     const powerDef = classPowers.Healer.find(p => p.name === 'Lesser Heal');
                     const maxTargets = powerDef?.targetCount || 1;
                     const roll = Math.floor(Math.random() * 6) + 1;
-                    const totalHeal = roll + (studentData.level || 1);
+                    const totalHeal = rollDie(6) + rollDie(6) + (studentData.level || 1);
                     const healPerTarget = Math.ceil(totalHeal / maxTargets);
                     const targetNames: string[] = [];
                     for (const targetUid of activation.targets) {

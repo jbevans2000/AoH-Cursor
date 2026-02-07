@@ -21,3 +21,4 @@ Students create their own fantasy hero, choosing between the valiant Guardian, t
 -   **Compete and Collaborate:** Engage in friendly competition with their peers in the Training Grounds or work together to take down fearsome bosses.
 
 The Academy of Heroes is more than just a game; it's a new way to learn, engage, and inspire. Ready to start your adventure?
+
