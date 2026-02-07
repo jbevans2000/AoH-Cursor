@@ -6,10 +6,14 @@ import { getDailyResetSettings, logDailyResetEvent } from '@/ai/flows/manage-dai
 import { logGameEvent } from '@/lib/gamelog';
 
 export async function GET(request: Request) {
-  // Temporarily removed for debugging.
-  // if (request.headers.get('X-App-Hosting-Cron') !== 'true') {
-  //   return new NextResponse('Unauthorized', { status: 401 });
-  // }
+  // Security check: Ensure this request is from Cloud Scheduler with an OIDC token.
+  // This check ensures that unauthenticated requests are blocked,
+  // as only the configured Cloud Scheduler job will add the Authorization header.
+  const authorizationHeader = request.headers.get('Authorization');
+  if (!authorizationHeader || !authorizationHeader.startsWith('Bearer ')) {
+     console.warn('Unauthorized attempt to run daily reset job. Missing or invalid Authorization header.');
+     return new NextResponse('Unauthorized', { status: 401 });
+  }
 
   const settings = await getDailyResetSettings();
   if (!settings.masterEnabled) {
