@@ -29,8 +29,8 @@ async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'
     const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com/stdout"`;
     const resourceType = 'resource.type="cloud_run_revision"';
     
-    let severityFilter = '(severity=ERROR OR severity=WARNING OR severity=CRITICAL)'; // Default filter for 'Errors & Warnings' tab
-    if (severities === null) { // Pass null to get all severities
+    let severityFilter = '(severity=ERROR OR severity=WARNING OR severity=CRITICAL)';
+    if (severities === null) { 
         severityFilter = '';
     } else if (severities && severities.length > 0) {
         severityFilter = `(${severities.map(s => `severity=${s}`).join(' OR ')})`;
@@ -59,7 +59,6 @@ async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'
         });
     } catch (error: any) {
         console.error("Failed to fetch Cloud Run logs:", error);
-        // Return a specific, useful error message to the UI
         return [{
             timestamp: new Date().toISOString(),
             severity: 'ERROR',
