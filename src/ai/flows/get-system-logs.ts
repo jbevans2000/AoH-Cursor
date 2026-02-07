@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A server-side flow for fetching system health logs.
@@ -23,10 +22,15 @@ const logging = new Logging({
 });
 
 async function getCloudRunLogs(): Promise<LogEntry[]> {
+    const threeDaysAgo = new Date();
+    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+
     const logName = `logName="projects/${process.env.GOOGLE_CLOUD_PROJECT}/logs/run.googleapis.com/stdout"`;
     const resourceType = 'resource.type="cloud_run_revision"';
     const severity = '(severity=ERROR OR severity=WARNING)';
-    const filter = `${logName} AND ${resourceType} AND ${severity}`;
+    const timestampFilter = `timestamp >= "${threeDaysAgo.toISOString()}"`;
+
+    const filter = `${logName} AND ${resourceType} AND ${severity} AND ${timestampFilter}`;
 
     try {
         const entries = await logging.getEntries({
