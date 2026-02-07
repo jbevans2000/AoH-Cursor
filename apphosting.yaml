@@ -41,9 +41,3 @@ env:
 # Allow only traffic from Cloud Load Balancing to your backend.
 # ingress: internal-and-gclb
 ingress: all
-
-scheduledJobs:
-  - schedule: "every day 04:00"
-    timeZone: "America/New_York"
-    httpTarget:
-      uri: "/api/daily-reset"
