@@ -1,11 +1,11 @@
 
 'use server';
 /**
- * @fileOverview Server-side functions for managing duel question sections.
+ * @fileOverview Server-side functions for managing duel question sections, using the Firebase Admin SDK for reliability.
  */
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, writeBatch, getDocs, getDoc, deleteField, query, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import type { DuelSettings } from '@/lib/duels';
+import { getAdminDb } from '@/lib/firebaseAdmin';
+import { FieldValue } from 'firebase-admin/firestore';
+import type { DuelSettings, DuelQuestionSection, DuelQuestion } from '@/lib/duels';
 import { logDailyResetEvent } from './manage-daily-reset';
 
 interface ActionResponse {
@@ -27,13 +27,14 @@ export async function createDuelSection(input: CreateSectionInput): Promise<Acti
         return { success: false, error: 'Invalid input.' };
     }
     try {
-        const sectionsRef = collection(db, 'teachers', input.teacherUid, 'duelQuestionSections');
-        await addDoc(sectionsRef, {
+        const db = getAdminDb();
+        const sectionsRef = db.collection(`teachers/${input.teacherUid}/duelQuestionSections`);
+        await sectionsRef.add({
             name: input.name,
             guildId: input.guildId,
             questionCount: 0,
             isActive: false, // Default to inactive
-            createdAt: serverTimestamp(),
+            createdAt: FieldValue.serverTimestamp(),
         });
         return { success: true };
     } catch (error: any) {
@@ -53,8 +54,9 @@ export async function updateDuelSection(input: UpdateSectionInput): Promise<Acti
         return { success: false, error: 'Invalid input.' };
     }
     try {
-        const sectionRef = doc(db, 'teachers', input.teacherUid, 'duelQuestionSections', input.sectionId);
-        await updateDoc(sectionRef, { name: input.name });
+        const db = getAdminDb();
+        const sectionRef = db.doc(`teachers/${input.teacherUid}/duelQuestionSections/${input.sectionId}`);
+        await sectionRef.update({ name: input.name });
         return { success: true };
     } catch (error: any) {
         console.error('Error updating duel section:', error);
@@ -72,12 +74,13 @@ export async function deleteDuelSection(input: DeleteSectionInput): Promise<Acti
         return { success: false, error: 'Invalid input.' };
     }
     try {
-        const batch = writeBatch(db);
-        const sectionRef = doc(db, 'teachers', input.teacherUid, 'duelQuestionSections', input.sectionId);
+        const db = getAdminDb();
+        const batch = db.batch();
+        const sectionRef = db.doc(`teachers/${input.teacherUid}/duelQuestionSections/${input.sectionId}`);
         
         // Also delete all questions within this section
-        const questionsRef = collection(sectionRef, 'questions');
-        const questionsSnapshot = await getDocs(questionsRef);
+        const questionsRef = sectionRef.collection('questions');
+        const questionsSnapshot = await questionsRef.get();
         questionsSnapshot.forEach(doc => batch.delete(doc.ref));
 
         batch.delete(sectionRef);
@@ -102,8 +105,9 @@ export async function toggleDuelSectionActive(input: ToggleSectionActiveInput): 
         return { success: false, error: 'Invalid input.' };
     }
     try {
-        const sectionRef = doc(db, 'teachers', input.teacherUid, 'duelQuestionSections', input.sectionId);
-        await updateDoc(sectionRef, { isActive: input.isActive });
+        const db = getAdminDb();
+        const sectionRef = db.doc(`teachers/${input.teacherUid}/duelQuestionSections/${input.sectionId}`);
+        await sectionRef.update({ isActive: input.isActive });
         return { success: true };
     } catch (error: any) {
         console.error('Error toggling section active state:', error);
@@ -114,24 +118,26 @@ export async function toggleDuelSectionActive(input: ToggleSectionActiveInput): 
 // === SETTINGS MANAGEMENT ===
 
 export async function getDuelSettings(teacherUid: string): Promise<DuelSettings> {
-    const teacherRef = doc(db, 'teachers', teacherUid);
-    const teacherSnap = await getDoc(teacherRef);
-    if (teacherSnap.exists()) {
+    const db = getAdminDb();
+    const teacherRef = db.doc(`teachers/${teacherUid}`);
+    const teacherSnap = await teacherRef.get();
+
+    if (teacherSnap.exists) {
         const data = teacherSnap.data();
         // Provide default values if they don't exist
         return { 
-            rewardXp: data.duelSettings?.rewardXp ?? 25, 
-            rewardGold: data.duelSettings?.rewardGold ?? 10,
-            isDuelsEnabled: data.duelSettings?.isDuelsEnabled ?? true,
-            dailyDuelLimit: data.duelSettings?.dailyDuelLimit ?? 5,
-            isDailyLimitEnabled: data.duelSettings?.isDailyLimitEnabled ?? true,
-            includeDuelsInDailyTraining: data.duelSettings?.includeDuelsInDailyTraining ?? true,
-            numNormalQuestions: data.duelSettings?.numNormalQuestions ?? 10,
-            numSuddenDeathQuestions: data.duelSettings?.numSuddenDeathQuestions ?? 10,
-            dailyTrainingXpReward: data.duelSettings?.dailyTrainingXpReward ?? 50,
-            dailyTrainingGoldReward: data.duelSettings?.dailyTrainingGoldReward ?? 25,
-            isDailyTrainingEnabled: data.duelSettings?.isDailyTrainingEnabled ?? true,
-            isFortunesWheelEnabled: data.duelSettings?.isFortunesWheelEnabled ?? true,
+            rewardXp: data?.duelSettings?.rewardXp ?? 25, 
+            rewardGold: data?.duelSettings?.rewardGold ?? 10,
+            isDuelsEnabled: data?.duelSettings?.isDuelsEnabled ?? true,
+            dailyDuelLimit: data?.duelSettings?.dailyDuelLimit ?? 5,
+            isDailyLimitEnabled: data?.duelSettings?.isDailyLimitEnabled ?? true,
+            includeDuelsInDailyTraining: data?.duelSettings?.includeDuelsInDailyTraining ?? true,
+            numNormalQuestions: data?.duelSettings?.numNormalQuestions ?? 10,
+            numSuddenDeathQuestions: data?.duelSettings?.numSuddenDeathQuestions ?? 10,
+            dailyTrainingXpReward: data?.duelSettings?.dailyTrainingXpReward ?? 50,
+            dailyTrainingGoldReward: data?.duelSettings?.dailyTrainingGoldReward ?? 25,
+            isDailyTrainingEnabled: data?.duelSettings?.isDailyTrainingEnabled ?? true,
+            isFortunesWheelEnabled: data?.duelSettings?.isFortunesWheelEnabled ?? true,
         };
     }
     // Default values if settings document doesn't exist
@@ -160,13 +166,14 @@ export async function updateDuelSettings(input: UpdateDuelSettingsInput): Promis
     if (!input.teacherUid) return { success: false, error: 'User not authenticated.' };
     
     try {
-        const teacherRef = doc(db, 'teachers', input.teacherUid);
+        const db = getAdminDb();
+        const teacherRef = db.doc(`teachers/${input.teacherUid}`);
         // Use dot notation to update nested fields
         const updates: { [key: string]: any } = {};
         for (const [key, value] of Object.entries(input.settings)) {
             updates[`duelSettings.${key}`] = value;
         }
-        await updateDoc(teacherRef, updates);
+        await teacherRef.update(updates);
         return { success: true, message: 'Duel settings updated.' };
     } catch (error: any) {
         console.error("Error updating duel settings:", error);
@@ -181,16 +188,17 @@ export async function resetAllDuelStatuses(teacherUid: string, initiatedBy: 'tea
         return { success: false, error: 'Teacher UID is required.' };
     }
     
+    const db = getAdminDb();
     let teacherName = teacherUid;
     try {
-        const teacherRef = doc(db, 'teachers', teacherUid);
-        const teacherSnap = await getDoc(teacherRef);
-        if (teacherSnap.exists()) {
-            teacherName = teacherSnap.data().name || teacherUid;
+        const teacherRef = db.doc(`teachers/${teacherUid}`);
+        const teacherSnap = await teacherRef.get();
+        if (teacherSnap.exists) {
+            teacherName = teacherSnap.data()?.name || teacherUid;
         }
 
-        const studentsRef = collection(db, 'teachers', teacherUid, 'students');
-        const studentsSnapshot = await getDocs(studentsRef);
+        const studentsRef = db.collection(`teachers/${teacherUid}/students`);
+        const studentsSnapshot = await studentsRef.get();
         
         if (studentsSnapshot.empty) {
             if (initiatedBy !== 'cron') { // Avoid logging for cron job on empty classes
@@ -199,7 +207,7 @@ export async function resetAllDuelStatuses(teacherUid: string, initiatedBy: 'tea
             return { success: true, message: 'No students found to reset.' };
         }
 
-        const batch = writeBatch(db);
+        const batch = db.batch();
         studentsSnapshot.forEach(studentDoc => {
             batch.update(studentDoc.ref, { 
                 inDuel: false,
@@ -227,16 +235,17 @@ export async function resetAllDailyTrainings(teacherUid: string, initiatedBy: 't
         return { success: false, error: 'Teacher UID is required.' };
     }
 
+    const db = getAdminDb();
     let teacherName = teacherUid;
     try {
-        const teacherRef = doc(db, 'teachers', teacherUid);
-        const teacherSnap = await getDoc(teacherRef);
-        if (teacherSnap.exists()) {
-            teacherName = teacherSnap.data().name || teacherUid;
+        const teacherRef = db.doc(`teachers/${teacherUid}`);
+        const teacherSnap = await teacherRef.get();
+        if (teacherSnap.exists) {
+            teacherName = teacherSnap.data()?.name || teacherUid;
         }
 
-        const studentsRef = collection(db, 'teachers', teacherUid, 'students');
-        const studentsSnapshot = await getDocs(studentsRef);
+        const studentsRef = db.collection(`teachers/${teacherUid}/students`);
+        const studentsSnapshot = await studentsRef.get();
 
         if (studentsSnapshot.empty) {
              if (initiatedBy !== 'cron') {
@@ -245,10 +254,10 @@ export async function resetAllDailyTrainings(teacherUid: string, initiatedBy: 't
             return { success: true, message: 'No students found to reset.' };
         }
 
-        const batch = writeBatch(db);
+        const batch = db.batch();
         studentsSnapshot.forEach(studentDoc => {
             batch.update(studentDoc.ref, { 
-                lastDailyTraining: deleteField()
+                lastDailyTraining: FieldValue.delete()
             });
         });
 
@@ -272,16 +281,17 @@ export async function resetAllWheelSpins(teacherUid: string, initiatedBy: 'teach
         return { success: false, error: 'Teacher UID is required.' };
     }
     
+    const db = getAdminDb();
     let teacherName = teacherUid;
     try {
-        const teacherRef = doc(db, 'teachers', teacherUid);
-        const teacherSnap = await getDoc(teacherRef);
-        if (teacherSnap.exists()) {
-            teacherName = teacherSnap.data().name || teacherUid;
+        const teacherRef = db.doc(`teachers/${teacherUid}`);
+        const teacherSnap = await teacherRef.get();
+        if (teacherSnap.exists) {
+            teacherName = teacherSnap.data()?.name || teacherUid;
         }
 
-        const studentsRef = collection(db, 'teachers', teacherUid, 'students');
-        const studentsSnapshot = await getDocs(studentsRef);
+        const studentsRef = db.collection(`teachers/${teacherUid}/students`);
+        const studentsSnapshot = await studentsRef.get();
 
         if (studentsSnapshot.empty) {
             if (initiatedBy !== 'cron') {
@@ -290,7 +300,7 @@ export async function resetAllWheelSpins(teacherUid: string, initiatedBy: 'teach
             return { success: true, message: 'No students found to reset.' };
         }
 
-        const batch = writeBatch(db);
+        const batch = db.batch();
         studentsSnapshot.forEach(studentDoc => {
             batch.update(studentDoc.ref, {
                 dailyWheelSpins: 0
@@ -318,16 +328,17 @@ export async function resetAllPatrolCounts(teacherUid: string, initiatedBy: 'tea
         return { success: false, error: 'Teacher UID is required.' };
     }
     
+    const db = getAdminDb();
     let teacherName = teacherUid;
     try {
-         const teacherRef = doc(db, 'teachers', teacherUid);
-        const teacherSnap = await getDoc(teacherRef);
-        if (teacherSnap.exists()) {
-            teacherName = teacherSnap.data().name || teacherUid;
+         const teacherRef = db.doc(`teachers/${teacherUid}`);
+        const teacherSnap = await teacherRef.get();
+        if (teacherSnap.exists) {
+            teacherName = teacherSnap.data()?.name || teacherUid;
         }
 
-        const studentsRef = collection(db, 'teachers', teacherUid, 'students');
-        const studentsSnapshot = await getDocs(studentsRef);
+        const studentsRef = db.collection(`teachers/${teacherUid}/students`);
+        const studentsSnapshot = await studentsRef.get();
 
         if (studentsSnapshot.empty) {
             if (initiatedBy !== 'cron') {
@@ -336,7 +347,7 @@ export async function resetAllPatrolCounts(teacherUid: string, initiatedBy: 'tea
             return { success: true, message: 'No students found to reset.' };
         }
 
-        const batch = writeBatch(db);
+        const batch = db.batch();
         studentsSnapshot.forEach(studentDoc => {
             batch.update(studentDoc.ref, { 
                 dailyPatrols: 0
@@ -363,16 +374,17 @@ export async function resetAllChapterCompletions(teacherUid: string, initiatedBy
         return { success: false, error: 'Teacher UID is required.' };
     }
     
+    const db = getAdminDb();
     let teacherName = teacherUid;
     try {
-        const teacherRef = doc(db, 'teachers', teacherUid);
-        const teacherSnap = await getDoc(teacherRef);
-        if (teacherSnap.exists()) {
-            teacherName = teacherSnap.data().name || teacherUid;
+        const teacherRef = db.doc(`teachers/${teacherUid}`);
+        const teacherSnap = await teacherRef.get();
+        if (teacherSnap.exists) {
+            teacherName = teacherSnap.data()?.name || teacherUid;
         }
 
-        const studentsRef = collection(db, 'teachers', teacherUid, 'students');
-        const studentsSnapshot = await getDocs(studentsRef);
+        const studentsRef = db.collection(`teachers/${teacherUid}/students`);
+        const studentsSnapshot = await studentsRef.get();
 
         if (studentsSnapshot.empty) {
             if (initiatedBy !== 'cron') {
@@ -381,7 +393,7 @@ export async function resetAllChapterCompletions(teacherUid: string, initiatedBy
             return { success: true, message: 'No students found to reset.' };
         }
 
-        const batch = writeBatch(db);
+        const batch = db.batch();
         studentsSnapshot.forEach(studentDoc => {
             batch.update(studentDoc.ref, { 
                 dailyChaptersCompleted: 0
@@ -409,12 +421,13 @@ export async function resetAllDailies(teacherUid: string): Promise<ActionRespons
         return { success: false, error: 'Teacher UID is required.' };
     }
 
+    const db = getAdminDb();
     let teacherName = teacherUid;
     try {
-        const teacherRef = doc(db, 'teachers', teacherUid);
-        const teacherSnap = await getDoc(teacherRef);
-        if (teacherSnap.exists()) {
-            teacherName = teacherSnap.data().name || teacherUid;
+        const teacherRef = db.doc(`teachers/${teacherUid}`);
+        const teacherSnap = await teacherRef.get();
+        if (teacherSnap.exists) {
+            teacherName = teacherSnap.data()?.name || teacherUid;
         }
     } catch(e) {
         // Ignore, just use UID if name fetch fails
@@ -445,3 +458,5 @@ export async function resetAllDailies(teacherUid: string): Promise<ActionRespons
         return { success: false, error: error.message || 'An unexpected error occurred while resetting activities.' };
     }
 }
+
+    
