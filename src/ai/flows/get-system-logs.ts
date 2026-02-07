@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A server-side flow for fetching system health logs.
@@ -8,7 +9,7 @@ import serviceAccount from '../../lib/firebase-admin-creds.json';
 
 interface LogEntry {
     timestamp: string;
-    severity: 'ERROR' | 'WARNING' | 'INFO' | 'FAILURE' | 'DEBUG' | 'NOTICE' | 'CRITICAL' | 'ALERT' | 'EMERGENCY' | 'DEFAULT';
+    severity: 'ERROR' | 'WARNING' | 'INFO' | 'DEBUG' | 'NOTICE' | 'CRITICAL' | 'ALERT' | 'EMERGENCY' | 'DEFAULT';
     message: string;
     source: 'Cloud Run' | 'Daily Reset';
 }
@@ -21,7 +22,7 @@ const logging = new Logging({
     },
 });
 
-async function getCloudRunLogs(severities?: LogEntry['severity'][]): Promise<LogEntry[]> {
+async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'>[] | null): Promise<LogEntry[]> {
     const threeDaysAgo = new Date();
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
 
@@ -78,8 +79,8 @@ async function getDailyResetFailures(): Promise<LogEntry[]> {
             const data = doc.data();
             return {
                 timestamp: data.timestamp.toDate().toISOString(),
-                severity: 'FAILURE',
-                message: data.message,
+                severity: 'CRITICAL',
+                message: `Daily Reset Failure: ${data.message}`,
                 source: 'Daily Reset',
             };
         });
@@ -89,7 +90,7 @@ async function getDailyResetFailures(): Promise<LogEntry[]> {
     }
 }
 
-export async function getSystemLogs({ severities }: { severities?: LogEntry['severity'][] | null }): Promise<{ success: boolean; logs: LogEntry[]; error?: string; }> {
+export async function getSystemLogs({ severities }: { severities?: Omit<LogEntry['severity'], 'DEFAULT'>[] | null }): Promise<{ success: boolean; logs: LogEntry[]; error?: string; }> {
     try {
         // Only fetch Cloud Run logs for this function now, reset logs are separate
         const cloudLogs = await getCloudRunLogs(severities);

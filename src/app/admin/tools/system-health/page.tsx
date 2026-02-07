@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
-type Severity = 'ERROR' | 'WARNING' | 'INFO' | 'FAILURE' | 'DEBUG' | 'NOTICE' | 'CRITICAL' | 'ALERT' | 'EMERGENCY' | 'DEFAULT';
+type Severity = 'ERROR' | 'WARNING' | 'INFO' | 'DEBUG' | 'NOTICE' | 'CRITICAL' | 'ALERT' | 'EMERGENCY' | 'DEFAULT';
 
 interface LogEntry {
     timestamp: string;
@@ -32,7 +33,7 @@ export default function SystemHealthPage() {
     const fetchLogs = useCallback(async (tab: typeof activeTab) => {
         setIsLoading(true);
         try {
-            let severities: Severity[] | null = ['ERROR', 'WARNING', 'FAILURE'];
+            let severities: Omit<Severity, 'DEFAULT'>[] | null = ['ERROR', 'WARNING', 'CRITICAL'];
             if (tab === 'all') {
                 severities = null; // Pass null to get all severities
             }
@@ -58,7 +59,6 @@ export default function SystemHealthPage() {
     const getSeverityClasses = (severity: LogEntry['severity']) => {
         switch (severity) {
             case 'ERROR':
-            case 'FAILURE':
             case 'CRITICAL':
             case 'ALERT':
             case 'EMERGENCY':
@@ -144,7 +144,7 @@ export default function SystemHealthPage() {
                         <CardContent>
                              <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'errors' | 'all')} className="w-full">
                                 <TabsList>
-                                    <TabsTrigger value="errors">Errors &amp; Warnings</TabsTrigger>
+                                    <TabsTrigger value="errors">Errors & Warnings</TabsTrigger>
                                     <TabsTrigger value="all">All Logs</TabsTrigger>
                                 </TabsList>
                                 <TabsContent value="errors" className="mt-4">
