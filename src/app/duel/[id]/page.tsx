@@ -284,7 +284,7 @@ export default function DuelPage() {
                 status: isForfeit ? 'abandoned' : 'summary_ready', 
                 winnerUid, 
                 loserUid, 
-                isDraw: duel.isDraw ?? false,
+                isDraw: false,
                 forfeiterUid: isForfeit ? loserUid : null
             });
         }
@@ -801,3 +801,4 @@ export default function DuelPage() {
 
 
   
+
