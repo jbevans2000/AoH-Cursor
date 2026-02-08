@@ -82,6 +82,7 @@ interface LiveBattleState {
   powerUsersThisRound?: { [key: string]: string[] }; // For one power per round rule
   voteState?: VoteState | null; // For Divine Judgment
   isChatDisabled?: boolean;
+  partyDamageBuff?: number;
 }
 
 interface Question {
@@ -778,7 +779,7 @@ export default function LiveBattlePage() {
                     </Card>
                 </div>
                 <div className="lg:col-span-1 flex flex-col gap-6 h-[90vh]">
-                    <BattleDisplay students={activeParticipants} />
+                    <BattleDisplay students={activeParticipants} partyDamageBuff={battleState.partyDamageBuff} />
                     {battleState.battleId && <BattleLog teacherUid={teacherUid} />}
                     <div className="h-96">
                         <BattleChatBox 
@@ -900,5 +901,7 @@ export default function LiveBattlePage() {
     </>
   );
 }
+
+    
 
     
