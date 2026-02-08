@@ -219,7 +219,7 @@ function VoteDialog({ voteState, userUid, teacherUid }: { voteState: VoteState |
                 <CardHeader>
                     <CardTitle className="text-3xl font-headline text-purple-300">Divine Judgment!</CardTitle>
                     <CardDescription className="text-lg text-white/90">
-                        {voteState.casterName} has invoked Divine Judgment! The party must choose the outcome. Your vote matters!
+                        {voteState.casterName} has invoked Divine Judgment! The party must choose the outcome. How shall we invoke the divine?
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -227,9 +227,15 @@ function VoteDialog({ voteState, userUid, teacherUid }: { voteState: VoteState |
                     {hasVoted ? (
                         <p className="text-xl font-semibold text-green-400">Your vote has been cast!</p>
                     ) : (
-                        <div className="grid grid-cols-2 gap-4">
-                            <Button size="lg" className="bg-green-600 hover:bg-green-700" onClick={() => handleVote('yes')}>Empower Party</Button>
-                            <Button size="lg" variant="destructive" onClick={() => handleVote('no')}>Damage Boss</Button>
+                        <div className="space-y-2">
+                            <div className="grid grid-cols-2 gap-4">
+                                <Button size="lg" className="bg-green-600 hover:bg-green-700 w-full" onClick={() => handleVote('yes')}>Empower Party</Button>
+                                <Button size="lg" variant="destructive" className="w-full" onClick={() => handleVote('no')}>Damage Boss</Button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 text-sm text-white/70 px-2">
+                                <p>Permanently empowers the party, adding +2 damage to every correct answer for the rest of the battle.</p>
+                                <p>Immediately unleashes a massive burst of holy power, dealing a large amount of direct damage to the boss.</p>
+                            </div>
                         </div>
                     )}
                 </CardContent>
