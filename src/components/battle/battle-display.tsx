@@ -51,6 +51,8 @@ export function BattleDisplay({ students }: BattleDisplayProps) {
                                     const hpPercentage = isFallen ? 0 : (student.hp / student.maxHp) * 100;
                                     const mpPercentage = isFallen ? 0 : (student.mp / student.maxMp) * 100;
                                     const isShielded = student.shielded && student.shielded.roundsRemaining > 0;
+                                    const isGuarded = !!student.guardedBy;
+                                    const guardian = isGuarded ? students.find(s => s.uid === student.guardedBy) : null;
 
                                     return (
                                         <Tooltip key={student.uid} delayDuration={100}>
@@ -64,7 +66,26 @@ export function BattleDisplay({ students }: BattleDisplayProps) {
                                                         <div className="flex items-center gap-1.5">
                                                             {isFallen ? <Skull className="h-5 w-5 text-gray-500" /> : classIcons[student.class]}
                                                             <span>{student.characterName}</span>
-                                                            {isShielded && <Shield className="h-4 w-4 text-sky-400" />}
+                                                            {isShielded && (
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <span className="cursor-help"><Shield className="h-4 w-4 text-sky-400" /></span>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
+                                                                        <p>Protected by {student.shielded?.casterName}'s Arcane Shield.</p>
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            )}
+                                                            {isGuarded && (
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <span className="cursor-help"><Shield className="h-4 w-4 text-amber-600" /></span>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
+                                                                        <p>Protected by {guardian?.characterName || 'a Guardian'}.</p>
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            )}
                                                         </div>
                                                         {isFallen && <span className="text-xs font-bold text-destructive">FALLEN</span>}
                                                     </div>
