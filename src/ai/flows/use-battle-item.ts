@@ -93,7 +93,11 @@ export async function useBattleItem(input: UseItemInput): Promise<ActionResponse
         if (result.success) {
             // Perform logging outside the transaction
             await logAvatarEvent(teacherUid, studentUid, result.logEntry);
-            await logBattleEvent(teacherUid, { message: `${result.studentCharacterName} used ${result.boonName}. ${result.message}`, isPlayerAction: true });
+            
+            // Construct a message without "You used..."
+            const effectMessage = result.message.replace(`You used ${result.boonName}.`, '').trim();
+
+            await logBattleEvent(teacherUid, { message: `${result.studentCharacterName} used ${result.boonName}. ${effectMessage}`, isPlayerAction: true });
         }
         
         return { success: result.success, message: result.message, error: (result as any).error };

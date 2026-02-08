@@ -682,7 +682,7 @@ export default function LiveBattlePage() {
                                 <Button 
                                     size="lg"
                                     variant="outline" 
-                                    className="text-white shadow-lg bg-background/30 border-gray-400 hover:bg-gray-700"
+                                    className="shadow-lg bg-purple-600 text-black border border-black"
                                     onClick={() => setIsItemUseOpen(true)}
                                     disabled={isFallen}
                                 >
