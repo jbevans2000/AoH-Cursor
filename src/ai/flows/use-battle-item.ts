@@ -9,7 +9,7 @@ import { logAvatarEvent } from '@/lib/avatar-log';
 
 async function logBattleEvent(
   teacherUid: string,
-  entry: { message: string; isPlayerAction?: boolean }
+  entry: { casterName: string, powerName: string, description: string, isPlayerAction?: boolean }
 ) {
     if (!teacherUid) return;
     try {
@@ -97,7 +97,12 @@ export async function useBattleItem(input: UseItemInput): Promise<ActionResponse
             // Construct a message without "You used..."
             const effectMessage = result.message.replace(`You used ${result.boonName}.`, '').trim();
 
-            await logBattleEvent(teacherUid, { message: `${result.studentCharacterName} used ${result.boonName}. ${effectMessage}`, isPlayerAction: true });
+            await logBattleEvent(teacherUid, { 
+                casterName: result.studentCharacterName,
+                powerName: result.boonName,
+                description: effectMessage,
+                isPlayerAction: true 
+            });
         }
         
         return { success: result.success, message: result.message, error: (result as any).error };
