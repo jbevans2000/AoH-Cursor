@@ -1729,7 +1729,7 @@ export default function TeacherLiveBattlePage() {
                 </Card>
             </div>
              <div className="lg:col-span-1 flex flex-col gap-6 max-h-[90vh]">
-                <BattleDisplay students={activeParticipants} />
+                <BattleDisplay students={activeParticipants} partyDamageBuff={liveState.partyDamageBuff} />
                 {liveState.battleId && <BattleLog teacherUid={teacherUid} />}
                 <div className="flex-grow min-h-0">
                     <BattleChatBox

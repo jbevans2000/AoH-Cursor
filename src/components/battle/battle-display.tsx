@@ -3,7 +3,7 @@
 
 import type { Student } from '@/lib/data';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Heart, Shield, Wand2, Skull } from 'lucide-react';
+import { Heart, Shield, Wand2, Skull, Swords } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -16,6 +16,7 @@ import { ScrollArea } from '../ui/scroll-area';
 
 interface BattleDisplayProps {
     students: Student[];
+    partyDamageBuff?: number;
 }
 
 const classStyles = {
@@ -32,7 +33,7 @@ const classIcons = {
     '': null
 }
 
-export function BattleDisplay({ students }: BattleDisplayProps) {
+export function BattleDisplay({ students, partyDamageBuff }: BattleDisplayProps) {
     
     const sortedStudents = [...students].sort((a, b) => a.characterName.localeCompare(b.characterName));
     
@@ -66,6 +67,16 @@ export function BattleDisplay({ students }: BattleDisplayProps) {
                                                         <div className="flex items-center gap-1.5">
                                                             {isFallen ? <Skull className="h-5 w-5 text-gray-500" /> : classIcons[student.class]}
                                                             <span>{student.characterName}</span>
+                                                            {partyDamageBuff && partyDamageBuff > 0 && (
+                                                                <Tooltip>
+                                                                    <TooltipTrigger>
+                                                                        <Swords className="h-4 w-4 text-yellow-400" />
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
+                                                                        <p>Empowered! Party deals +{partyDamageBuff} bonus damage.</p>
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            )}
                                                             {isShielded && (
                                                                 <Tooltip>
                                                                     <TooltipTrigger asChild>
