@@ -70,7 +70,7 @@ export function BattleDisplay({ students, partyDamageBuff }: BattleDisplayProps)
                                                             {partyDamageBuff && partyDamageBuff > 0 && (
                                                                 <Tooltip>
                                                                     <TooltipTrigger>
-                                                                        <Swords className="h-4 w-4 text-blue-400" />
+                                                                        <Swords className="h-4 w-4 text-yellow-400" />
                                                                     </TooltipTrigger>
                                                                     <TooltipContent>
                                                                         <p>Empowered! Party deals +{partyDamageBuff} bonus damage.</p>
