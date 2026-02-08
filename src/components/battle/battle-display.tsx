@@ -67,16 +67,21 @@ export function BattleDisplay({ students, partyDamageBuff }: BattleDisplayProps)
                                                         <div className="flex items-center gap-1.5">
                                                             {isFallen ? <Skull className="h-5 w-5 text-gray-500" /> : classIcons[student.class]}
                                                             <span>{student.characterName}</span>
-                                                            {partyDamageBuff && partyDamageBuff > 0 && (
+                                                            <div className={cn("flex items-center", (partyDamageBuff ?? 0) <= 0 && "hidden")}>
                                                                 <Tooltip>
                                                                     <TooltipTrigger>
-                                                                        <Swords className="h-4 w-4 text-yellow-400" />
+                                                                        <div className='flex items-center gap-1'>
+                                                                            <Swords className="h-4 w-4 text-yellow-400" />
+                                                                            <span className="font-bold text-yellow-400">
+                                                                                +{partyDamageBuff}
+                                                                            </span>
+                                                                        </div>
                                                                     </TooltipTrigger>
                                                                     <TooltipContent>
                                                                         <p>You have been empowered with +{partyDamageBuff} base attack damage!</p>
                                                                     </TooltipContent>
                                                                 </Tooltip>
-                                                            )}
+                                                            </div>
                                                             {isShielded && (
                                                                 <Tooltip>
                                                                     <TooltipTrigger asChild>
