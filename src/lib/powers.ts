@@ -1,5 +1,7 @@
 
 
+import type { ClassType } from "./data";
+
 export type PowerType = 'damage' | 'support' | 'healing' | 'utility';
 
 export interface Power {
@@ -103,10 +105,13 @@ export const classPowers: ClassPowers = {
     },
     {
       name: 'Intercept',
-      description: "Answer a question on a random teammate's behalf. If you are correct, you deal 5 additional base damage and your ally is considered correct. If you are wrong, you take their damage for them.",
+      description: "Answer a question on a teammate's behalf. If you are correct, you deal 5 additional base damage and your ally is considered correct. If you are wrong, you take their damage for them.",
       level: 2,
       mpCost: 4,
       type: 'damage',
+      target: 'ally',
+      targetCount: 1,
+      targetSelf: false,
     },
     {
       name: 'Absorb',

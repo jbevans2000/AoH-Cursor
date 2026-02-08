@@ -115,7 +115,7 @@ export function PowersSheet({ isOpen, onOpenChange, student, isBattleView = fals
         potentialTargets = potentialTargets.filter(s => s.uid !== student.uid);
     }
 
-    if (power.name === 'Guard') {
+    if (power.name === 'Guard' || power.name === 'Intercept') {
       potentialTargets = potentialTargets.filter(s => 
           (s.class === 'Mage' || s.class === 'Healer') &&
           (!s.shielded || s.shielded.roundsRemaining <= 0) &&
