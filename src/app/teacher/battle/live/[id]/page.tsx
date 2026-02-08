@@ -652,7 +652,7 @@ export default function TeacherLiveBattlePage() {
         for (const interceptorUid in interceptors) {
             const interceptorResponse = finalRoundResponses.find(r => r.studentUid === interceptorUid);
             if (interceptorResponse?.isCorrect) {
-                baseDamageFromAnswers += 5;
+                powerDamage += 5;
             }
         }
         
