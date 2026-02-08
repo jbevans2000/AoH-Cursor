@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { onSnapshot, doc, getDoc, setDoc, updateDoc, increment, arrayUnion, collection, query, getDocs, serverTimestamp } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { db, auth } from '@/lib/firebase';
-import { Loader2, Shield, Swords, Timer, CheckCircle, XCircle, LayoutDashboard, HeartCrack, Hourglass, VolumeX, Flame, Lightbulb, Skull, ScrollText, Volume1, Volume, Volume2 as VolumeIcon, ChevronDown, Info, Heart, Maximize } from 'lucide-react';
+import { Loader2, Shield, Swords, Timer, CheckCircle, XCircle, LayoutDashboard, HeartCrack, Hourglass, VolumeX, Flame, Lightbulb, Skull, ScrollText, Volume1, Volume, Volume2 as VolumeIcon, ChevronDown, Info, Heart, Maximize, BookOpen } from 'lucide-react';
 import { type Student } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/collapsible"
 import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
+import { ItemUseDialog } from '@/components/battle/item-use-dialog';
 
 
 interface TargetedEvent {
@@ -322,6 +323,7 @@ export default function LiveBattlePage() {
   const [lastAnswerCorrect, setLastAnswerCorrect] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPowersSheetOpen, setIsPowersSheetOpen] = useState(false);
+  const [isItemUseOpen, setIsItemUseOpen] = useState(false);
   const [isFallen, setIsFallen] = useState(false);
   const [showFallenDialog, setShowFallenDialog] = useState(false);
   const [targetedMessage, setTargetedMessage] = useState<string | null>(null);
@@ -635,7 +637,9 @@ export default function LiveBattlePage() {
 
   return (
     <>
+      <audio ref={audioRef} loop />
       <AudioPlayer battleState={battleState} battle={battle} audioRef={audioRef} onFirstInteraction={onFirstInteraction} />
+      <ItemUseDialog isOpen={isItemUseOpen} onOpenChange={setIsItemUseOpen} student={student} />
       <div className="flex min-h-screen flex-col items-center justify-center bg-gray-900 p-4">
         {battleState.status === 'IN_PROGRESS' || battleState.status === 'ROUND_ENDING' ? (
           <>
@@ -659,7 +663,7 @@ export default function LiveBattlePage() {
                 <div className="lg:col-span-2">
                     <Card className="bg-card text-card-foreground border-gray-700 shadow-2xl shadow-primary/20">
                         <CardContent className="p-6">
-                            <div className="flex justify-center mb-6">
+                            <div className="flex justify-center gap-4 mb-6">
                                 <Button 
                                     size="lg"
                                     variant="default" 
@@ -674,6 +678,16 @@ export default function LiveBattlePage() {
                                 >
                                     <Flame className="mr-2 h-5 w-5" />
                                     View Powers
+                                </Button>
+                                <Button 
+                                    size="lg"
+                                    variant="outline" 
+                                    className="text-white shadow-lg bg-background/30 border-gray-400 hover:bg-gray-700"
+                                    onClick={() => setIsItemUseOpen(true)}
+                                    disabled={isFallen}
+                                >
+                                    <BookOpen className="mr-2 h-5 w-5" />
+                                    Use Item
                                 </Button>
                             </div>
 
