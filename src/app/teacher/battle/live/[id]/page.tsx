@@ -731,8 +731,13 @@ export default function TeacherLiveBattlePage() {
                     const guardianName = studentMap.get(guardianUid)?.characterName || 'A Guardian';
                     const damageRedirected = damageToTakeByStudent[student.uid];
                     
+                    const powerUsed = currentLiveState.intercepting?.[guardianUid] ? 'intercepted the enemy\'s attack on' : 'Guard protected';
+                    const message = powerUsed === 'Guard protected'
+                        ? `Your Guard protected ${student.characterName}! You took ${damageRedirected} additional damage on your ally's behalf!`
+                        : `You intercepted the enemy's attack on ${student.characterName}! You took ${damageRedirected} damage on their behalf!`;
+
                     roundEvents.push({ studentUid: student.uid, message: `${guardianName} protected you from ${damageRedirected} damage!` });
-                    roundEvents.push({ studentUid: guardianUid, message: `Your Guard protected ${student.characterName}! You took ${damageRedirected} additional damage on your ally's behalf!` });
+                    roundEvents.push({ studentUid: guardianUid, message: message });
                     
                     damageToTakeByStudent[guardianUid] = (damageToTakeByStudent[guardianUid] || 0) + damageRedirected;
                     
@@ -1598,7 +1603,7 @@ export default function TeacherLiveBattlePage() {
                                                 </div>
                                             </DialogTrigger>
                                             <DialogContent className="max-w-4xl h-auto">
-                                                <img src={currentQuestion.imageUrl} alt="Question enlarged" className="w-full h-auto object-contain rounded-md" />
+                                                <Image src={currentQuestion.imageUrl} alt="Question enlarged" width={800} height={600} className="w-full h-auto object-contain rounded-md" />
                                             </DialogContent>
                                         </Dialog>
                                     )}
