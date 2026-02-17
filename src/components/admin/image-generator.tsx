@@ -4,6 +4,8 @@
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Loader2, Sparkles, ImageIcon, AlertCircle } from 'lucide-react';
 import { generateImageFromPrompt } from '@/ai/flows/generate-image-from-prompt';
@@ -13,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 export function ImageGenerator() {
     const [prompt, setPrompt] = useState('');
+    const [referenceImageUrl, setReferenceImageUrl] = useState('');
     const [imageUrl, setImageUrl] = useState('');
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -27,7 +30,10 @@ export function ImageGenerator() {
         setImageUrl('');
         setError('');
         try {
-            const result = await generateImageFromPrompt(prompt);
+            const result = await generateImageFromPrompt({
+                promptText: prompt,
+                referenceImageUrl: referenceImageUrl.trim() ? referenceImageUrl.trim() : undefined
+            });
             setImageUrl(result);
         } catch (error: any) {
             setError(`Error: ${error.message}`);
@@ -45,10 +51,20 @@ export function ImageGenerator() {
                     AI Image Generation Test
                 </CardTitle>
                 <CardDescription>
-                    Enter a prompt to generate an image using the Imagen model.
+                    Enter a prompt to generate an image using the Gemini models. You can optionally provide a reference image data URI.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="reference-image">Reference Image URL (Optional)</Label>
+                    <Input
+                        id="reference-image"
+                        placeholder="Paste a data URI (e.g., data:image/png;base64,...)"
+                        value={referenceImageUrl}
+                        onChange={(e) => setReferenceImageUrl(e.target.value)}
+                        disabled={isLoading}
+                    />
+                </div>
                 <Textarea
                     placeholder="e.g., A majestic dragon soaring over a mystical forest at dawn."
                     value={prompt}

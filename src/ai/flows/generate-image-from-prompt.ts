@@ -1,25 +1,45 @@
 
 'use server';
 /**
- * @fileOverview An AI flow for generating images from a text prompt.
+ * @fileOverview An AI flow for generating images from a text prompt, with optional image reference.
  */
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 
-const ImagePromptInputSchema = z.object({
-  promptText: z.string().describe('The text prompt to generate an image from.'),
-});
+interface ImagePromptInput {
+  promptText: string;
+  referenceImageUrl?: string;
+}
 
-export async function generateImageFromPrompt(promptText: string): Promise<string> {
+export async function generateImageFromPrompt({ promptText, referenceImageUrl }: ImagePromptInput): Promise<string> {
     if (!promptText) {
         throw new Error("Prompt text cannot be empty.");
     }
+
     try {
-        const { media } = await ai.generate({
-            model: 'googleai/imagen-4.0-fast-generate-001',
-            prompt: promptText,
-            output: { format: 'media' },
-        });
+        let media;
+        if (referenceImageUrl) {
+            // Image-to-image generation
+            const response = await ai.generate({
+                model: 'googleai/gemini-2.5-flash-image',
+                prompt: [
+                    { media: { url: referenceImageUrl } },
+                    { text: promptText },
+                ],
+                config: {
+                    responseModalities: ['TEXT', 'IMAGE'],
+                },
+            });
+            media = response.media;
+        } else {
+            // Text-to-image generation
+            const response = await ai.generate({
+                model: 'googleai/imagen-4.0-fast-generate-001',
+                prompt: promptText,
+                output: { format: 'media' },
+            });
+            media = response.media;
+        }
         
         if (!media?.url) {
             throw new Error("The AI failed to generate a valid image.");
