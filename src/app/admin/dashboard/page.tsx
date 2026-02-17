@@ -58,6 +58,7 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import { Label } from '@/components/ui/label';
 import { DirectPromptInterface } from '@/components/admin/direct-prompt-interface';
+import { ImageGenerator } from '@/components/admin/image-generator';
 import { Textarea } from '@/components/ui/textarea';
 import { HelpArticleEditor } from '@/components/admin/help-article-editor';
 import { AdminMessageCenter } from '@/components/admin/admin-message-center';
@@ -999,6 +1000,10 @@ export default function AdminDashboardPage() {
                              </CollapsibleContent>
                         </Card>
                     </Collapsible>
+                    
+                    <DirectPromptInterface />
+
+                    <ImageGenerator />
 
                     {/* Admin Notepad */}
                      <Card>
