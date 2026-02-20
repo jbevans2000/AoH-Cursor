@@ -298,60 +298,87 @@ export default function DuelPage() {
         
     }, [duel, teacherUid, duelSettings, duelRef]);
 
-    const processRoundResults = useCallback(async () => {
-        if (!user || !duelRef || !teacherUid || !duelSettings || !duel) return;
+    const handleSubmitAnswer = useCallback(async (isTimeout = false) => {
+        if (!user || !duelRef || hasAnswered || !teacherUid || !duel || !duelSettings) return;
+        if (!isTimeout && selectedAnswer === null) return;
+        
+        onFirstInteraction();
+        setHasAnswered(true);
 
-        await runTransaction(db, async (transaction) => {
-            const duelDoc = await transaction.get(duelRef);
-            if (!duelDoc.exists()) throw new Error("Duel disappeared");
-            const freshDuelData = duelDoc.data() as DuelState;
-            
-            if (freshDuelData.status !== 'active' && freshDuelData.status !== 'sudden_death') return;
+        try {
+            await runTransaction(db, async (transaction) => {
+                const duelDoc = await transaction.get(duelRef);
+                if (!duelDoc.exists()) throw new Error("Duel disappeared");
+                
+                const duelData = duelDoc.data() as DuelState;
+                const currentQuestion = duelData.questions?.[duelData.currentQuestionIndex];
+                if (!currentQuestion) throw new Error("Question not found");
 
-            const myAnswers = freshDuelData.answers?.[user.uid] || [];
-            const opponentUid = user.uid === freshDuelData.challengerUid ? freshDuelData.opponentUid : freshDuelData.challengerUid;
-            const opponentAnswers = freshDuelData.answers?.[opponentUid] || [];
-            
-            const updates: Partial<DuelState> = { readyForNextRound: [] }; // Reset for next round
-            const numNormalQuestions = duelSettings.numNormalQuestions ?? 10;
-            const numSuddenDeathQuestions = duelSettings.numSuddenDeathQuestions ?? 10;
+                const myCurrentAnswers = duelData.answers?.[user.uid] || [];
+                if (myCurrentAnswers.length > duelData.currentQuestionIndex) return; // Already answered
 
-            if (freshDuelData.isDraw) {
-                if (myAnswers[freshDuelData.currentQuestionIndex] > opponentAnswers[freshDuelData.currentQuestionIndex]) {
-                    await handleDuelEndInTransaction(transaction, user.uid, opponentUid, false);
-                } else if (opponentAnswers[freshDuelData.currentQuestionIndex] > myAnswers[freshDuelData.currentQuestionIndex]) {
-                    await handleDuelEndInTransaction(transaction, opponentUid, user.uid, false);
-                } else {
-                    if (freshDuelData.currentQuestionIndex >= (numNormalQuestions + numSuddenDeathQuestions - 1)) {
-                         await handleDuelEndInTransaction(transaction, user.uid, opponentUid, false, true);
+                const myAnswerIsCorrect = isTimeout ? false : selectedAnswer === currentQuestion.correctAnswerIndex;
+                const myAnswerValue = myAnswerIsCorrect ? 1 : 0;
+                
+                const newAnswers = [...myCurrentAnswers];
+                newAnswers[duelData.currentQuestionIndex] = myAnswerValue;
+                const answerPath = `answers.${user.uid}`;
+                
+                const opponentUid = user.uid === duelData.challengerUid ? duelData.opponentUid : duelData.challengerUid;
+                const opponentAnswers = duelData.answers?.[opponentUid] || [];
+                const opponentHasAnswered = opponentAnswers.length > duelData.currentQuestionIndex;
+
+                if (opponentHasAnswered) {
+                    const updates: Partial<DuelState> = { [answerPath]: newAnswers, readyForNextRound: [] };
+                    
+                    const numNormalQuestions = duelSettings.numNormalQuestions ?? 10;
+                    const numSuddenDeathQuestions = duelSettings.numSuddenDeathQuestions ?? 10;
+
+                    if (duelData.isDraw) {
+                        const mySuddenDeathAnswer = myAnswerValue;
+                        const opponentSuddenDeathAnswer = opponentAnswers[duelData.currentQuestionIndex];
+
+                        if (mySuddenDeathAnswer > opponentSuddenDeathAnswer) {
+                            await handleDuelEndInTransaction(transaction, user.uid, opponentUid, false);
+                        } else if (opponentSuddenDeathAnswer > mySuddenDeathAnswer) {
+                            await handleDuelEndInTransaction(transaction, opponentUid, user.uid, false);
+                        } else {
+                            if (duelData.currentQuestionIndex >= (numNormalQuestions + numSuddenDeathQuestions - 1)) {
+                                 await handleDuelEndInTransaction(transaction, user.uid, opponentUid, false, true);
+                            } else {
+                                updates.status = 'round_result';
+                                updates.isDraw = true;
+                            }
+                        }
                     } else {
-                        updates.status = 'round_result';
-                        updates.isDraw = true; // Carry over the draw state
+                        const isLastRegularQuestion = duelData.currentQuestionIndex >= (numNormalQuestions - 1);
+                        if (isLastRegularQuestion) {
+                            const myFinalScore = newAnswers.slice(0, numNormalQuestions).filter(a => a === 1).length;
+                            const opponentFinalScore = opponentAnswers.slice(0, numNormalQuestions).filter(a => a === 1).length;
+                            
+                            if (myFinalScore !== opponentFinalScore) {
+                                const winnerUid = myFinalScore > opponentFinalScore ? user.uid : opponentUid;
+                                const loserUid = winnerUid === user.uid ? opponentUid : user.uid;
+                                await handleDuelEndInTransaction(transaction, winnerUid, loserUid, false);
+                            } else {
+                                updates.status = 'sudden_death';
+                                updates.isDraw = true;
+                            }
+                        } else {
+                            updates.status = 'round_result';
+                            updates.isDraw = false;
+                        }
                     }
-                }
-            } else {
-                const isLastRegularQuestion = freshDuelData.currentQuestionIndex >= (numNormalQuestions - 1);
-                if (isLastRegularQuestion) {
-                    const myFinalScore = myAnswers.slice(0, numNormalQuestions).filter(a => a === 1).length;
-                    const opponentFinalScore = opponentAnswers.slice(0, numNormalQuestions).filter(a => a === 1).length;
-                    if (myFinalScore !== opponentFinalScore) {
-                        const winnerUid = myFinalScore > opponentFinalScore ? user.uid : opponentUid;
-                        const loserUid = winnerUid === user.uid ? opponentUid : user.uid;
-                        await handleDuelEndInTransaction(transaction, winnerUid, loserUid, false);
-                    } else {
-                        updates.status = 'sudden_death';
-                        updates.isDraw = true;
-                    }
+                    transaction.update(duelRef, updates);
                 } else {
-                    updates.status = 'round_result';
-                    updates.isDraw = false;
+                    transaction.update(duelRef, { [answerPath]: newAnswers });
                 }
-            }
-            if (Object.keys(updates).length > 1) { // more than just readyForNextRound
-                transaction.update(duelRef, updates);
-            }
-        });
-    }, [user, duelRef, teacherUid, handleDuelEndInTransaction, duelSettings, duel]);
+            });
+        } catch (e: any) {
+            console.error("Handle answer submission failed:", e);
+            toast({ variant: 'destructive', title: 'Error', description: `Could not submit answer: ${e.message}` });
+        }
+    }, [selectedAnswer, user, duelRef, hasAnswered, teacherUid, duel, duelSettings, onFirstInteraction, toast, handleDuelEndInTransaction]);
 
     const handleDuelStart = useCallback(async (duelData: DuelState) => {
         if (!teacherUid || !duelRef || !duelSettings || !challenger || !opponent) return;
@@ -395,41 +422,6 @@ export default function DuelPage() {
         }
     }, [teacherUid, duelRef, toast, duelSettings, user, challenger, opponent]);
     
-    const handleSubmitAnswer = useCallback(async (isTimeout = false) => {
-        if (!user || !duelRef || hasAnswered || !teacherUid || !duel) return;
-        if (!isTimeout && selectedAnswer === null) return;
-        
-        onFirstInteraction();
-        setHasAnswered(true);
-
-        const currentQuestion = duel.questions?.[duel.currentQuestionIndex];
-        if (!currentQuestion) {
-            console.error("No current question found!");
-            return;
-        }
-
-        const myAnswerIsCorrect = isTimeout ? false : selectedAnswer === currentQuestion.correctAnswerIndex;
-        const myAnswerValue = myAnswerIsCorrect ? 1 : 0;
-        
-        const answerPath = `answers.${user.uid}`;
-        
-        await runTransaction(db, async (transaction) => {
-            const duelDoc = await transaction.get(duelRef);
-            if (!duelDoc.exists()) throw new Error("Duel disappeared");
-            
-            const duelData = duelDoc.data() as DuelState;
-            const currentAnswers = duelData.answers?.[user.uid] || [];
-            
-            if (currentAnswers.length > duelData.currentQuestionIndex) return;
-
-            const newAnswers = [...currentAnswers];
-            newAnswers[duelData.currentQuestionIndex] = myAnswerValue;
-
-            transaction.update(duelRef, { [answerPath]: newAnswers });
-        });
-
-    }, [selectedAnswer, user, duelRef, hasAnswered, teacherUid, duel, onFirstInteraction]);
-
     const setPlayerDuelStatus = async (batch: any, playerUids: string[], inDuel: boolean) => {
         if (!teacherUid) return;
         playerUids.forEach(uid => {
@@ -528,22 +520,6 @@ export default function DuelPage() {
             advanceRound();
         }
     }, [duel, duelRef, user]);
-    
-    // This effect handles checking if both players have answered.
-    useEffect(() => {
-        if (!duel || !user || (duel.status !== 'active' && duel.status !== 'sudden_death')) return;
-        
-        const myAnswers = duel.answers?.[user.uid] || [];
-        const opponentUid = user.uid === duel.challengerUid ? duel.opponentUid : duel.challengerUid;
-        const opponentAnswers = duel.answers?.[opponentUid] || [];
-    
-        const bothHaveAnsweredThisRound = myAnswers.length > duel.currentQuestionIndex && 
-                                          opponentAnswers.length > duel.currentQuestionIndex;
-
-        if (bothHaveAnsweredThisRound) {
-            processRoundResults();
-        }
-    }, [duel, user, processRoundResults]);
     
     // This effect handles the round timeout.
     useEffect(() => {
@@ -814,5 +790,5 @@ export default function DuelPage() {
         </div>
     )
 }
-
   
+```
