@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { Student } from '@/lib/data';
@@ -67,7 +66,7 @@ export function BattleDisplay({ students, partyDamageBuff }: BattleDisplayProps)
                                                         <div className="flex items-center gap-1.5">
                                                             {isFallen ? <Skull className="h-5 w-5 text-gray-500" /> : classIcons[student.class]}
                                                             <span>{student.characterName}</span>
-                                                            <div className={cn("flex items-center", (partyDamageBuff ?? 0) <= 0 && "hidden")}>
+                                                            <div className={cn("flex items-center", !partyDamageBuff || partyDamageBuff <= 0 ? "hidden" : "")}>
                                                                 <Tooltip>
                                                                     <TooltipTrigger>
                                                                         <div className='flex items-center gap-1'>
@@ -78,7 +77,7 @@ export function BattleDisplay({ students, partyDamageBuff }: BattleDisplayProps)
                                                                         </div>
                                                                     </TooltipTrigger>
                                                                     <TooltipContent>
-                                                                        <p>You have been empowered with +{partyDamageBuff} base attack damage!</p>
+                                                                        <p>You have been empowered with a +{partyDamageBuff} base attack damage!</p>
                                                                     </TooltipContent>
                                                                 </Tooltip>
                                                             </div>

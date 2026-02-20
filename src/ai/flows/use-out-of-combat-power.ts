@@ -136,7 +136,7 @@ export async function useOutOfCombatPower(input: UsePowerInput): Promise<ActionR
                 let totalHealed = 0;
                 let targetNames: string[] = [];
                 const healAmount = power.name === 'Lesser Heal'
-                    ? rollDie(6) + caster.level
+                    ? rollDie(6) + rollDie(6) + caster.level
                     : rollDie(8) + rollDie(8) + rollDie(8) + caster.level;
 
                 targetSnaps.forEach((targetSnap) => {
