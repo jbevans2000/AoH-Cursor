@@ -482,45 +482,44 @@ export default function DuelPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [duelRef, teacherUid, router, toast, handleDuelStart]);
 
-    // Effect for a player to indicate they are ready for the next round
     const handleContinue = async () => {
         if (!duelRef || !user || iAmReadyForNextRound) return;
         setIsAdvancing(true);
+        setIAmReadyForNextRound(true); // Optimistically set UI to "waiting"
+
         try {
-            await updateDoc(duelRef, {
-                readyForNextRound: arrayUnion(user.uid)
+            await runTransaction(db, async (transaction) => {
+                const duelDoc = await transaction.get(duelRef);
+                if (!duelDoc.exists()) throw new Error("Duel not found.");
+
+                const duelData = duelDoc.data() as DuelState;
+                const currentReady = duelData.readyForNextRound || [];
+                
+                // If opponent is already ready, I'm the second one. I'll advance the round.
+                if (currentReady.length === 1) { 
+                    transaction.update(duelRef, {
+                        status: 'active',
+                        currentQuestionIndex: duelData.currentQuestionIndex + 1,
+                        timerEndsAt: Timestamp.fromMillis(Date.now() + 60000),
+                        resultEndsAt: null,
+                        readyForNextRound: []
+                    });
+                } else {
+                    // I'm the first one. Just add my name.
+                    transaction.update(duelRef, {
+                        readyForNextRound: arrayUnion(user.uid)
+                    });
+                }
             });
-            setIAmReadyForNextRound(true);
-        } catch (e) {
-            console.error("Error setting ready for next round:", e);
-            toast({ variant: "destructive", title: "Error", description: "Could not signal ready status." });
+        } catch (e: any) {
+            console.error("Error in handleContinue:", e);
+            toast({ variant: "destructive", title: "Error", description: "Could not advance to the next round." });
+            setIAmReadyForNextRound(false); // Revert optimistic state on error
         } finally {
             setIsAdvancing(false);
         }
     };
-
-    // Effect for the challenger to advance the round when both players are ready
-    useEffect(() => {
-        if (!duelRef || !duel || (duel.status !== 'round_result' && duel.status !== 'sudden_death') || !user || user.uid !== duel.challengerUid) return;
-
-        const allReady = duel.readyForNextRound &&
-                        duel.readyForNextRound.includes(duel.challengerUid) &&
-                        duel.readyForNextRound.includes(duel.opponentUid);
-
-        if (allReady) {
-            const advanceRound = async () => {
-                await updateDoc(duelRef, {
-                    status: 'active',
-                    currentQuestionIndex: duel.currentQuestionIndex + 1,
-                    timerEndsAt: Timestamp.fromMillis(Date.now() + 60000),
-                    resultEndsAt: null,
-                    readyForNextRound: []
-                });
-            };
-            advanceRound();
-        }
-    }, [duel, duelRef, user]);
-
+    
     // This effect handles the round timeout.
     useEffect(() => {
         if (!duel?.timerEndsAt || hasAnswered || (duel.status !== 'active' && duel.status !== 'sudden_death')) return;
@@ -790,3 +789,5 @@ export default function DuelPage() {
         </div>
     )
 }
+
+  
