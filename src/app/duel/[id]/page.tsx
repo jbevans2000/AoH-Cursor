@@ -1,10 +1,9 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, getDoc, onSnapshot, collection, query, where, getDocs, updateDoc, writeBatch, increment, deleteDoc, runTransaction, Timestamp, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, collection, query, where, getDocs, updateDoc, writeBatch, increment, deleteDoc, runTransaction, Timestamp, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import Image from 'next/image';
@@ -48,7 +47,8 @@ interface DuelState {
     isDraw?: boolean;
     forfeiterUid?: string;
     timerEndsAt?: Timestamp;
-    resultEndsAt?: Timestamp | null; // For the 5-second result screen
+    resultEndsAt?: Timestamp | null;
+    readyForNextRound?: string[]; // New: Tracks players ready for next round
 }
 
 const DuelPlayerCard = ({ player, answers, isCurrentUser, questionCount, isSuddenDeath, numNormalQuestions }: { 
@@ -210,6 +210,10 @@ export default function DuelPage() {
     const [showDeclinedDialog, setShowDeclinedDialog] = useState(false);
     const audioRef = useRef<HTMLAudioElement>(null);
     const [hasInteracted, setHasInteracted] = useState(false);
+
+    // New state for user-driven round progression
+    const [iAmReadyForNextRound, setIAmReadyForNextRound] = useState(false);
+    const [isAdvancing, setIsAdvancing] = useState(false);
     
     const musicUrl = "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Sound%20FX%2FDuel%20Fanfare.mp3?alt=media&token=77fe55fe-5ebd-4f24-8329-2d0a128b3bf3";
 
@@ -308,7 +312,7 @@ export default function DuelPage() {
             const opponentUid = user.uid === freshDuelData.challengerUid ? freshDuelData.opponentUid : freshDuelData.challengerUid;
             const opponentAnswers = freshDuelData.answers?.[opponentUid] || [];
             
-            const updates: Partial<DuelState> = {};
+            const updates: Partial<DuelState> = { readyForNextRound: [] }; // Reset for next round
             const numNormalQuestions = duelSettings.numNormalQuestions ?? 10;
             const numSuddenDeathQuestions = duelSettings.numSuddenDeathQuestions ?? 10;
 
@@ -323,7 +327,6 @@ export default function DuelPage() {
                     } else {
                         updates.status = 'round_result';
                         updates.isDraw = true; // Carry over the draw state
-                        updates.resultEndsAt = Timestamp.fromMillis(Date.now() + 5000);
                     }
                 }
             } else {
@@ -338,15 +341,13 @@ export default function DuelPage() {
                     } else {
                         updates.status = 'sudden_death';
                         updates.isDraw = true;
-                        updates.resultEndsAt = Timestamp.fromMillis(Date.now() + 7000);
                     }
                 } else {
                     updates.status = 'round_result';
                     updates.isDraw = false;
-                    updates.resultEndsAt = Timestamp.fromMillis(Date.now() + 5000);
                 }
             }
-            if (Object.keys(updates).length > 0) {
+            if (Object.keys(updates).length > 1) { // more than just readyForNextRound
                 transaction.update(duelRef, updates);
             }
         });
@@ -446,22 +447,21 @@ export default function DuelPage() {
                 const prevStatus = duel?.status;
                 const prevQuestionIndex = duel?.currentQuestionIndex;
                 
-                if (prevStatus !== 'active' && duelData.status === 'active' && (!duelData.questions || duelData.questions.length === 0)) {
-                    handleDuelStart(duelData);
-                }
-                
                 if (prevQuestionIndex !== duelData.currentQuestionIndex) {
                     setHasAnswered(false);
                     setSelectedAnswer(null);
+                    setIAmReadyForNextRound(false);
+                }
+
+                if (prevStatus !== 'active' && duelData.status === 'active' && (!duelData.questions || duelData.questions.length === 0)) {
+                    handleDuelStart(duelData);
                 }
 
                 if (prevStatus !== 'summary_ready' && duelData.status === 'summary_ready') {
-                    setTimeout(async () => {
-                         const batch = writeBatch(db);
-                         await setPlayerDuelStatus(batch, [duelData.challengerUid, duelData.opponentUid], false);
-                         batch.update(duelRef, { status: 'finished' });
-                         await batch.commit();
-                    }, 1500); // 1.5 second delay before finalizing
+                    const batch = writeBatch(db);
+                    await setPlayerDuelStatus(batch, [duelData.challengerUid, duelData.opponentUid], false);
+                    batch.update(duelRef, { status: 'finished' });
+                    await batch.commit();
                     return;
                 } else if (prevStatus !== 'finished' && duelData.status === 'finished') {
                     router.push(`/duel/summary/${duelId}`);
@@ -489,32 +489,47 @@ export default function DuelPage() {
         return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [duelRef, teacherUid, router, toast, handleDuelStart]);
-    
-    // This effect handles advancing to the next round AFTER the result screen is shown.
-    useEffect(() => {
-        if (!duelRef || (duel?.status !== 'round_result' && duel?.status !== 'sudden_death') || !duel.resultEndsAt) return;
-        
-        const timeUntilNextRound = duel.resultEndsAt.toDate().getTime() - Date.now();
-        
-        const timeout = setTimeout(async () => {
-            const currentDuelSnap = await getDoc(duelRef);
-            if(currentDuelSnap.exists()) {
-                 const currentDuelData = currentDuelSnap.data() as DuelState;
-                 if (currentDuelData.status === 'round_result' || currentDuelData.status === 'sudden_death') {
-                    await updateDoc(duelRef, { 
-                        status: 'active',
-                        currentQuestionIndex: duel.currentQuestionIndex + 1,
-                        timerEndsAt: Timestamp.fromMillis(Date.now() + 60000), // Reset timer for next round
-                        resultEndsAt: null,
-                    });
-                 }
-            }
-        }, timeUntilNextRound > 0 ? timeUntilNextRound : 0);
 
-        return () => clearTimeout(timeout);
-    }, [duel?.status, duel?.resultEndsAt, duelRef, duel?.currentQuestionIndex]);
+    // Effect for a player to indicate they are ready for the next round
+    const handleContinue = async () => {
+        if (!duelRef || !user || iAmReadyForNextRound) return;
+        setIsAdvancing(true);
+        try {
+            await updateDoc(duelRef, {
+                readyForNextRound: arrayUnion(user.uid)
+            });
+            setIAmReadyForNextRound(true);
+        } catch (e) {
+            console.error("Error setting ready for next round:", e);
+            toast({ variant: "destructive", title: "Error", description: "Could not signal ready status." });
+        } finally {
+            setIsAdvancing(false);
+        }
+    };
     
-    // This effect checks if both players have answered.
+    // Effect for the challenger to advance the round when both players are ready
+    useEffect(() => {
+        if (!duelRef || !duel || (duel.status !== 'round_result' && duel.status !== 'sudden_death') || !user || user.uid !== duel.challengerUid) return;
+
+        const allReady = duel.readyForNextRound &&
+                        duel.readyForNextRound.includes(duel.challengerUid) &&
+                        duel.readyForNextRound.includes(duel.opponentUid);
+
+        if (allReady) {
+            const advanceRound = async () => {
+                await updateDoc(duelRef, { 
+                    status: 'active',
+                    currentQuestionIndex: duel.currentQuestionIndex + 1,
+                    timerEndsAt: Timestamp.fromMillis(Date.now() + 60000),
+                    resultEndsAt: null,
+                    readyForNextRound: []
+                });
+            };
+            advanceRound();
+        }
+    }, [duel, duelRef, user]);
+    
+    // This effect handles checking if both players have answered.
     useEffect(() => {
         if (!duel || !user || (duel.status !== 'active' && duel.status !== 'sudden_death')) return;
         
@@ -537,7 +552,6 @@ export default function DuelPage() {
         const timeUntilTimeout = duel.timerEndsAt.toDate().getTime() - Date.now();
         
         const timeout = setTimeout(() => {
-            // Check again inside timeout to ensure state hasn't changed.
             if (!hasAnswered) {
               handleSubmitAnswer(true);
             }
@@ -685,6 +699,7 @@ export default function DuelPage() {
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
             }}
+            onPointerDown={onFirstInteraction} onKeyDown={onFirstInteraction}
         >
             <audio ref={audioRef} />
             <AudioPlayer duel={duel} musicUrl={musicUrl} audioRef={audioRef} onFirstInteraction={onFirstInteraction} />
@@ -786,11 +801,13 @@ export default function DuelPage() {
                         <CardContent className="space-y-2">
                             <p className="text-muted-foreground">The correct answer was:</p>
                             <p className="font-bold text-xl">{currentQuestion.answers[currentQuestion.correctAnswerIndex]}</p>
-                            <div className="pt-4">
-                                <Loader2 className="h-8 w-8 animate-spin mx-auto" />
-                                <p className="text-sm text-muted-foreground">Next round starting soon...</p>
-                            </div>
                         </CardContent>
+                        <CardFooter>
+                            <Button onClick={handleContinue} disabled={iAmReadyForNextRound || isAdvancing}>
+                                {isAdvancing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                                {iAmReadyForNextRound ? "Waiting for opponent..." : "Continue"}
+                            </Button>
+                        </CardFooter>
                     </Card>
                 </div>
             )}
@@ -798,7 +815,4 @@ export default function DuelPage() {
     )
 }
 
-
-
   
-
