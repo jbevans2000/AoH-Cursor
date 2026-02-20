@@ -1,9 +1,8 @@
 
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { onSnapshot, doc, getDoc, collection, query, updateDoc, getDocs, writeBatch, serverTimestamp, setDoc, deleteDoc, arrayUnion, arrayRemove, addDoc, orderBy, increment, where, Timestamp } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { onAuthStateChanged, type User } from 'firebase/auth';
@@ -573,7 +572,7 @@ export default function TeacherLiveBattlePage() {
         toast({ variant: 'destructive', title: 'Error', description: 'Failed to end battle and aggregate results.' });
         setIsEndingBattle(false);
     }
-};
+  };
 
 
     const calculateAndSetResults = async ({ isDivinationSkip = false }: { isDivinationSkip?: boolean } = {}) => {
@@ -972,7 +971,26 @@ export default function TeacherLiveBattlePage() {
 
                 const batch = writeBatch(db);
 
-                if (activation.powerName === 'Arcane Redirect') {
+                if (activation.powerName === 'Lesser Heal') {
+                    if (!activation.targets || activation.targets.length === 0) return;
+                    const powerDef = classPowers.Healer.find(p => p.name === 'Lesser Heal');
+                    const maxTargets = powerDef?.targetCount || 1;
+                    const totalHeal = rollDie(6) + rollDie(6) + (studentData.level || 1);
+                    const healPerTarget = Math.ceil(totalHeal / maxTargets);
+                    const targetNames: string[] = [];
+                    for (const targetUid of activation.targets) {
+                        const targetRef = doc(db, 'teachers', teacherUid!, 'students', targetUid);
+                        const targetDoc = await getDoc(targetRef);
+                        if (targetDoc.exists()) {
+                            const targetData = targetDoc.data() as Student;
+                            targetNames.push(targetData.characterName);
+                            const newHp = Math.min(targetData.maxHp, targetData.hp + healPerTarget);
+                            batch.update(targetRef, { hp: newHp });
+                        }
+                    }
+                    const logDescription = `Healed ${targetNames.join(', ')} for up to ${healPerTarget} HP each.`;
+                    batch.set(doc(battleLogRef), { round: liveState.currentQuestionIndex + 1, casterName: activation.studentName, powerName: activation.powerName, description: logDescription, timestamp: serverTimestamp() });
+                } else if (activation.powerName === 'Arcane Redirect') {
                     const newRedirect: QueuedArcaneRedirect = { casterUid: activation.studentUid, maxTargets: activation.inputValue || 0 };
                     batch.update(liveBattleRef, { arcaneRedirectCasts: arrayUnion(newRedirect) });
                     batch.set(doc(battleLogRef), { round: liveState.currentQuestionIndex + 1, casterName: activation.studentName, powerName: activation.powerName, description: `Pledged to empower up to ${activation.inputValue} Mages.`, timestamp: serverTimestamp() });
@@ -1030,7 +1048,7 @@ export default function TeacherLiveBattlePage() {
                     }
                 } else if (activation.powerName === 'Arcane Sacrifice') {
                     if (battleData.arcaneSacrificeCasterUid) {
-                        batch.update(liveBattleRef, { targetedEvent: { targetUid: activation.studentUid, message: `${allStudents.find(s => s.uid === battleData.arcaneSacrificeCasterUid)?.characterName || 'A mage'} has already sacrificed themself for the glory of the group! Don't let their sacrifice be in vain!` } });
+                        batch.update(liveBattleRef, { targetedEvent: { targetUid: activation.studentUid, message: `${allStudents.find(s => s.uid === battleData.arcaneSacrificeCasterUid)?.characterName || 'a Mage'} has already sacrificed themself for the glory of the group! Don't let their sacrifice be in vain!` } });
                     } else {
                         const livingStudents = allStudents.filter(s => s.inBattle && s.hp > 0 && s.uid !== activation.studentUid);
                         for (const student of livingStudents) {
@@ -1124,25 +1142,6 @@ export default function TeacherLiveBattlePage() {
                         setTimeout(async () => { await updateDoc(liveBattleRef, { targetedEvent: null }); }, 5000);
                         return;
                     }
-                } else if (activation.powerName === 'Lesser Heal') {
-                    if (!activation.targets || activation.targets.length === 0) return;
-                    const powerDef = classPowers.Healer.find(p => p.name === 'Lesser Heal');
-                    const maxTargets = powerDef?.targetCount || 1;
-                    const totalHeal = rollDie(6) + rollDie(6) + (studentData.level || 1);
-                    const healPerTarget = Math.ceil(totalHeal / maxTargets);
-                    const targetNames: string[] = [];
-                    for (const targetUid of activation.targets) {
-                        const targetRef = doc(db, 'teachers', teacherUid!, 'students', targetUid);
-                        const targetDoc = await getDoc(targetRef);
-                        if (targetDoc.exists()) {
-                            const targetData = targetDoc.data() as Student;
-                            targetNames.push(targetData.characterName);
-                            const newHp = Math.min(targetData.maxHp, targetData.hp + healPerTarget);
-                            batch.update(targetRef, { hp: newHp });
-                        }
-                    }
-                    const logDescription = `Healed ${targetNames.join(', ')} for up to ${healPerTarget} HP each.`;
-                    batch.set(doc(battleLogRef), { round: liveState.currentQuestionIndex + 1, casterName: activation.studentName, powerName: activation.powerName, description: logDescription, timestamp: serverTimestamp() });
                 } else if (activation.powerName === 'Focused Restoration') {
                     if (!activation.targets || activation.targets.length !== 1) return;
                     const targetUid = activation.targets[0];
@@ -1339,7 +1338,6 @@ export default function TeacherLiveBattlePage() {
         });
     });
     return () => unsubscribe();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveState?.status, liveState?.currentQuestionIndex, battle, teacherUid, allStudents]);
 
   // Effect to handle timer expiration
@@ -1747,457 +1745,4 @@ export default function TeacherLiveBattlePage() {
       {battle.musicUrl && <VolumeControl audioRef={audioRef} />}
     </div>
   );
-}
-
-```
-- src/hooks/use-auth.tsx:
-```tsx
-
-'use client';
-
-import { useEffect, useState, createContext, useContext, ReactNode } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
-import { useRouter } from 'next/navigation';
-import { doc, getDoc } from 'firebase/firestore';
-
-interface AuthContextType {
-    user: User | null;
-    isLoading: boolean;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
-    const [user, setUser] = useState<User | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (user) => {
-            setUser(user);
-            setIsLoading(false);
-        });
-
-        return () => unsubscribe();
-    }, []);
-
-    return (
-        <AuthContext.Provider value={{ user, isLoading }}>
-            {children}
-        </AuthContext.Provider>
-    );
-};
-
-export const useAuth = () => {
-    const context = useContext(AuthContext);
-    if (context === undefined) {
-        throw new Error('useAuth must be used within an AuthProvider');
-    }
-    return context;
-};
-
-// Hook to protect routes
-export function useRequireAuth(redirectUrl = '/login') {
-    const { user, isLoading } = useAuth();
-    const router = useRouter();
-
-    useEffect(() => {
-        if (!isLoading && !user) {
-            router.push(redirectUrl);
-        }
-    }, [user, isLoading, router, redirectUrl]);
-
-    return { user, isLoading };
-}
-
-```
-- src/hooks/use-firestore.ts:
-```tsx
-import { useState, useEffect } from 'react';
-import {
-  collection,
-  onSnapshot,
-  query,
-  orderBy,
-  doc,
-  where,
-  Query,
-  DocumentData,
-  collectionGroup,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-
-export function useCollection<T>(collectionName: string) {
-  const [data, setData] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const q = query(collection(db, collectionName));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      setData(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as unknown as T)));
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [collectionName]);
-
-  return { data, loading };
-}
-
-export function useDoc<T>(collectionName: string, docId: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!docId) {
-        setLoading(false);
-        setData(null);
-        return;
-    };
-    
-    const docRef = doc(db, collectionName, docId);
-    const unsubscribe = onSnapshot(docRef, (doc) => {
-      if (doc.exists()) {
-        setData({ id: doc.id, ...doc.data() } as unknown as T);
-      } else {
-        setData(null);
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [collectionName, docId]);
-
-  return { data, loading };
-}
-
-// A more generic hook that can handle queries
-export function useQuery<T>(q: Query<DocumentData> | null) {
-  const [data, setData] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!q) {
-      setData([]);
-      setLoading(false);
-      return;
-    }
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      setData(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as unknown as T)));
-      setLoading(false);
-    }, (error) => {
-      console.error("Error with useQuery:", error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [q]); // Re-run effect if the query object changes
-
-  return { data, loading };
-}
-
-export function useCollectionGroup<T>(collectionName: string) {
-  const [data, setData] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const q = query(collectionGroup(db, collectionName));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      setData(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as unknown as T)));
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [collectionName]);
-
-  return { data, loading };
-}
-```
-- src/middleware.ts:
-```ts
-
-import { NextResponse, type NextRequest } from 'next/server';
-import { getGlobalSettings } from './ai/flows/manage-settings';
-
-export async function middleware(request: NextRequest) {
-    const { isMaintenanceModeOn, maintenanceWhitelist } = await getGlobalSettings();
-
-    if (isMaintenanceModeOn) {
-        const { geo, ip } = request;
-        const country = geo?.country || 'Unknown';
-        const city = geo?.city || 'Unknown';
-        const region = geo?.region || 'Unknown';
-        
-        const isWhitelisted = (maintenanceWhitelist || []).includes(ip || '');
-
-        if (!isWhitelisted && !request.nextUrl.pathname.startsWith('/maintenance')) {
-            console.log(`Maintenance Mode: Blocking request from ${ip} (${city}, ${region}, ${country})`);
-            return NextResponse.rewrite(new URL('/maintenance', request.url));
-        }
-    }
-
-    return NextResponse.next();
-}
-
-export const config = {
-    // Matcher excluding static files and API routes
-    matcher: [
-        '/((?!api|_next/static|_next/image|assets|favicon.ico|sw.js).*)',
-    ],
-};
-
-```
-- tsconfig.ts:
-```ts
-
-import type {Config} from 'tailwindcss';
-
-export default {
-  darkMode: ['class'],
-  content: [
-    './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/components/**/*.{js,ts,jsx,tsx,mdx}',
-    './src/app/**/*.{js,ts,jsx,tsx,mdx}',
-  ],
-  theme: {
-    extend: {
-      fontFamily: {
-        sans: ['var(--font-lora)', 'sans-serif'],
-        headline: ['var(--font-cinzel)', 'serif'],
-      },
-      colors: {
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
-        card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
-        },
-        popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))',
-        },
-        primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
-        },
-        secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))',
-        },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
-        },
-        accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))',
-        },
-        destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))',
-        },
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        chart: {
-          '1': 'hsl(var(--chart-1))',
-          '2': 'hsl(var(--chart-2))',
-          '3': 'hsl(var(--chart-3))',
-          '4': 'hsl(var(--chart-4))',
-          '5': 'hsl(var(--chart-5))',
-        },
-        sidebar: {
-          DEFAULT: 'hsl(var(--sidebar-background))',
-          foreground: 'hsl(var(--sidebar-foreground))',
-          primary: 'hsl(var(--sidebar-primary))',
-          'primary-foreground': 'hsl(var(--sidebar-primary-foreground))',
-          accent: 'hsl(var(--sidebar-accent))',
-          'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
-          border: 'hsl(var(--sidebar-border))',
-          ring: 'hsl(var(--sidebar-ring))',
-        },
-      },
-      borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
-      },
-      keyframes: {
-        'accordion-down': {
-          from: {
-            height: '0',
-          },
-          to: {
-            height: 'var(--radix-accordion-content-height)',
-          },
-        },
-        'accordion-up': {
-          from: {
-            height: 'var(--radix-accordion-content-height)',
-          },
-          to: {
-            height: '0',
-          },
-        },
-      },
-      animation: {
-        'accordion-down': 'accordion-down 0.2s ease-out',
-        'accordion-up': 'accordion-up 0.2s ease-out',
-      },
-    },
-  },
-  plugins: [require('tailwindcss-animate')],
-} satisfies Config;
-
-```
-- next-env.d.ts:
-```ts
-/// <reference types="next" />
-/// <reference types="next/image-types/global" />
-
-// NOTE: This file should not be edited
-// see https://nextjs.org/docs/basic-features/typescript for more information.
-
-```Of course. I will update the attack buff icon in the `battle-display.tsx` component to only appear when the `partyDamageBuff` is greater than zero, ensuring the "0" value is no longer displayed.
-
-Here are the changes to resolve the issue.
-
-<changes>
-  <description>This change updates the `battle-display.tsx` component to conditionally render the attack buff icon (`Swords`) and its tooltip. The icon will now only be displayed if `partyDamageBuff` is a positive number, preventing the "0" from appearing when the buff is not active.</description>
-  <change>
-    <file>src/components/battle/battle-display.tsx</file>
-    <content><![CDATA[
-
-'use client';
-
-import type { Student } from '@/lib/data';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Heart, Shield, Wand2, Skull, Swords } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Progress } from '@/components/ui/progress';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
-import { ScrollArea } from '../ui/scroll-area';
-
-interface BattleDisplayProps {
-    students: Student[];
-    partyDamageBuff?: number;
-}
-
-const classStyles = {
-    Guardian: 'border-amber-500 bg-amber-500/10',
-    Healer: 'border-green-500 bg-green-500/10',
-    Mage: 'border-blue-500 bg-blue-500/10',
-    '': 'border-gray-500 bg-gray-500/10',
-};
-
-const classIcons = {
-    Guardian: <Shield className="h-5 w-5 text-amber-500" />,
-    Healer: <Heart className="h-5 w-5 text-green-500" />,
-    Mage: <Wand2 className="h-5 w-5 text-blue-500" />,
-    '': null
-}
-
-export function BattleDisplay({ students, partyDamageBuff }: BattleDisplayProps) {
-    
-    const sortedStudents = [...students].sort((a, b) => a.characterName.localeCompare(b.characterName));
-    
-    return (
-        <TooltipProvider>
-            <Card className="bg-card/60 backdrop-blur-sm flex flex-col max-h-[40vh]">
-                <CardHeader>
-                    <CardTitle>Battle Display</CardTitle>
-                    <CardDescription>Your party's status.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex-grow overflow-hidden">
-                    <ScrollArea className="h-full pr-4">
-                            <div className="space-y-3">
-                                {sortedStudents.map(student => {
-                                    const isFallen = student.hp <= 0;
-                                    const hpPercentage = isFallen ? 0 : (student.hp / student.maxHp) * 100;
-                                    const mpPercentage = isFallen ? 0 : (student.mp / student.maxMp) * 100;
-                                    const isShielded = student.shielded && student.shielded.roundsRemaining > 0;
-                                    const isGuarded = !!student.guardedBy;
-                                    const guardian = isGuarded ? students.find(s => s.uid === student.guardedBy) : null;
-
-                                    return (
-                                        <Tooltip key={student.uid} delayDuration={100}>
-                                            <TooltipTrigger asChild>
-                                                <div className={cn(
-                                                    "p-2 border-l-4 rounded-md", 
-                                                    classStyles[student.class] || classStyles[''],
-                                                    isFallen && "opacity-50"
-                                                )}>
-                                                    <div className="flex justify-between items-center text-sm font-bold">
-                                                        <div className="flex items-center gap-1.5">
-                                                            {isFallen ? <Skull className="h-5 w-5 text-gray-500" /> : classIcons[student.class]}
-                                                            <span>{student.characterName}</span>
-                                                            <div className={cn("flex items-center", !partyDamageBuff || partyDamageBuff <= 0 ? "hidden" : "")}>
-                                                                <Tooltip>
-                                                                    <TooltipTrigger>
-                                                                        <div className='flex items-center gap-1'>
-                                                                            <Swords className="h-4 w-4 text-yellow-400" />
-                                                                            <span className="font-bold text-yellow-400">
-                                                                                +{partyDamageBuff}
-                                                                            </span>
-                                                                        </div>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent>
-                                                                        <p>You have been empowered with a +{partyDamageBuff} base attack damage!</p>
-                                                                    </TooltipContent>
-                                                                </Tooltip>
-                                                            </div>
-                                                            {isShielded && (
-                                                                <Tooltip>
-                                                                    <TooltipTrigger asChild>
-                                                                        <span className="cursor-help"><Shield className="h-4 w-4 text-sky-400" /></span>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent>
-                                                                        <p>Protected by {student.shielded?.casterName}'s Arcane Shield.</p>
-                                                                    </TooltipContent>
-                                                                </Tooltip>
-                                                            )}
-                                                            {isGuarded && (
-                                                                <Tooltip>
-                                                                    <TooltipTrigger asChild>
-                                                                        <span className="cursor-help"><Shield className="h-4 w-4 text-amber-600" /></span>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent>
-                                                                        <p>Protected by {guardian?.characterName || 'a Guardian'}.</p>
-                                                                    </TooltipContent>
-                                                                </Tooltip>
-                                                            )}
-                                                        </div>
-                                                        {isFallen && <span className="text-xs font-bold text-destructive">FALLEN</span>}
-                                                    </div>
-                                                    <div className="mt-1 space-y-1">
-                                                        <div className="flex items-center gap-2 text-xs">
-                                                            <span className="w-6 font-semibold text-red-500">HP:</span>
-                                                            <Progress value={hpPercentage} className="h-2 flex-grow" />
-                                                        </div>
-                                                        <div className="flex items-center gap-2 text-xs">
-                                                            <span className="w-6 font-semibold text-blue-500">MP:</span>
-                                                            <Progress value={mpPercentage} className="h-2 flex-grow" />
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </TooltipTrigger>
-                                            <TooltipContent side="right">
-                                                <p>HP: {student.hp} / {student.maxHp}</p>
-                                                <p>MP: {student.mp} / {student.maxMp}</p>
-                                            </TooltipContent>
-                                        </Tooltip>
-                                    )
-                                })}
-                            </div>
-                    </ScrollArea>
-                </CardContent>
-            </Card>
-        </TooltipProvider>
-    );
 }
