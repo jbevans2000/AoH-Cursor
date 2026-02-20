@@ -51,16 +51,16 @@ interface DuelState {
     readyForNextRound?: string[]; // New: Tracks players ready for next round
 }
 
-const DuelPlayerCard = ({ player, answers, isCurrentUser, questionCount, isSuddenDeath, numNormalQuestions }: { 
-    player: Student | null, 
-    answers: number[], 
-    isCurrentUser: boolean, 
+const DuelPlayerCard = ({ player, answers, isCurrentUser, questionCount, isSuddenDeath, numNormalQuestions }: {
+    player: Student | null,
+    answers: number[],
+    isCurrentUser: boolean,
     questionCount: number,
     isSuddenDeath: boolean,
     numNormalQuestions: number,
 }) => {
     if (!player) return <Skeleton className="h-24 w-full" />;
-    
+
     const answerIndexOffset = isSuddenDeath ? numNormalQuestions : 0;
     const currentAnswers = answers.slice(answerIndexOffset);
 
@@ -102,7 +102,7 @@ const CountdownTimer = ({ expiryTimestamp }: { expiryTimestamp: Timestamp | unde
 
         return () => clearInterval(interval);
     }, [expiryTimestamp]);
-    
+
     const isUrgent = timeLeft <= 10 && timeLeft > 0;
 
     if (isUrgent) {
@@ -123,8 +123,8 @@ const CountdownTimer = ({ expiryTimestamp }: { expiryTimestamp: Timestamp | unde
     );
 };
 
-const AudioPlayer = ({ duel, musicUrl, audioRef, onFirstInteraction }: { 
-    duel: DuelState | null; 
+const AudioPlayer = ({ duel, musicUrl, audioRef, onFirstInteraction }: {
+    duel: DuelState | null;
     musicUrl: string;
     audioRef: React.RefObject<HTMLAudioElement>;
     onFirstInteraction: () => void;
@@ -154,7 +154,7 @@ const AudioPlayer = ({ duel, musicUrl, audioRef, onFirstInteraction }: {
         if (volume <= 50) return <Volume1 className="h-6 w-6" />;
         return <VolumeIcon className="h-6 w-6" />;
     };
-    
+
     const handleVolumeChange = (value: number[]) => {
         onFirstInteraction();
         const newVolume = value[0];
@@ -194,7 +194,7 @@ export default function DuelPage() {
     const params = useParams();
     const duelId = params.id as string;
     const { toast } = useToast();
-    
+
     const [user, setUser] = useState<User | null>(null);
     const [duel, setDuel] = useState<DuelState | null>(null);
     const [challenger, setChallenger] = useState<Student | null>(null);
@@ -202,7 +202,7 @@ export default function DuelPage() {
     const [teacherUid, setTeacherUid] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [showQuestion, setShowQuestion] = useState(false);
-    
+
     const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
     const [hasAnswered, setHasAnswered] = useState(false);
     const [duelSettings, setDuelSettings] = useState<DuelSettings | null>(null);
@@ -214,7 +214,7 @@ export default function DuelPage() {
     // New state for user-driven round progression
     const [iAmReadyForNextRound, setIAmReadyForNextRound] = useState(false);
     const [isAdvancing, setIsAdvancing] = useState(false);
-    
+
     const musicUrl = "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Sound%20FX%2FDuel%20Fanfare.mp3?alt=media&token=77fe55fe-5ebd-4f24-8329-2d0a128b3bf3";
 
     const onFirstInteraction = () => {
@@ -263,31 +263,31 @@ export default function DuelPage() {
 
         const winnerRef = doc(db, 'teachers', teacherUid, 'students', winnerUid);
         const loserRef = doc(db, 'teachers', teacherUid, 'students', loserUid);
-        
+
         if (isDrawByExhaustion) {
             const xpGained = duelSettings.rewardXp;
             const goldGained = duelSettings.rewardGold;
-            
+
             // Give full rewards to both players in a draw
             transaction.update(winnerRef, { xp: increment(xpGained), gold: increment(goldGained) });
             transaction.update(loserRef, { xp: increment(xpGained), gold: increment(goldGained) });
-            
-            transaction.update(duelRef, { status: 'summary_ready', isDraw: true, winnerUid: null, loserUid: null, forfeiterUid: null }); 
+
+            transaction.update(duelRef, { status: 'summary_ready', isDraw: true, winnerUid: null, loserUid: null, forfeiterUid: null });
         } else {
             const winnerXpGained = duelSettings.rewardXp;
             const winnerGoldGained = duelSettings.rewardGold;
             transaction.update(winnerRef, { xp: increment(winnerXpGained), gold: increment(winnerGoldGained) });
-            
+
             if (!isForfeit) {
                 const loserXpGained = Math.floor(duelSettings.rewardXp / 2);
                 const loserGoldGained = Math.floor(duelSettings.rewardGold / 2);
                 transaction.update(loserRef, { xp: increment(loserXpGained), gold: increment(loserGoldGained) });
             }
-            
-            transaction.update(duelRef, { 
-                status: isForfeit ? 'abandoned' : 'summary_ready', 
-                winnerUid, 
-                loserUid, 
+
+            transaction.update(duelRef, {
+                status: isForfeit ? 'abandoned' : 'summary_ready',
+                winnerUid,
+                loserUid,
                 isDraw: false,
                 forfeiterUid: isForfeit ? loserUid : null
             });
@@ -295,13 +295,13 @@ export default function DuelPage() {
 
         transaction.update(winnerRef, { dailyDuelCount: increment(1) });
         transaction.update(loserRef, { dailyDuelCount: increment(1) });
-        
+
     }, [duel, teacherUid, duelSettings, duelRef]);
 
     const handleSubmitAnswer = useCallback(async (isTimeout = false) => {
         if (!user || !duelRef || hasAnswered || !teacherUid || !duel || !duelSettings) return;
         if (!isTimeout && selectedAnswer === null) return;
-        
+
         onFirstInteraction();
         setHasAnswered(true);
 
@@ -309,7 +309,7 @@ export default function DuelPage() {
             await runTransaction(db, async (transaction) => {
                 const duelDoc = await transaction.get(duelRef);
                 if (!duelDoc.exists()) throw new Error("Duel disappeared");
-                
+
                 const duelData = duelDoc.data() as DuelState;
                 const currentQuestion = duelData.questions?.[duelData.currentQuestionIndex];
                 if (!currentQuestion) throw new Error("Question not found");
@@ -319,18 +319,18 @@ export default function DuelPage() {
 
                 const myAnswerIsCorrect = isTimeout ? false : selectedAnswer === currentQuestion.correctAnswerIndex;
                 const myAnswerValue = myAnswerIsCorrect ? 1 : 0;
-                
+
                 const newAnswers = [...myCurrentAnswers];
                 newAnswers[duelData.currentQuestionIndex] = myAnswerValue;
                 const answerPath = `answers.${user.uid}`;
-                
+
                 const opponentUid = user.uid === duelData.challengerUid ? duelData.opponentUid : duelData.challengerUid;
                 const opponentAnswers = duelData.answers?.[opponentUid] || [];
                 const opponentHasAnswered = opponentAnswers.length > duelData.currentQuestionIndex;
 
                 if (opponentHasAnswered) {
                     const updates: Partial<DuelState> = { [answerPath]: newAnswers, readyForNextRound: [] };
-                    
+
                     const numNormalQuestions = duelSettings.numNormalQuestions ?? 10;
                     const numSuddenDeathQuestions = duelSettings.numSuddenDeathQuestions ?? 10;
 
@@ -355,7 +355,7 @@ export default function DuelPage() {
                         if (isLastRegularQuestion) {
                             const myFinalScore = newAnswers.slice(0, numNormalQuestions).filter(a => a === 1).length;
                             const opponentFinalScore = opponentAnswers.slice(0, numNormalQuestions).filter(a => a === 1).length;
-                            
+
                             if (myFinalScore !== opponentFinalScore) {
                                 const winnerUid = myFinalScore > opponentFinalScore ? user.uid : opponentUid;
                                 const loserUid = winnerUid === user.uid ? opponentUid : user.uid;
@@ -398,22 +398,22 @@ export default function DuelPage() {
             await runTransaction(db, async (transaction) => {
                 const duelDocForTransaction = await transaction.get(duelRef);
                 if (!duelDocForTransaction.exists()) throw new Error("Duel disappeared.");
-                
+
                 const currentDuelData = duelDocForTransaction.data() as DuelState;
-                
+
                 const challengerRef = doc(db, 'teachers', teacherUid, 'students', currentDuelData.challengerUid);
                 const opponentRef = doc(db, 'teachers', teacherUid, 'students', currentDuelData.opponentUid);
-                
+
                 transaction.update(challengerRef, { inDuel: true });
                 transaction.update(opponentRef, { inDuel: true });
-                
-                const duelUpdates: Partial<DuelState> = { 
+
+                const duelUpdates: Partial<DuelState> = {
                     timerEndsAt: Timestamp.fromMillis(Date.now() + 60000),
                     questions: selectedQuestions,
                     currentQuestionIndex: 0,
                     answers: { [currentDuelData.challengerUid]: [], [currentDuelData.opponentUid]: [] }
                 };
-                
+
                 transaction.update(duelRef, duelUpdates);
             });
         } catch (e) {
@@ -421,7 +421,7 @@ export default function DuelPage() {
              toast({ variant: "destructive", title: "Error Starting Duel", description: "Could not deduct gold and start the duel." });
         }
     }, [teacherUid, duelRef, toast, duelSettings, user, challenger, opponent]);
-    
+
     const setPlayerDuelStatus = async (batch: any, playerUids: string[], inDuel: boolean) => {
         if (!teacherUid) return;
         playerUids.forEach(uid => {
@@ -432,13 +432,13 @@ export default function DuelPage() {
 
     useEffect(() => {
         if (!duelRef || !teacherUid) return;
-        
+
         const unsubscribe = onSnapshot(duelRef, async (docSnap) => {
             if (docSnap.exists()) {
                 const duelData = docSnap.data() as DuelState;
                 const prevStatus = duel?.status;
                 const prevQuestionIndex = duel?.currentQuestionIndex;
-                
+
                 if (prevQuestionIndex !== duelData.currentQuestionIndex) {
                     setHasAnswered(false);
                     setSelectedAnswer(null);
@@ -498,7 +498,7 @@ export default function DuelPage() {
             setIsAdvancing(false);
         }
     };
-    
+
     // Effect for the challenger to advance the round when both players are ready
     useEffect(() => {
         if (!duelRef || !duel || (duel.status !== 'round_result' && duel.status !== 'sudden_death') || !user || user.uid !== duel.challengerUid) return;
@@ -509,7 +509,7 @@ export default function DuelPage() {
 
         if (allReady) {
             const advanceRound = async () => {
-                await updateDoc(duelRef, { 
+                await updateDoc(duelRef, {
                     status: 'active',
                     currentQuestionIndex: duel.currentQuestionIndex + 1,
                     timerEndsAt: Timestamp.fromMillis(Date.now() + 60000),
@@ -520,13 +520,13 @@ export default function DuelPage() {
             advanceRound();
         }
     }, [duel, duelRef, user]);
-    
+
     // This effect handles the round timeout.
     useEffect(() => {
         if (!duel?.timerEndsAt || hasAnswered || (duel.status !== 'active' && duel.status !== 'sudden_death')) return;
 
         const timeUntilTimeout = duel.timerEndsAt.toDate().getTime() - Date.now();
-        
+
         const timeout = setTimeout(() => {
             if (!hasAnswered) {
               handleSubmitAnswer(true);
@@ -542,7 +542,7 @@ export default function DuelPage() {
             const challengerRef = doc(db, 'teachers', teacherUid, 'students', duel.challengerUid);
             const opponentRef = doc(db, 'teachers', teacherUid, 'students', duel.opponentUid);
             const [challengerSnap, opponentSnap, settings] = await Promise.all([
-                getDoc(challengerRef), 
+                getDoc(challengerRef),
                 getDoc(opponentRef),
                 getDuelSettings(teacherUid)
             ]);
@@ -553,7 +553,7 @@ export default function DuelPage() {
         };
         fetchPlayersAndSettings();
     }, [duel, teacherUid]);
-    
+
 
     useEffect(() => {
         if (duel?.status === 'active') {
@@ -565,7 +565,7 @@ export default function DuelPage() {
 
     const handleEndDuel = async () => {
         if (!duel || !teacherUid || !duelSettings || !user || !duelRef) return;
-        
+
         const opponentUid = user.uid === duel.challengerUid ? duel.opponentUid : duel.challengerUid;
 
         setIsLeaving(true);
@@ -583,7 +583,7 @@ export default function DuelPage() {
             setIsLeaving(false);
         }
     };
-    
+
     const handleCancelDuel = async () => {
         if (!duelRef) return;
         setIsLeaving(true);
@@ -596,21 +596,21 @@ export default function DuelPage() {
             setIsLeaving(false);
         }
     }
-    
+
     if (isLoading || !challenger || !opponent || !duelSettings || !duel) {
         return <div className="flex h-screen items-center justify-center bg-gray-900"><Loader2 className="h-16 w-16 animate-spin text-primary" /></div>;
     }
-    
+
     const isSuddenDeath = duel.isDraw ?? false;
     const numNormalQuestions = duelSettings?.numNormalQuestions ?? 10;
     const numSuddenDeathQuestions = duelSettings?.numSuddenDeathQuestions ?? 10;
     const currentQuestion = duel.questions ? duel.questions[duel.currentQuestionIndex] : null;
     const questionIndexForDisplay = isSuddenDeath ? duel.currentQuestionIndex - numNormalQuestions : duel.currentQuestionIndex;
     const questionCountForDisplay = isSuddenDeath ? numSuddenDeathQuestions : numNormalQuestions;
-    
+
     if (duel.status === 'pending') {
         return (
-            <div 
+            <div
                 className="flex h-screen items-center justify-center text-white"
                 style={{
                     backgroundImage: `url('https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Web%20Backgrounds%2Fu6169617522_Widescreen_fantasy-style_image_of_a_training_and__3e2d56a1-f725-4687-b023-8b1b8edf404a_2%20(1).png?alt=media&token=0d8359d5-fa1f-417f-b56f-7483cac5455d')`,
@@ -709,24 +709,24 @@ export default function DuelPage() {
             </div>
             <div className={cn("w-full max-w-4xl transition-opacity duration-500", showQuestion ? 'opacity-100' : 'opacity-0')}>
                 <div className="grid grid-cols-2 gap-4 mb-4">
-                    <DuelPlayerCard 
-                        player={challenger} 
-                        answers={duel.answers?.[duel.challengerUid] || []} 
-                        isCurrentUser={user?.uid === challenger?.uid} 
+                    <DuelPlayerCard
+                        player={challenger}
+                        answers={duel.answers?.[duel.challengerUid] || []}
+                        isCurrentUser={user?.uid === challenger?.uid}
                         questionCount={questionCountForDisplay}
                         isSuddenDeath={isSuddenDeath}
                         numNormalQuestions={numNormalQuestions}
                     />
-                    <DuelPlayerCard 
-                        player={opponent} 
-                        answers={duel.answers?.[duel.opponentUid] || []} 
-                        isCurrentUser={user?.uid === opponent?.uid} 
+                    <DuelPlayerCard
+                        player={opponent}
+                        answers={duel.answers?.[duel.opponentUid] || []}
+                        isCurrentUser={user?.uid === opponent?.uid}
                         questionCount={questionCountForDisplay}
                         isSuddenDeath={isSuddenDeath}
                         numNormalQuestions={numNormalQuestions}
                     />
                 </div>
-                
+
                 <Card className="bg-card/80 backdrop-blur-sm">
                     <CardHeader className="text-center">
                         <CardTitle>{isSuddenDeath ? "Sudden Death!" : `Question ${questionIndexForDisplay + 1}`}</CardTitle>
@@ -778,9 +778,9 @@ export default function DuelPage() {
                             <p className="text-muted-foreground">The correct answer was:</p>
                             <p className="font-bold text-xl">{currentQuestion.answers[currentQuestion.correctAnswerIndex]}</p>
                         </CardContent>
-                        <CardFooter>
+                        <CardFooter className="justify-center">
                             <Button onClick={handleContinue} disabled={iAmReadyForNextRound || isAdvancing}>
-                                {isAdvancing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                                {isAdvancing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                                 {iAmReadyForNextRound ? "Waiting for opponent..." : "Continue"}
                             </Button>
                         </CardFooter>
@@ -790,5 +790,3 @@ export default function DuelPage() {
         </div>
     )
 }
-  
-```
