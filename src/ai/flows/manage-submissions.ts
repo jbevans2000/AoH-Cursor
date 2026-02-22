@@ -18,11 +18,7 @@ interface GradeSubmissionInput {
     status: 'complete' | 'resubmit';
 }
 
-interface ActionResponse {
-    success: boolean;
-    message?: string;
-    error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function gradeSubmission(input: GradeSubmissionInput): Promise<ActionResponse> {
     const { teacherUid, studentUid, missionId, grade, feedback, xpAward, goldAward, status } = input;

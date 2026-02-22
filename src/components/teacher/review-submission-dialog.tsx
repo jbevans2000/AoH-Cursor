@@ -12,6 +12,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Send, RotateCcw, File as FileIcon, Star, Coins } from 'lucide-react';
 import { gradeSubmission } from '@/ai/flows/manage-submissions';
+import { sanitizeHtml } from '@/lib/sanitize';
 import RichTextEditor from './rich-text-editor';
 
 interface Submission {
@@ -124,7 +125,7 @@ export function ReviewSubmissionDialog({ isOpen, onOpenChange, student, submissi
                     <div className="flex flex-col space-y-4">
                         <h3 className="font-semibold">Student's Response</h3>
                         <ScrollArea className="h-full border rounded-md p-4 bg-secondary/50">
-                           <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: submissionContentHtml }} />
+                           <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(submissionContentHtml) }} />
                         </ScrollArea>
                         {submission.fileUrl && (
                             <Button asChild variant="outline">

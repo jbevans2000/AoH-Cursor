@@ -9,13 +9,7 @@ import { logGameEvent } from '@/lib/gamelog';
 import { logBoonTransaction } from '@/lib/transactions';
 import { handleLevelChange } from '@/lib/game-mechanics';
 import { logAvatarEvent, type AvatarLogEntry } from '@/lib/avatar-log';
-
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 interface PurchaseBoonInput {
     teacherUid: string;

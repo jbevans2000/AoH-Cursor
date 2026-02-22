@@ -30,7 +30,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import type { Permissions } from '@/app/teacher/profile/page';
+import type { Permissions } from '@/lib/teacher-types';
 import { createGuild, updateGuild, deleteGuild } from '@/ai/flows/manage-guilds';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';

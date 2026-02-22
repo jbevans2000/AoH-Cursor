@@ -8,12 +8,7 @@ import type { Student } from '@/lib/data';
 import { outOfCombatPowers } from '@/lib/out-of-combat-powers';
 import { logAvatarEvent } from '@/lib/avatar-log';
 import { handleLevelChange } from '@/lib/game-mechanics';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 interface UsePowerInput {
     teacherUid: string;

@@ -6,11 +6,7 @@
  */
 import { collection, deleteDoc, doc, getDocs, writeBatch, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-
-interface ActionResponse {
-    success: boolean;
-    error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function cleanupLiveBattle(teacherUid: string): Promise<ActionResponse> {
     if (!teacherUid) {

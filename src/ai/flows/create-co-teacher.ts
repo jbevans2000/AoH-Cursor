@@ -5,7 +5,7 @@
  */
 import { doc, getDoc, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { getAdminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 
 interface CreateCoTeacherInput {
   mainTeacherUid: string;
@@ -17,11 +17,7 @@ interface CreateCoTeacherInput {
   assignedGuildIds: string[]; // New: list of guild IDs
 }
 
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function createCoTeacherAccount(input: CreateCoTeacherInput): Promise<ActionResponse> {
   const { mainTeacherUid, mainTeacherName, inviteeName, inviteeEmail, password, permissions, assignedGuildIds } = input;
@@ -70,6 +66,9 @@ export async function createCoTeacherAccount(input: CreateCoTeacherInput): Promi
 
   } catch (error: any) {
     console.error('Error creating co-teacher account:', error);
+    if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+      return { success: false, error: 'Server configuration is missing. Co-teacher creation is unavailable.' };
+    }
     let errorMessage = 'An unexpected error occurred.';
     if (error.code === 'auth/email-already-exists') {
       errorMessage = 'An account with this email address already exists.';

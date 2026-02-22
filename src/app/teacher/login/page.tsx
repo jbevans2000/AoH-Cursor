@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,14 +14,14 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { School, Loader2, KeyRound, Mail, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { School, Loader2, KeyRound, Mail, ArrowLeft } from 'lucide-react';
 import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { doc, getDoc } from 'firebase/firestore';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { getGlobalSettings } from '@/ai/flows/manage-settings';
+import { getMasterAdminUid } from '@/lib/master-admin';
 
 export default function TeacherLoginPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -57,7 +57,8 @@ export default function TeacherLoginPage() {
         const adminSnap = await getDoc(adminRef);
 
         // Always allow the master admin to log in
-        if (settings.isMaintenanceModeOn && user.uid !== 'idl6dc7GX1UWUf6FJcn2XdZ2Hpp2' && !(settings.maintenanceWhitelist || []).includes(user.uid)) {
+        const masterAdminUid = getMasterAdminUid();
+        if (settings.isMaintenanceModeOn && user.uid !== masterAdminUid && !(settings.maintenanceWhitelist || []).includes(user.uid)) {
             await signOut(auth); // Sign out the non-whitelisted user
             throw new Error('MAINTENANCE_MODE');
         }
@@ -97,36 +98,40 @@ export default function TeacherLoginPage() {
         }
 
     } catch (error: any) {
-        if (error.message === 'MAINTENANCE_MODE') {
+        console.error('Teacher login error:', error);
+        if (error?.message === 'MAINTENANCE_MODE') {
             router.push('/maintenance');
-        } else if (error.code === 'auth/user-disabled') {
-            router.push('/teacher/account-deactivated');
-        } else {
-            console.error("Authentication Error Code:", error.code);
-            let description = 'An unexpected error occurred. Please try again.';
-            if (error.code) {
-                switch (error.code) {
-                    case 'auth/invalid-email':
-                        description = 'The email address you entered is not valid. Please check the format.';
-                        break;
-                    case 'auth/user-not-found':
-                    case 'auth/wrong-password':
-                    case 'auth/invalid-credential':
-                        description = 'Invalid email or password. Please check your credentials and try again.';
-                        break;
-                    case 'auth/network-request-failed':
-                        description = 'Network error. Please check your internet connection.';
-                        break;
-                    default:
-                        description = `An error occurred: ${error.message}`;
-                }
-            }
-            toast({
-                variant: 'destructive',
-                title: 'Authentication Failed',
-                description: description,
-            });
+            return;
         }
+        if (error?.code === 'auth/user-disabled') {
+            router.push('/teacher/account-deactivated');
+            return;
+        }
+        let description = typeof error?.message === 'string' ? error.message : 'An unexpected error occurred. Please try again.';
+        if (error?.code) {
+            switch (error.code) {
+                case 'auth/invalid-email':
+                    description = 'The email address you entered is not valid. Please check the format.';
+                    break;
+                case 'auth/user-not-found':
+                case 'auth/wrong-password':
+                case 'auth/invalid-credential':
+                    description = 'Invalid email or password. Please check your credentials and try again.';
+                    break;
+                case 'auth/network-request-failed':
+                    description = 'Network error. Please check your internet connection.';
+                    break;
+                default:
+                    if (description === 'An unexpected error occurred. Please try again.') {
+                        description = `An error occurred: ${error.message || error.code}`;
+                    }
+            }
+        }
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Failed',
+            description,
+        });
     } finally {
         setIsLoading(false);
     }
@@ -184,37 +189,51 @@ export default function TeacherLoginPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleLogin();
+              }}
+            >
+              <div className="space-y-2">
                 <Label htmlFor="email"><Mail className="inline-block mr-2 h-4 w-4" />Email</Label>
-                <Input 
-                    id="email" 
-                    type="email" 
-                    placeholder="teacher@example.com" 
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={isLoading || isResetting}
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="teacher@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={isLoading || isResetting}
+                  autoComplete="email"
                 />
-            </div>
-             <div className="space-y-2">
+              </div>
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                    <Label htmlFor="password"><KeyRound className="inline-block mr-2 h-4 w-4" />Password</Label>
-                     <button onClick={handlePasswordReset} disabled={isResetting || isLoading} className="text-xs text-black hover:underline focus:outline-none">
-                        Forgot your password?
-                    </button>
+                  <Label htmlFor="password"><KeyRound className="inline-block mr-2 h-4 w-4" />Password</Label>
+                  <button type="button" onClick={handlePasswordReset} disabled={isResetting || isLoading} className="text-xs text-black hover:underline focus:outline-none">
+                    Forgot your password?
+                  </button>
                 </div>
-                <Input 
-                    id="password" 
-                    type="password" 
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={isLoading || isResetting}
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={isLoading || isResetting}
+                  autoComplete="current-password"
                 />
-            </div>
-            <Button type="button" className="w-full" onClick={handleLogin} disabled={isLoading || isResetting}>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground ring-offset-background transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+                disabled={isLoading || isResetting}
+              >
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Login
-            </Button>
-             <div className="mt-4 text-center text-sm">
+              </button>
+            </form>
+            <div className="mt-4 text-center text-sm">
                 Don't have an account?{' '}
                 <Link href="/teacher/register" className="underline">
                     Register here
@@ -222,9 +241,11 @@ export default function TeacherLoginPage() {
             </div>
           </CardContent>
           <CardFooter>
-            <Button variant="outline" className="w-full" onClick={() => router.push('/')}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Return to Home Page
+            <Button variant="outline" className="w-full" asChild>
+                <Link href="/">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Return to Home Page
+                </Link>
             </Button>
           </CardFooter>
         </Card>

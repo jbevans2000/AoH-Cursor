@@ -2,12 +2,7 @@
 import { doc, updateDoc, getDoc, collection, addDoc, deleteDoc, query, where, writeBatch, getDocs, runTransaction, increment } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PatrolSettings, PatrolQuestion, PatrolSection } from '@/lib/patrols';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function getPatrolSettings(teacherUid: string): Promise<PatrolSettings> {
     const teacherRef = doc(db, 'teachers', teacherUid);

@@ -122,24 +122,15 @@ export default function SplashPage() {
             </div>
         </div>
 
-        {/* Footer placeholder to balance the layout */}
-        <div className="w-full max-w-5xl py-4 invisible">
-            <div className="container mx-auto flex flex-col sm:flex-row justify-between items-center text-sm">
-                <p>&copy; {new Date().getFullYear()} Academy of Heroes. All rights reserved.</p>
-                <div className="flex gap-4 mt-2 sm:mt-0">
-                    <Link href="/support" className="hover:text-white transition-colors">Support</Link>
-                    <Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
-                    <Link href="/terms-of-service" className="hover:text-white transition-colors">Terms of Service</Link>
-                </div>
-            </div>
-        </div>
+        {/* Spacer so footer stays at bottom */}
+        <div className="w-full max-w-5xl py-4 min-h-[80px]" aria-hidden />
       </main>
 
       {/* Footer */}
       <footer className="z-10 w-full max-w-5xl py-4 text-white/70 mx-auto">
-          <div className="container mx-auto flex flex-col sm:flex-row justify-between items-center text-sm">
+          <div className="container mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-sm">
             <p>&copy; {new Date().getFullYear()} Academy of Heroes. All rights reserved.</p>
-            <div className="flex items-center gap-4 mt-4 sm:mt-0">
+            <div className="flex items-center gap-4">
                 <Link href="https://www.facebook.com/profile.php?id=61579600810397" target="_blank" rel="noopener noreferrer" className="hover:opacity-80 transition-opacity">
                     <Image src="https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/social%20icons%2F5841491.png?alt=media&token=f429cb50-dc5a-4e9a-bfeb-55dcc10a8a0f" alt="Facebook" width={24} height={24} />
                 </Link>

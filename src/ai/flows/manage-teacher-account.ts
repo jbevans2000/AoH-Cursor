@@ -3,15 +3,10 @@
 /**
  * @fileOverview A secure, server-side flow for admin-only actions on teacher accounts.
  */
-import { getAdminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function updateTeacherEmail({ teacherUid, newEmail }: { teacherUid: string; newEmail: string }): Promise<ActionResponse> {
     if (!teacherUid || !newEmail) {
@@ -29,6 +24,9 @@ export async function updateTeacherEmail({ teacherUid, newEmail }: { teacherUid:
         return { success: true, message: 'Teacher email has been updated successfully.' };
     } catch (error: any) {
         console.error("Error updating teacher email:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         if (error.code === 'auth/email-already-exists') {
             return { success: false, error: 'This email address is already in use by another account.' };
         }
@@ -52,6 +50,9 @@ export async function updateTeacherPassword({ teacherUid, newPassword }: { teach
         return { success: true, message: 'Teacher password has been updated successfully.' };
     } catch (error: any) {
         console.error("Error updating teacher password:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: error.message || 'An unknown server error occurred.' };
     }
 }

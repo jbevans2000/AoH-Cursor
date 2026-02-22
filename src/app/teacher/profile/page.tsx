@@ -46,8 +46,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useGuild } from '@/context/GuildContext';
 import type { Guild } from '@/lib/data';
+import { allPermissions, type Permissions } from '@/lib/teacher-types';
 import Link from 'next/link';
-
 
 interface TeacherProfile {
     name: string;
@@ -65,25 +65,6 @@ interface TeacherProfile {
     permissions?: Permissions;
     assignedGuildIds?: string[];
 }
-
-const allPermissions = {
-    canEditProfile: { label: "Edit Profile", default: true },
-    canManageQuests: { label: "Manage Quests & Chapters", default: true },
-    canManageBattles: { label: "Manage Boss Battles", default: true },
-    canManageRewards: { label: "Manage Guild Rewards Store", default: true },
-    canManageStudents: { label: "Manage Students (Edit, Award, etc.)", default: true },
-    canManageCompanies: { label: "Manage Companies", default: true },
-    canManageDuels: { label: "Manage Training Grounds", default: true },
-    canManageTools: { label: "Use Classroom Tools", default: true },
-    canAccessGuildHall: { label: "Access The Guild Hall", default: true },
-    canManageSpecialMissions: { label: "Manage Special Missions", default: true },
-    canSetDailyReminder: { label: "Set Daily Reminder", default: true },
-    canManageSharedContent: { label: "Share Content to Royal Library", default: true },
-    canBulkAddStudents: { label: "Bulk Add Students", default: false },
-    canDeleteStudents: { label: "Retire Heroes (Delete Students)", default: false },
-};
-
-export type Permissions = Record<keyof typeof allPermissions, boolean>;
 
 interface CoTeacher extends TeacherProfile {
     id: string;

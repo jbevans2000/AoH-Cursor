@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { StaticPage } from '@/lib/data';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -95,7 +96,7 @@ export default function StaticViewerPage() {
                             <CardTitle className="text-4xl font-headline text-center">{page.title}</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: page.content }} />
+                            <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(page.content) }} />
                         </CardContent>
                         {page.showPrintButton && (
                             <CardFooter className="justify-center">

@@ -3,12 +3,7 @@
 
 import { collection, getDocs, writeBatch, doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-
-interface ActionResponse {
-    success: boolean;
-    error?: string;
-    message?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function clearAllForumTopics({ teacherUid }: { teacherUid: string }): Promise<ActionResponse> {
     if (!teacherUid) {

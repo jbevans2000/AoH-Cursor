@@ -2,11 +2,7 @@
 
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-
-interface ActionResponse {
-  success: boolean;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 const notepadRef = doc(db, 'settings', 'admin_notepad');
 

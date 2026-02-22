@@ -45,7 +45,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { ChallengeDialog } from '@/components/dashboard/challenge-dialog';
-import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
+import { getDuelSettings, type DuelSettings } from '@/lib/duel-settings-client';
 import { getPatrolSettings, type PatrolSettings } from '@/ai/flows/manage-patrols';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { AvatarLogDialog } from '@/components/dashboard/avatar-log-dialog';

@@ -1,8 +1,60 @@
 'use server';
 
-import { getAdminAuth } from '@/lib/firebaseAdmin';
-import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { getAdminAuth, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import type { ActionResponse } from '@/lib/action-response';
+
+export interface ValidateCoTeacherInviteResult {
+  isValid: boolean;
+  invitationId?: string;
+  inviteeName?: string;
+  inviteeEmail?: string;
+  mainTeacherUid?: string;
+  mainTeacherName?: string;
+  permissions?: Record<string, unknown>;
+  assignedGuildIds?: string[];
+  error?: string;
+}
+
+/**
+ * Validates a co-teacher invite token. Invitations are stored in Firestore
+ * at coTeacherInvitations/{token} with mainTeacherUid, mainTeacherName,
+ * inviteeName, inviteeEmail, permissions, assignedGuildIds.
+ */
+export async function validateCoTeacherInvite(token: string): Promise<ValidateCoTeacherInviteResult> {
+  if (!token?.trim()) {
+    return { isValid: false, error: 'No invitation token provided.' };
+  }
+  try {
+    const inviteRef = doc(db, 'coTeacherInvitations', token.trim());
+    const inviteSnap = await getDoc(inviteRef);
+    if (!inviteSnap.exists()) {
+      return { isValid: false, error: 'This invitation is invalid or has expired.' };
+    }
+    const data = inviteSnap.data();
+    const mainTeacherUid = data?.mainTeacherUid;
+    const mainTeacherName = data?.mainTeacherName;
+    const inviteeName = data?.inviteeName;
+    const inviteeEmail = data?.inviteeEmail;
+    if (!mainTeacherUid || !inviteeName || !inviteeEmail) {
+      return { isValid: false, error: 'This invitation is missing required information.' };
+    }
+    return {
+      isValid: true,
+      invitationId: inviteSnap.id,
+      inviteeName,
+      inviteeEmail,
+      mainTeacherUid,
+      mainTeacherName: mainTeacherName ?? '',
+      permissions: data?.permissions ?? {},
+      assignedGuildIds: Array.isArray(data?.assignedGuildIds) ? data.assignedGuildIds : [],
+    };
+  } catch (err) {
+    console.error('validateCoTeacherInvite error:', err);
+    return { isValid: false, error: 'Failed to validate invitation.' };
+  }
+}
 
 interface CreateCoTeacherInput {
     mainTeacherUid: string;
@@ -10,12 +62,6 @@ interface CreateCoTeacherInput {
     inviteeName: string;
     inviteeEmail: string;
     password:  string;
-}
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
 }
 
 export async function createCoTeacherAccount(input: CreateCoTeacherInput): Promise<ActionResponse> {
@@ -62,6 +108,9 @@ export async function createCoTeacherAccount(input: CreateCoTeacherInput): Promi
 
   } catch (error: any) {
     console.error('Error creating co-teacher account:', error);
+    if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+      return { success: false, error: 'Server configuration is missing. Co-teacher creation is unavailable.' };
+    }
     let errorMessage = 'An unexpected error occurred.';
     if (error.code === 'auth/email-already-exists') {
       errorMessage = 'An account with this email address already exists. They cannot be invited as a co-teacher if they already have an account.';

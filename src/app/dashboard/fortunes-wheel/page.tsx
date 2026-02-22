@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { ArrowLeft, Loader2, Dices, Coins, Star } from 'lucide-react';
 import Image from 'next/image';
 import { spinFortunesWheel } from '@/ai/flows/fortunes-wheel';
-import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
+import { getDuelSettings, type DuelSettings } from '@/lib/duel-settings-client';
 
 const rewardsTable = [
     { outcome: "Jackpot!", goldMultiplier: "5x", xpMultiplier: "5x", probability: 1, image: "https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(26).png?alt=media&token=f97e96f1-d718-4cc3-afcc-ef6c2723e9ed" },

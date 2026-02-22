@@ -17,7 +17,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { TopicReplies } from '@/app/teacher/forum/topic-replies';
+import { TopicReplies } from '@/components/forum/topic-replies';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 

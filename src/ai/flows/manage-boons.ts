@@ -7,12 +7,7 @@ import { db } from '@/lib/firebase';
 import type { Boon, BoonEffect } from '@/lib/boons';
 import { logGameEvent } from '@/lib/gamelog';
 import { logBoonTransaction } from '@/lib/transactions';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 const defaultBoons = [
   {

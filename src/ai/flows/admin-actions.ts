@@ -10,14 +10,9 @@
  * @fileOverview A secure, server-side flow for admin-only actions like deleting users.
  */
 import { doc, writeBatch, updateDoc, collection, getDocs, query, where } from 'firebase/firestore';
-import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin'; // Use lazy getter
+import { getAdminAuth, getAdminDb, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin'; // Use lazy getter
 import { db } from '@/lib/firebase'; // Client-side for batch writes
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 // This function now handles both Firestore data deletion AND Auth account deletion.
 export async function deleteStudentData({ teacherUid, studentUid }: { teacherUid: string, studentUid: string }): Promise<ActionResponse> {
@@ -48,7 +43,9 @@ export async function deleteStudentData({ teacherUid, studentUid }: { teacherUid
 
     } catch (error: any) {
         console.error("Error deleting student data and auth user:", error);
-        // Provide more specific error messages
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         if (error.code === 'auth/user-not-found') {
             return { success: false, error: 'The student\'s login account was not found, but their game data has been deleted. Please remove them manually from the Firebase Authentication console.' };
         }
@@ -114,6 +111,9 @@ export async function deleteTeacher(teacherUid: string): Promise<ActionResponse>
         return { success: true, message: "Teacher data and account have been deleted." };
     } catch (error: any) {
         console.error("Error deleting teacher data:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: error.message || 'An unknown error occurred while deleting the teacher data.' };
     }
 }
@@ -183,6 +183,9 @@ export async function toggleTeacherAccountStatus({ teacherUid, disable }: { teac
 
     } catch (error: any) {
         console.error("Error toggling account status:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: error.message || 'An unknown error occurred.' };
     }
 }

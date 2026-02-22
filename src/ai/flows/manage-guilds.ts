@@ -11,10 +11,7 @@ export interface Guild {
     createdAt?: any;
 }
 
-interface ActionResponse {
-  success: boolean;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function createGuild(teacherUid: string, name: string): Promise<ActionResponse> {
     if (!teacherUid || !name.trim()) {

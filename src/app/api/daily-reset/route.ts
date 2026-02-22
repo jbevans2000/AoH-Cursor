@@ -1,18 +1,25 @@
-
 import { NextResponse } from 'next/server';
-import { getAdminDb } from '@/lib/firebaseAdmin';
+import { getAdminDb, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDailyResetSettings, logDailyResetEvent } from '@/ai/flows/manage-daily-reset';
 import { logGameEvent } from '@/lib/gamelog';
 
 export async function GET(request: Request) {
-  // Security check: Ensure this request is from Cloud Scheduler with an OIDC token.
-  // This check ensures that unauthenticated requests are blocked,
-  // as only the configured Cloud Scheduler job will add the Authorization header.
   const authorizationHeader = request.headers.get('Authorization');
   if (!authorizationHeader || !authorizationHeader.startsWith('Bearer ')) {
-     console.warn('Unauthorized attempt to run daily reset job. Missing or invalid Authorization header.');
-     return new NextResponse('Unauthorized', { status: 401 });
+    console.warn('Unauthorized attempt to run daily reset job. Missing or invalid Authorization header.');
+    return new NextResponse('Unauthorized', { status: 401 });
+  }
+
+  let adminDb;
+  try {
+    adminDb = getAdminDb();
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+      return NextResponse.json({ success: false, error: 'Firebase Admin credentials not configured.' }, { status: 503 });
+    }
+    throw err;
   }
 
   const settings = await getDailyResetSettings();
@@ -22,8 +29,6 @@ export async function GET(request: Request) {
     await logDailyResetEvent({ status: 'Skipped', message });
     return NextResponse.json({ success: true, message });
   }
-
-  const adminDb = getAdminDb();
   let totalStudentsReset = 0;
   let totalTeachersProcessed = 0;
   let failedTeacherInfo: string[] = [];

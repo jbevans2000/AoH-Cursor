@@ -34,7 +34,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { getDuelSettings, type DuelSettings } from '@/ai/flows/manage-duels';
+import { getDuelSettings, type DuelSettings } from '@/lib/duel-settings-client';
 import { ChallengeDialog } from '@/components/dashboard/challenge-dialog';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';

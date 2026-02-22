@@ -3,16 +3,11 @@
 /**
  * @fileOverview Server-side functions for managing duel question sections, using the Firebase Admin SDK for reliability.
  */
-import { getAdminDb } from '@/lib/firebaseAdmin';
+import { getAdminDb, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 import { FieldValue } from 'firebase-admin/firestore';
 import type { DuelSettings, DuelQuestionSection, DuelQuestion } from '@/lib/duels';
 import { logDailyResetEvent } from './manage-daily-reset';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 // === SECTION MANAGEMENT ===
 
@@ -39,6 +34,9 @@ export async function createDuelSection(input: CreateSectionInput): Promise<Acti
         return { success: true };
     } catch (error: any) {
         console.error('Error creating duel section:', error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: error.message || 'Failed to create section.' };
     }
 }
@@ -60,6 +58,9 @@ export async function updateDuelSection(input: UpdateSectionInput): Promise<Acti
         return { success: true };
     } catch (error: any) {
         console.error('Error updating duel section:', error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: error.message || 'Failed to update section.' };
     }
 }
@@ -111,50 +112,61 @@ export async function toggleDuelSectionActive(input: ToggleSectionActiveInput): 
         return { success: true };
     } catch (error: any) {
         console.error('Error toggling section active state:', error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: error.message || 'Failed to update section state.' };
     }
 }
 
 // === SETTINGS MANAGEMENT ===
 
-export async function getDuelSettings(teacherUid: string): Promise<DuelSettings> {
-    const db = getAdminDb();
-    const teacherRef = db.doc(`teachers/${teacherUid}`);
-    const teacherSnap = await teacherRef.get();
+const DEFAULT_DUEL_SETTINGS: DuelSettings = {
+    rewardXp: 25,
+    rewardGold: 10,
+    isDuelsEnabled: true,
+    dailyDuelLimit: 5,
+    isDailyLimitEnabled: true,
+    includeDuelsInDailyTraining: true,
+    numNormalQuestions: 10,
+    numSuddenDeathQuestions: 10,
+    dailyTrainingXpReward: 50,
+    dailyTrainingGoldReward: 25,
+    isDailyTrainingEnabled: true,
+    isFortunesWheelEnabled: true,
+};
 
-    if (teacherSnap.exists) {
-        const data = teacherSnap.data();
-        // Provide default values if they don't exist
-        return { 
-            rewardXp: data?.duelSettings?.rewardXp ?? 25, 
-            rewardGold: data?.duelSettings?.rewardGold ?? 10,
-            isDuelsEnabled: data?.duelSettings?.isDuelsEnabled ?? true,
-            dailyDuelLimit: data?.duelSettings?.dailyDuelLimit ?? 5,
-            isDailyLimitEnabled: data?.duelSettings?.isDailyLimitEnabled ?? true,
-            includeDuelsInDailyTraining: data?.duelSettings?.includeDuelsInDailyTraining ?? true,
-            numNormalQuestions: data?.duelSettings?.numNormalQuestions ?? 10,
-            numSuddenDeathQuestions: data?.duelSettings?.numSuddenDeathQuestions ?? 10,
-            dailyTrainingXpReward: data?.duelSettings?.dailyTrainingXpReward ?? 50,
-            dailyTrainingGoldReward: data?.duelSettings?.dailyTrainingGoldReward ?? 25,
-            isDailyTrainingEnabled: data?.duelSettings?.isDailyTrainingEnabled ?? true,
-            isFortunesWheelEnabled: data?.duelSettings?.isFortunesWheelEnabled ?? true,
-        };
+export async function getDuelSettings(teacherUid: string): Promise<DuelSettings> {
+    try {
+        const db = getAdminDb();
+        const teacherRef = db.doc(`teachers/${teacherUid}`);
+        const teacherSnap = await teacherRef.get();
+
+        if (teacherSnap.exists) {
+            const data = teacherSnap.data();
+            return {
+                rewardXp: data?.duelSettings?.rewardXp ?? 25,
+                rewardGold: data?.duelSettings?.rewardGold ?? 10,
+                isDuelsEnabled: data?.duelSettings?.isDuelsEnabled ?? true,
+                dailyDuelLimit: data?.duelSettings?.dailyDuelLimit ?? 5,
+                isDailyLimitEnabled: data?.duelSettings?.isDailyLimitEnabled ?? true,
+                includeDuelsInDailyTraining: data?.duelSettings?.includeDuelsInDailyTraining ?? true,
+                numNormalQuestions: data?.duelSettings?.numNormalQuestions ?? 10,
+                numSuddenDeathQuestions: data?.duelSettings?.numSuddenDeathQuestions ?? 10,
+                dailyTrainingXpReward: data?.duelSettings?.dailyTrainingXpReward ?? 50,
+                dailyTrainingGoldReward: data?.duelSettings?.dailyTrainingGoldReward ?? 25,
+                isDailyTrainingEnabled: data?.duelSettings?.isDailyTrainingEnabled ?? true,
+                isFortunesWheelEnabled: data?.duelSettings?.isFortunesWheelEnabled ?? true,
+            };
+        }
+        return { ...DEFAULT_DUEL_SETTINGS };
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { ...DEFAULT_DUEL_SETTINGS };
+        }
+        throw err;
     }
-    // Default values if settings document doesn't exist
-    return { 
-        rewardXp: 25, 
-        rewardGold: 10, 
-        isDuelsEnabled: true, 
-        dailyDuelLimit: 5, 
-        isDailyLimitEnabled: true,
-        includeDuelsInDailyTraining: true,
-        numNormalQuestions: 10,
-        numSuddenDeathQuestions: 10,
-        dailyTrainingXpReward: 50,
-        dailyTrainingGoldReward: 25,
-        isDailyTrainingEnabled: true,
-        isFortunesWheelEnabled: true,
-    };
 }
 
 interface UpdateDuelSettingsInput {
@@ -177,6 +189,9 @@ export async function updateDuelSettings(input: UpdateDuelSettingsInput): Promis
         return { success: true, message: 'Duel settings updated.' };
     } catch (error: any) {
         console.error("Error updating duel settings:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: error.message || 'Failed to update settings.' };
     }
 }
@@ -223,6 +238,9 @@ export async function resetAllDuelStatuses(teacherUid: string, initiatedBy: 'tea
         return { success: true, message: 'All student duel statuses and counts have been reset.' };
     } catch (error: any) {
         console.error("Error resetting duel statuses:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
          if (initiatedBy !== 'cron') {
             await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Duels) by ${teacherName} failed: ${error.message}` });
         }
@@ -269,6 +287,9 @@ export async function resetAllDailyTrainings(teacherUid: string, initiatedBy: 't
         return { success: true, message: 'All student Daily Training sessions have been reset.' };
     } catch (error: any) {
         console.error("Error resetting daily trainings:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         if (initiatedBy !== 'cron') {
             await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Training) by ${teacherName} failed: ${error.message}` });
         }
@@ -280,8 +301,16 @@ export async function resetAllWheelSpins(teacherUid: string, initiatedBy: 'teach
     if (!teacherUid) {
         return { success: false, error: 'Teacher UID is required.' };
     }
-    
-    const db = getAdminDb();
+    let db;
+    try {
+        db = getAdminDb();
+    } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
+        throw err;
+    }
     let teacherName = teacherUid;
     try {
         const teacherRef = db.doc(`teachers/${teacherUid}`);
@@ -315,6 +344,9 @@ export async function resetAllWheelSpins(teacherUid: string, initiatedBy: 'teach
         return { success: true, message: 'All student Fortune\'s Wheel spins have been reset.' };
     } catch (error: any) {
         console.error("Error resetting wheel spins:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
          if (initiatedBy !== 'cron') {
             await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Wheel) by ${teacherName} failed: ${error.message}` });
         }
@@ -327,8 +359,16 @@ export async function resetAllPatrolCounts(teacherUid: string, initiatedBy: 'tea
     if (!teacherUid) {
         return { success: false, error: 'Teacher UID is required.' };
     }
-    
-    const db = getAdminDb();
+    let db;
+    try {
+        db = getAdminDb();
+    } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
+        throw err;
+    }
     let teacherName = teacherUid;
     try {
          const teacherRef = db.doc(`teachers/${teacherUid}`);
@@ -362,6 +402,9 @@ export async function resetAllPatrolCounts(teacherUid: string, initiatedBy: 'tea
         return { success: true, message: 'All student Daily Patrol counts have been reset.' };
     } catch (error: any) {
         console.error("Error resetting patrol counts:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         if (initiatedBy !== 'cron') {
             await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Patrols) by ${teacherName} failed: ${error.message}` });
         }
@@ -373,8 +416,16 @@ export async function resetAllChapterCompletions(teacherUid: string, initiatedBy
     if (!teacherUid) {
         return { success: false, error: 'Teacher UID is required.' };
     }
-    
-    const db = getAdminDb();
+    let db;
+    try {
+        db = getAdminDb();
+    } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
+        throw err;
+    }
     let teacherName = teacherUid;
     try {
         const teacherRef = db.doc(`teachers/${teacherUid}`);
@@ -408,6 +459,9 @@ export async function resetAllChapterCompletions(teacherUid: string, initiatedBy
         return { success: true, message: 'All student chapter completion daily counts have been reset.' };
     } catch (error: any) {
         console.error("Error resetting chapter completions:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
          if (initiatedBy !== 'cron') {
             await logDailyResetEvent({ status: 'Failure', message: `Manual Reset (Chapters) by ${teacherName} failed: ${error.message}` });
         }
@@ -420,8 +474,16 @@ export async function resetAllDailies(teacherUid: string): Promise<ActionRespons
     if (!teacherUid) {
         return { success: false, error: 'Teacher UID is required.' };
     }
-
-    const db = getAdminDb();
+    let db;
+    try {
+        db = getAdminDb();
+    } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
+        throw err;
+    }
     let teacherName = teacherUid;
     try {
         const teacherRef = db.doc(`teachers/${teacherUid}`);
@@ -454,6 +516,9 @@ export async function resetAllDailies(teacherUid: string): Promise<ActionRespons
 
     } catch (error: any) {
         console.error("Error resetting all dailies:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         await logDailyResetEvent({ status: 'Failure', message: `Manual "Reset All Dailies" for ${teacherName} failed: ${error.message}` });
         return { success: false, error: error.message || 'An unexpected error occurred while resetting activities.' };
     }

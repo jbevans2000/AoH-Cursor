@@ -14,11 +14,7 @@ interface UsePowerInput {
     powerName: string;
 }
 
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function usePatrolPower(input: UsePowerInput): Promise<ActionResponse> {
     const { teacherUid, studentUid, powerName } = input;

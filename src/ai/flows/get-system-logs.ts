@@ -4,8 +4,7 @@
  * @fileOverview A server-side flow for fetching system health logs.
  */
 import { Logging } from '@google-cloud/logging';
-import { getAdminDb } from '@/lib/firebaseAdmin';
-import serviceAccount from '../../lib/firebase-admin-creds.json';
+import { getAdminDb, getServiceAccount, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 
 interface LogEntry {
     timestamp: string;
@@ -14,13 +13,19 @@ interface LogEntry {
     message: string;
 }
 
-const logging = new Logging({
-    projectId: serviceAccount.project_id,
-    credentials: {
-        client_email: serviceAccount.client_email,
-        private_key: serviceAccount.private_key,
-    },
-});
+function getLoggingClient(): Logging {
+    const serviceAccount = getServiceAccount();
+    if (!serviceAccount) {
+        throw new Error(FIREBASE_ADMIN_CREDS_MISSING);
+    }
+    return new Logging({
+        projectId: serviceAccount.project_id,
+        credentials: {
+            client_email: serviceAccount.client_email,
+            private_key: serviceAccount.private_key,
+        },
+    });
+}
 
 async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'>[] | null): Promise<LogEntry[]> {
     const threeDaysAgo = new Date();
@@ -42,6 +47,7 @@ async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'
     const filter = [logName, resourceType, severityFilter, timestampFilter].filter(Boolean).join(' AND ');
 
     try {
+        const logging = getLoggingClient();
         const entries = await logging.getEntries({
             filter: filter,
             pageSize: 100,
@@ -70,7 +76,7 @@ async function getCloudRunLogs(severities?: Omit<LogEntry['severity'], 'DEFAULT'
 
 async function getDailyResetFailures(): Promise<LogEntry[]> {
     try {
-        const adminDb = getAdminDb();
+        const adminDb = getAdminDb(); // throws if creds missing
         const logCollectionRef = adminDb.collection('settings/dailyReset/log');
         const q = logCollectionRef.where('status', '==', 'Failure').orderBy('timestamp', 'desc').limit(20);
         
@@ -85,7 +91,11 @@ async function getDailyResetFailures(): Promise<LogEntry[]> {
                 source: 'Daily Reset',
             };
         });
-    } catch (error) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return [];
+        }
         console.error("Failed to fetch daily reset failures:", error);
         return [];
     }

@@ -3,6 +3,11 @@
 /**
  * @fileOverview A server-side flow for managing global application settings.
  * This is for admin use only.
+ *
+ * Uses the client Firestore SDK (db from @/lib/firebase) intentionally so that
+ * settings/document reads run with the same Firebase project and rules as the
+ * client. Do not switch to Admin SDK here without updating Firestore security
+ * rules and deployment context.
  */
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';

@@ -20,6 +20,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { approveHubSubmission, rejectHubSubmission } from '@/ai/flows/manage-library-submissions';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 
@@ -48,13 +49,13 @@ const ContentRenderer = ({ htmlContent }: { htmlContent: string }) => {
 
     return (
         <div>
-            <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: textPart }} />
+            <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(textPart) }} />
             {videoParts.length > 0 && (
                 <div className="mt-6 space-y-4">
                     <Separator />
                     <h4 className="font-bold text-lg">Embedded Videos</h4>
                     {videoParts.map((videoHtml, index) => (
-                        <div key={index} dangerouslySetInnerHTML={{ __html: videoHtml }} />
+                        <div key={index} dangerouslySetInnerHTML={{ __html: sanitizeHtml(videoHtml) }} />
                     ))}
                 </div>
             )}

@@ -12,10 +12,12 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function LoginPage() {
   const [showStudentLogin, setShowStudentLogin] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   
   return (
     <div
@@ -38,12 +40,12 @@ export default function LoginPage() {
           </CardHeader>
           <CardContent className="space-y-6">
             
-            <Link href="/register" passHref>
-                <Button size="lg" className="w-full text-lg py-8">
+            <Button size="lg" className="w-full text-lg py-8" asChild>
+                <Link href="/register">
                     <UserPlus className="mr-3 h-6 w-6" />
                     Forge Your Hero & Join a Guild
-                </Button>
-            </Link>
+                </Link>
+            </Button>
             
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
@@ -61,10 +63,15 @@ export default function LoginPage() {
                     <LogIn className="mr-3 h-6 w-6" />
                     Login as Existing Hero
                 </Button>
-            ) : (
+            ) : mounted ? (
                 <div className="animate-in fade-in-50">
                     <h3 className="text-center font-headline text-lg mb-2">Existing Hero Login</h3>
                     <LoginForm />
+                </div>
+            ) : (
+                <div className="animate-in fade-in-50">
+                    <h3 className="text-center font-headline text-lg mb-2">Existing Hero Login</h3>
+                    <p className="text-center text-muted-foreground text-sm">Loading…</p>
                 </div>
             )}
 
@@ -79,29 +86,29 @@ export default function LoginPage() {
               </div>
             </div>
             <div className="grid grid-cols-1 gap-4">
-                <Link href="/teacher/login" passHref>
-                    <Button size="lg" className="w-full text-lg py-6 bg-blue-600 hover:bg-blue-700">
+                <Button size="lg" className="w-full text-lg py-6 bg-blue-600 hover:bg-blue-700" asChild>
+                    <Link href="/teacher/login">
                         <School className="mr-3 h-6 w-6" />
                         Guild Leader's Login
-                    </Button>
-                </Link>
-                 <Link href="/teacher/register" passHref>
-                    <Button size="lg" variant="secondary" className="w-full text-lg py-6">
+                    </Link>
+                </Button>
+                <Button size="lg" variant="secondary" className="w-full text-lg py-6" asChild>
+                    <Link href="/teacher/register">
                         <UserCheck className="mr-3 h-6 w-6" />
                         Guild Leader's Registration
-                    </Button>
-                </Link>
+                    </Link>
+                </Button>
             </div>
 
           </CardContent>
         </Card>
          <div className="text-center mt-4">
-            <Link href="/" passHref>
-                <Button variant="outline" className="bg-black/20 text-white hover:text-white hover:bg-black/40">
+            <Button variant="outline" className="bg-black/20 text-white hover:text-white hover:bg-black/40" asChild>
+                <Link href="/">
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back to Home
-                </Button>
-            </Link>
+                </Link>
+            </Button>
         </div>
       </div>
     </div>

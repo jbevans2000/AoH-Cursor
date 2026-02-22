@@ -23,6 +23,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { DashboardHeader } from '@/components/dashboard/header';
 import {
   AlertDialog,
@@ -323,7 +324,7 @@ export default function StudentMissionDetailPage() {
                                 <div
                                     ref={contentRef}
                                     className="prose dark:prose-invert max-w-none"
-                                    dangerouslySetInnerHTML={{ __html: mission.content }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(mission.content) }}
                                 />
                             </CardContent>
                         </Card>
@@ -352,7 +353,7 @@ export default function StudentMissionDetailPage() {
                                 </div>
                                 <div>
                                     <h4 className="font-semibold">Feedback from your Guild Leader:</h4>
-                                    <div className="prose dark:prose-invert max-w-none mt-2 border p-4 rounded-md bg-background" dangerouslySetInnerHTML={{ __html: submission.feedback || '<p>No feedback provided.</p>'}} />
+                                    <div className="prose dark:prose-invert max-w-none mt-2 border p-4 rounded-md bg-background" dangerouslySetInnerHTML={{ __html: sanitizeHtml(submission.feedback || '<p>No feedback provided.</p>') }} />
                                 </div>
                                 <Separator />
                                 <div>

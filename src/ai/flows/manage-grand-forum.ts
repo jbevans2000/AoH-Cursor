@@ -3,12 +3,7 @@
 
 import { collection, doc, deleteDoc, writeBatch, getDocs, runTransaction, increment } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function deleteGrandForumTopic(topicId: string): Promise<ActionResponse> {
   if (!topicId) {

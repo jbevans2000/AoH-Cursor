@@ -11,12 +11,7 @@ interface SaveAvatarInput {
   downloadUrl: string; // The URL from the client-side upload
 }
 
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-  newAvatarUrl?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function saveCustomAvatar(input: SaveAvatarInput): Promise<ActionResponse> {
   const { teacherUid, studentUid, downloadUrl } = input;

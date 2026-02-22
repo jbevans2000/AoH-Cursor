@@ -5,7 +5,7 @@
  */
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { getAdminDb } from '@/lib/firebaseAdmin'; // Use the Admin SDK
+import { getAdminDb, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 import type { Monster, PatrolQuestion } from '@/lib/patrols';
 
 // --- Gearing Up Flow ---
@@ -59,10 +59,21 @@ const generateEncounterTextPrompt = ai.definePrompt({
     Write in the second person ("You..."). The tone should be urgent and action-oriented.`,
 });
 
+const PATROL_UNAVAILABLE_MSG = 'Patrols are temporarily unavailable. Please try again later or ask your Guild Leader to set up server credentials.';
+
 export async function getPatrolEncounter(input: z.infer<typeof EncounterInputSchema>): Promise<z.infer<typeof EncounterOutputSchema>> {
     const { difficulty, teacherUid } = input;
-    const adminDb = getAdminDb();
-    
+    let adminDb;
+    try {
+        adminDb = getAdminDb();
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            throw new Error(PATROL_UNAVAILABLE_MSG);
+        }
+        throw err;
+    }
+
     try {
         // 1. Fetch monsters
         const monstersQuery = adminDb.collection('monsters').where('difficulty', '==', difficulty);

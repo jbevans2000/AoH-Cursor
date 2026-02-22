@@ -6,7 +6,7 @@
  * DO NOT MODIFY this file or any functions within it under any circumstances.
  */
 
-import { getAdminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 import { doc, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { classData, type ClassType } from '@/lib/data';
@@ -39,7 +39,17 @@ export async function bulkCreateStudents(input: BulkCreateInput): Promise<BulkCr
     return { success: false, createdCount: 0, failedCount: 0, error: 'Invalid input.' };
   }
 
-  const adminAuth = getAdminAuth();
+  let adminAuth;
+  try {
+    adminAuth = getAdminAuth();
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+      return { success: false, createdCount: 0, failedCount: students.length, error: 'Server configuration is missing. Bulk create is unavailable.' };
+    }
+    throw err;
+  }
+
   const firestoreBatch = writeBatch(db);
   
   let createdCount = 0;

@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { getAboutPageContent } from '@/ai/flows/manage-about-page';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
@@ -47,7 +48,7 @@ export default function AboutPage() {
                     ) : (
                         <div 
                             className="prose prose-lg dark:prose-invert max-w-none [&_iframe]:aspect-video [&_iframe]:w-full [&_iframe]:rounded-lg"
-                            dangerouslySetInnerHTML={{ __html: content }} 
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }} 
                         />
                     )}
                 </div>

@@ -3,7 +3,7 @@
 
 import { doc, getDoc, runTransaction, increment, deleteDoc, collection, serverTimestamp, updateDoc, arrayUnion, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { getAdminDb } from '@/lib/firebaseAdmin';
+import { getAdminDb, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 import type { Student } from '@/lib/data';
 import type { ActivePatrol, PatrolQuestion } from '@/app/dashboard/patrols/combat/page';
 import { getPatrolSettings } from './manage-patrols';
@@ -414,9 +414,13 @@ export async function handlePatrolTurn(input: HandlePatrolTurnInput): Promise<Pa
         
         return { ...turnResult, isDefeated: false, monsterDefeated: false };
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Patrols are temporarily unavailable. Please try again later or ask your Guild Leader to set up server credentials.' };
+        }
         console.error("Error in patrol turn:", error);
-        return { success: false, error: error.message || "An unknown server error occurred." };
+        return { success: false, error: message || "An unknown server error occurred." };
     }
 }
 

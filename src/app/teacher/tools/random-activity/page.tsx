@@ -14,6 +14,7 @@ import { marked } from 'marked';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { generateActivity, type ActivityGeneratorOutput } from '@/ai/flows/activity-generator';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const gradeLevels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade', '10th Grade', '11th Grade', '12th Grade'];
@@ -146,7 +147,7 @@ export default function RandomActivityPage() {
                                         
                                         <div
                                             className="prose prose-sm max-w-none text-black text-center"
-                                            dangerouslySetInnerHTML={{ __html: marked(currentActivity.description) as string }}
+                                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(marked(currentActivity.description) as string) }}
                                         />
                                         
                                         {currentActivity.documentContent && (
@@ -154,7 +155,7 @@ export default function RandomActivityPage() {
                                                 <Separator className="my-4" />
                                                 <div 
                                                     className="prose prose-sm max-w-none text-black text-left whitespace-pre-wrap"
-                                                    dangerouslySetInnerHTML={{ __html: marked(currentActivity.documentContent) as string }}
+                                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(marked(currentActivity.documentContent) as string) }}
                                                 />
                                                 <div className="text-center mt-4">
                                                     <Button onClick={handleDownload}>

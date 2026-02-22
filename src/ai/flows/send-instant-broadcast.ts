@@ -11,10 +11,7 @@ interface BroadcastInput {
     guildId: string;
 }
 
-interface ActionResponse {
-    success: boolean;
-    error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function sendInstantBroadcast(input: BroadcastInput): Promise<ActionResponse> {
     const { teacherUid, message, targetCompanyIds, guildId } = input;

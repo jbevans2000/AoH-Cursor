@@ -61,13 +61,13 @@ export interface Chapter {
     decorativeImageUrl2: string;
     storyAdditionalContent: string;
     
-    // DEPRECATED Lesson Media - will be migrated to lessonParts
+    // DEPRECATED Lesson Media - will be migrated to lessonParts. Still read in map/[hubId]/[chapterId], teacher quests edit/new for backward compatibility.
     lessonContent?: string;
     lessonMainImageUrl?: string;
     lessonVideoUrl?: string;
     lessonDecorativeImageUrl1?: string;
     lessonDecorativeImageUrl2?: string;
-    
+
     // NEW Lesson Structure
     lessonParts?: LessonPart[];
 

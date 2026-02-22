@@ -20,11 +20,7 @@ interface RegistrationInput {
   selectedAvatar: string;
 }
 
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 async function getTeacherUidFromClassCode(code: string): Promise<string | null> {
     const uppercaseCode = code.toUpperCase();

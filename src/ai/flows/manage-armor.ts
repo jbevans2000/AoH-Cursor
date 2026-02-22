@@ -6,12 +6,7 @@ import { db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import type { ArmorPiece } from '@/lib/forge';
 import { logGameEvent } from '@/lib/gamelog';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 interface PurchaseArmorInput {
     teacherUid: string;

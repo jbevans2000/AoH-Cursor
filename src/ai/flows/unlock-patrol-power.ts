@@ -6,17 +6,12 @@ import { db } from '@/lib/firebase';
 import type { Student } from '@/lib/data';
 import { getPatrolPowerSettings } from '@/ai/flows/manage-patrol-powers';
 import type { PatrolPower } from '@/lib/patrol-powers';
+import type { ActionResponse } from '@/lib/action-response';
 
 interface UnlockPowerInput {
     teacherUid: string;
     studentUid: string;
     powerName: string;
-}
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
 }
 
 export async function unlockPatrolPower(input: UnlockPowerInput): Promise<ActionResponse> {

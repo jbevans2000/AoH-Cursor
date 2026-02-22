@@ -3,12 +3,7 @@
 
 import { collection, addDoc, writeBatch, serverTimestamp, doc, updateDoc, getDocs, query, where, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 interface SendMessageToStudentsInput {
   teacherUid: string;

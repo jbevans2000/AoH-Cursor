@@ -4,15 +4,10 @@
  * @fileOverview A secure, server-side flow for admin-only actions like verifying a teacher's email.
  * This file uses the Firebase Admin SDK.
  */
-import { getAdminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function manuallyVerifyTeacherEmail(teacherUid: string): Promise<ActionResponse> {
     if (!teacherUid) {
@@ -34,6 +29,9 @@ export async function manuallyVerifyTeacherEmail(teacherUid: string): Promise<Ac
 
     } catch (error: any) {
         console.error("Error verifying teacher email:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         if (error.code === 'auth/user-not-found') {
             return { success: false, error: 'The teacher\'s authentication account was not found.' };
         }

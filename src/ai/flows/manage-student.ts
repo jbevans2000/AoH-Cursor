@@ -16,15 +16,9 @@
  */
 import { doc, updateDoc, collection, getDocs, writeBatch, getDoc, runTransaction, arrayUnion, arrayRemove, setDoc, deleteField, query, where, Timestamp, increment, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin';
+import { getAdminAuth, getAdminDb, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 import { logGameEvent } from '@/lib/gamelog';
-
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 interface UpdateDetailsInput {
   teacherUid: string;
@@ -64,6 +58,9 @@ export async function resetStudentPassword(input: ResetPasswordInput): Promise<A
         return { success: true, message: "Password has been successfully reset." };
     } catch (e: any) {
         console.error("Error in resetStudentPassword:", e);
+        if (e.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. Password reset is unavailable.' };
+        }
         if (e.code === 'auth/user-not-found') {
             return { success: false, error: 'Student authentication account not found.' };
         }
@@ -377,6 +374,9 @@ export async function initiateStudentDeletion(input: InitiateStudentDeletionInpu
         return { success: true };
     } catch (e: any) {
         console.error("Error flagging student for deletion:", e);
+        if (e.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: e.message || 'Failed to flag student for deletion.' };
     }
 }

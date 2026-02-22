@@ -30,13 +30,7 @@ function getFlowAdminApp(): App {
     }, 'flow-admin-app');
 }
 
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  downloadUrl?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 // Helper to get an authenticated access token
 async function getAccessToken() {

@@ -6,12 +6,7 @@
 import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { logGameEvent } from '@/lib/gamelog';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function restoreAllStudentsHp(teacherUid: string): Promise<ActionResponse> {
     if (!teacherUid) {

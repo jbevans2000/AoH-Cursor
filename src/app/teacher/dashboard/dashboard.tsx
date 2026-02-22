@@ -64,7 +64,7 @@ import { updateStudentStats, logBestowRewards, setGoldToZero, setXpToZero } from
 import { TeacherNotesDialog } from '@/components/teacher/teacher-notes-dialog';
 import { HpMpDialog } from '@/components/teacher/hp-mp-dialog';
 import { ImpersonationBanner } from '@/components/dashboard/impersonation-banner';
-import type { Permissions } from '@/app/teacher/profile/page';
+import type { Permissions } from '@/lib/teacher-types';
 import { useGuild } from '@/context/GuildContext';
 import { InstantBroadcastDialog } from '@/components/teacher/instant-broadcast-dialog';
 import { resetAllDailies } from '@/ai/flows/manage-duels';

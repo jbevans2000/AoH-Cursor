@@ -4,12 +4,8 @@
 import { collection, doc, runTransaction, getDoc, serverTimestamp, getDocs, where, query, addDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { QuestHub, Chapter, LibraryHub, PendingLibraryHubSubmission } from '@/lib/quests';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
+import { getMasterAdminUid } from '@/lib/master-admin';
 
 interface ApproveSubmissionInput {
   submissionId: string;
@@ -94,7 +90,8 @@ export async function rejectHubSubmission(input: RejectSubmissionInput): Promise
 
         // If there's feedback, send a message to the teacher
         if (feedbackMessage && submissionData.originalTeacherId) {
-            const adminMessageRef = doc(collection(db, 'admins', 'idl6dc7GX1UWUf6FJcn2XdZ2Hpp2', 'teacherMessages', submissionData.originalTeacherId, 'conversation'));
+            const masterAdminUid = getMasterAdminUid();
+            const adminMessageRef = doc(collection(db, 'admins', masterAdminUid, 'teacherMessages', submissionData.originalTeacherId, 'conversation'));
             const teacherRef = doc(db, 'teachers', submissionData.originalTeacherId);
 
             const batch = writeBatch(db);

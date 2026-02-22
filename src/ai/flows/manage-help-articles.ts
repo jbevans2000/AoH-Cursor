@@ -12,11 +12,7 @@ interface HelpArticle {
     order: number;
 }
 
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function createHelpArticle(article: Omit<HelpArticle, 'id'>): Promise<ActionResponse> {
     try {

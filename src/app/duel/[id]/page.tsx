@@ -15,7 +15,8 @@ import type { Student } from '@/lib/data';
 import type { DuelQuestion, DuelQuestionSection, DuelSettings } from '@/lib/duels';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { getDuelSettings, updateDuelSettings } from '@/ai/flows/manage-duels';
+import { getDuelSettings } from '@/lib/duel-settings-client';
+import { updateDuelSettings } from '@/ai/flows/manage-duels';
 import { format } from 'date-fns';
 import {
   AlertDialog,

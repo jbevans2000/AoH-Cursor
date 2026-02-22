@@ -5,7 +5,7 @@
  * to allow an admin to impersonate a teacher.
  * This file uses the Firebase Admin SDK.
  */
-import { getAdminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
 
 interface ImpersonationResponse {
   success: boolean;
@@ -31,6 +31,9 @@ export async function impersonateTeacher(teacherUid: string, adminUid: string): 
 
     } catch (error: any) {
         console.error("Error creating custom token for teacher impersonation:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. Impersonation is unavailable.' };
+        }
         let errorMessage = 'Could not generate impersonation token.';
         if (error.code === 'auth/user-not-found') {
             errorMessage = 'The teacher account to impersonate could not be found.';

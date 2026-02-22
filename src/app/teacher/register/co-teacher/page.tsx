@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, User, KeyRound, ShieldAlert, CheckCircle, XCircle, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { validateCoTeacherInvite } from '@/ai/flows/validate-co-teacher-invite';
+import { validateCoTeacherInvite, type ValidateCoTeacherInviteResult } from '@/ai/flows/validate-co-teacher-invite';
 import { createCoTeacherAccount } from '@/ai/flows/create-co-teacher';
 
 function CoTeacherRegistrationForm() {
@@ -18,11 +18,9 @@ function CoTeacherRegistrationForm() {
     const searchParams = useSearchParams();
     const { toast } = useToast();
 
-    const [token, setToken] = useState('');
-    const [invitationId, setInvitationId] = useState('');
+    const [invitation, setInvitation] = useState<ValidateCoTeacherInviteResult | null>(null);
     const [inviteeName, setInviteeName] = useState('');
     const [inviteeEmail, setInviteeEmail] = useState('');
-    
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -38,13 +36,12 @@ function CoTeacherRegistrationForm() {
             return;
         }
 
-        setToken(inviteToken);
         const validate = async () => {
             const result = await validateCoTeacherInvite(inviteToken);
             if (result.isValid) {
-                setInvitationId(result.invitationId!);
-                setInviteeName(result.inviteeName!);
-                setInviteeEmail(result.inviteeEmail!);
+                setInvitation(result);
+                setInviteeName(result.inviteeName ?? '');
+                setInviteeEmail(result.inviteeEmail ?? '');
             } else {
                 setValidationError(result.error || 'This invitation is not valid.');
             }
@@ -59,13 +56,20 @@ function CoTeacherRegistrationForm() {
             toast({ variant: 'destructive', title: 'Passwords do not match.' });
             return;
         }
+        if (!invitation?.mainTeacherUid || !invitation?.inviteeName || !invitation?.inviteeEmail) {
+            toast({ variant: 'destructive', title: 'Invalid invitation state.' });
+            return;
+        }
         setIsSubmitting(true);
         try {
             const result = await createCoTeacherAccount({
-                invitationId,
-                inviteeName,
-                inviteeEmail,
+                mainTeacherUid: invitation.mainTeacherUid,
+                mainTeacherName: invitation.mainTeacherName ?? '',
+                inviteeName: invitation.inviteeName,
+                inviteeEmail: invitation.inviteeEmail,
                 password,
+                permissions: invitation.permissions ?? {},
+                assignedGuildIds: invitation.assignedGuildIds ?? [],
             });
 
             if (result.success) {
@@ -74,8 +78,9 @@ function CoTeacherRegistrationForm() {
             } else {
                 throw new Error(result.error);
             }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : 'Registration failed.';
+            toast({ variant: 'destructive', title: 'Registration Failed', description: message });
         } finally {
             setIsSubmitting(false);
         }

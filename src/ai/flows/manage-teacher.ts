@@ -8,13 +8,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { logGameEvent } from '@/lib/gamelog';
 import { v4 as uuidv4 } from 'uuid';
-
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 interface UpdateProfileInput {
   teacherUid: string;

@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, Loader2, KeyRound } from 'lucide-react';
@@ -13,8 +12,6 @@ import { useToast } from '@/hooks/use-toast';
 import { logGameEvent } from '@/lib/gamelog';
 import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc } from 'firebase/firestore';
 import Link from 'next/link';
-import { getGlobalSettings } from '@/ai/flows/manage-settings';
-
 // This is a client-side utility function to perform full data deletion
 async function deleteStudentDataAndAccount(teacherUid: string, studentUid: string) {
     const batch = writeBatch(db);
@@ -210,58 +207,63 @@ export function LoginForm() {
   }
 
   return (
-    <div className="space-y-4 rounded-lg bg-background/50 p-4 border">
-        <div className="space-y-2">
-            <Label htmlFor="login-id"><KeyRound className="inline-block mr-2 h-4 w-4" />Email or Username</Label>
-            <Input
-                id="login-id"
-                type="text"
-                placeholder="Enter your email or username"
-                required
-                value={loginId}
-                onChange={(e) => setLoginId(e.target.value)}
-                disabled={isLoading}
-            />
+    <form
+      className="space-y-4 rounded-lg bg-background/50 p-4 border"
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleLogin();
+      }}
+    >
+      <div className="space-y-2">
+        <Label htmlFor="login-id"><KeyRound className="inline-block mr-2 h-4 w-4" />Email or Username</Label>
+        <Input
+          id="login-id"
+          type="text"
+          placeholder="Enter your email or username"
+          value={loginId}
+          onChange={(e) => setLoginId(e.target.value)}
+          disabled={isLoading}
+          autoComplete="username"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="password">Password</Label>
+        <div className="relative">
+          <Input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={isLoading}
+            className="pr-10"
+            autoComplete="current-password"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground"
+            disabled={isLoading}
+          >
+            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+          </button>
         </div>
-        <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <div className="relative">
-                <Input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Enter your password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
-                className="pr-10"
-                />
-                <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-muted-foreground"
-                disabled={isLoading}
-                >
-                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
-            </div>
-        </div>
-        <Button
-        type="button"
-        className="w-full"
-        onClick={handleLogin}
+      </div>
+      <button
+        type="submit"
+        className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground ring-offset-background transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
         disabled={isLoading}
-        >
+      >
         {isLoading ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         ) : null}
         Login to My Hero
-        </Button>
-        <div className="text-center text-sm">
-            <Link href="/forgot-password" className="underline text-primary hover:text-primary/80">
-                Forgot your password?
-            </Link>
-        </div>
-    </div>
+      </button>
+      <div className="text-center text-sm">
+        <Link href="/forgot-password" className="underline text-primary hover:text-primary/80">
+          Forgot your password?
+        </Link>
+      </div>
+    </form>
   );
 }

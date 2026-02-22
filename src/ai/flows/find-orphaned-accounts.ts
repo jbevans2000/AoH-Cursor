@@ -8,19 +8,13 @@
 /**
  * @fileOverview A server-side flow for finding and deleting orphaned Firebase Authentication accounts.
  */
-import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin';
+import { getAdminAuth, getAdminDb, FIREBASE_ADMIN_CREDS_MISSING } from '@/lib/firebaseAdmin';
+import type { ActionResponse } from '@/lib/action-response';
+import { getMasterAdminUid } from '@/lib/master-admin';
 
 export interface OrphanedAccount {
     uid: string;
     email: string;
-}
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-  orphanedTeachers?: OrphanedAccount[];
-  orphanedStudents?: OrphanedAccount[];
 }
 
 export async function findOrphanedAccounts(): Promise<ActionResponse> {
@@ -39,7 +33,8 @@ export async function findOrphanedAccounts(): Promise<ActionResponse> {
 
         const orphanedTeachers: OrphanedAccount[] = [];
         const orphanedStudents: OrphanedAccount[] = [];
-        const adminUids = new Set(['idl6dc7GX1UWUf6FJcn2XdZ2Hpp2']); // Your admin UID
+        const masterAdminUid = getMasterAdminUid();
+        const adminUids = new Set([masterAdminUid]);
 
         for (const userRecord of allAuthUsers) {
             // Assume if it's not a teacher, it must be a student for this check.
@@ -65,6 +60,9 @@ export async function findOrphanedAccounts(): Promise<ActionResponse> {
         
     } catch (error: any) {
         console.error("Error finding orphaned accounts:", error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. Orphaned-accounts tool is unavailable.' };
+        }
         return { success: false, error: error.message || 'An unknown server error occurred.' };
     }
 }
@@ -76,6 +74,9 @@ export async function deleteOrphanedUser(uid: string): Promise<{ success: boolea
         return { success: true };
     } catch (error: any) {
         console.error(`Error deleting user ${uid}:`, error);
+        if (error.message?.includes(FIREBASE_ADMIN_CREDS_MISSING)) {
+            return { success: false, error: 'Server configuration is missing. This action is unavailable.' };
+        }
         return { success: false, error: error.message || 'Failed to delete user.' };
     }
 }

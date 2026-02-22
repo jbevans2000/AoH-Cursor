@@ -10,12 +10,7 @@ import type { Student } from '@/lib/data';
 type CreateArmorPieceInput = Omit<ArmorPiece, 'id'>;
 type UpdateArmorPieceInput = Partial<ArmorPiece> & { id: string };
 
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function addArmorPiece(armorData: CreateArmorPieceInput): Promise<ActionResponse> {
   const { name, description, imageUrl, slot, classRequirement } = armorData;

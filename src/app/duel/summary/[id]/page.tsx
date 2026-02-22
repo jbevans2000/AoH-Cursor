@@ -17,7 +17,7 @@ import type { Student } from '@/lib/data';
 import type { DuelQuestion, DuelSettings } from '@/lib/duels';
 import { logDuelResult } from '@/ai/flows/log-duel-result';
 import Image from 'next/image';
-import { getDuelSettings } from '@/ai/flows/manage-duels';
+import { getDuelSettings } from '@/lib/duel-settings-client';
 
 interface DuelSummary {
     id: string;

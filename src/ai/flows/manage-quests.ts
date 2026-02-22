@@ -8,14 +8,9 @@ import type { Student, QuestHub, Chapter } from '@/lib/data';
 import { logGameEvent } from '@/lib/gamelog';
 import { handleLevelChange } from '@/lib/game-mechanics';
 import { logAvatarEvent } from '@/lib/avatar-log';
+import type { ActionResponse } from '@/lib/action-response';
 
 // --------- INTERFACES ---------
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
 
 interface CountResponse extends ActionResponse {
     count?: number;

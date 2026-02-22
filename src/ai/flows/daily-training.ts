@@ -9,12 +9,7 @@ import { handleLevelChange } from '@/lib/game-mechanics';
 import { getDuelSettings } from './manage-duels';
 import type { DuelQuestion, DuelQuestionSection } from '@/lib/duels';
 import type { QuizQuestion } from '@/lib/quests';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 interface CompleteTrainingInput {
     teacherUid: string;

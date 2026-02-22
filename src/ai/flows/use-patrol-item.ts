@@ -14,11 +14,7 @@ interface UseItemInput {
     boonId: string;
 }
 
-interface ActionResponse {
-    success: boolean;
-    message?: string;
-    error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function usePatrolItem(input: UseItemInput): Promise<ActionResponse> {
     const { teacherUid, studentUid, boonId } = input;

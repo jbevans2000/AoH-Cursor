@@ -4,13 +4,7 @@
 import { doc, addDoc, updateDoc, deleteDoc, collection, serverTimestamp, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Mission } from '@/lib/missions';
-
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-  id?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 type CreateMissionInput = Omit<Mission, 'id' | 'createdAt'>;
 type UpdateMissionInput = Partial<Omit<Mission, 'id' | 'createdAt'>> & { id: string };

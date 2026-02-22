@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { ClientOnlyTime } from '@/components/client-only-time';
 import { cn } from '@/lib/utils';
-import { TopicReplies } from '@/app/teacher/forum/topic-replies';
+import { TopicReplies } from '@/components/forum/topic-replies';
 
 export default function StudentTopicPage() {
     const router = useRouter();

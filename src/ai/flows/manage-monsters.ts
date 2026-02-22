@@ -8,11 +8,7 @@ import type { Monster } from '@/lib/forge';
 type CreateMonsterInput = Omit<Monster, 'id' | 'createdAt'>;
 type UpdateMonsterInput = Partial<Omit<Monster, 'id' | 'createdAt'>> & { id: string };
 
-interface ActionResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 export async function addMonster(monsterData: CreateMonsterInput): Promise<ActionResponse> {
   const { name, description, imageUrl, difficulty, baseDamage, maxHp, vulnerability } = monsterData;

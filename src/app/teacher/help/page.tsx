@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft, LifeBuoy, Loader2, MessageSquare } from "lucide-react";
 import type { HelpArticle } from '@/components/admin/help-article-editor';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 export default function TeacherHelpPage() {
     const router = useRouter();
@@ -87,7 +88,7 @@ export default function TeacherHelpPage() {
                                 <AccordionItem value={article.id} key={article.id}>
                                   <AccordionTrigger className="text-lg">{article.title}</AccordionTrigger>
                                   <AccordionContent className="prose dark:prose-invert max-w-none">
-                                    <div dangerouslySetInnerHTML={{ __html: article.content }} />
+                                    <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.content) }} />
                                     {article.videoUrl && (
                                       <div className="aspect-video mt-4">
                                         <iframe 

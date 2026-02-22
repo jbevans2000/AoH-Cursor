@@ -35,6 +35,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Firebase/Genkit secrets
-genkit.ts
+# Firebase/Genkit secrets (root genkit.ts only; src/ai/genkit.ts is committed)
+/genkit.ts
 src/lib/firebase-admin-creds.json

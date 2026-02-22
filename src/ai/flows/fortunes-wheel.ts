@@ -23,11 +23,7 @@ interface SpinResult {
     image: string;
 }
 
-interface ActionResponse {
-  success: boolean;
-  data?: SpinResult;
-  error?: string;
-}
+import type { ActionResponse } from '@/lib/action-response';
 
 const rewardsTable = [
     { outcome: "Jackpot!", goldMultiplier: 5, xpMultiplier: 5, probability: 0.01, image: 'https://firebasestorage.googleapis.com/v0/b/academy-heroes-mziuf.firebasestorage.app/o/Fortunes%20Wheel%2Fimage-gen%20(26).png?alt=media&token=f97e96f1-d718-4cc3-afcc-ef6c2723e9ed' },

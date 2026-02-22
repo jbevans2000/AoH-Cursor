@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import { onSnapshot, collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
@@ -166,7 +167,7 @@ export function HelpArticleEditor() {
                             <span className="font-semibold text-left">{article.title}</span>
                         </AccordionTrigger>
                         <AccordionContent className="space-y-2">
-                             <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: article.content }} />
+                             <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.content) }} />
                             {article.videoUrl && <p className="text-sm text-blue-500">Video: {article.videoUrl}</p>}
                             <div className="flex gap-2">
                                 <Button size="sm" onClick={() => setEditingArticle(article)}><Edit className="mr-2 h-4 w-4"/> Edit</Button>
